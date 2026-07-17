@@ -1,13 +1,10 @@
 import { useBattleStore } from '../../stores/battleStore'
-import { UNIT_CONFIGS, getAttackRange } from '../../game/config/units'
-import { Sword, Clock, Shield, LogOut, SkipForward, Sparkles } from 'lucide-react'
+import { UNIT_CONFIGS, getAttackRange, getUnitUpgradeLevel } from '../../game/config/units'
+import { Clock, Shield, SkipForward, Sparkles, Flag, Bot, Hand } from 'lucide-react'
 import { useEffect, useRef } from 'react'
+import { ui } from '../../stores/uiStore'
 
-interface BattleControlsProps {
-  onExit: () => void
-}
-
-export function BattleControls({ onExit }: BattleControlsProps) {
+export function BattleControls() {
   // 细粒度 selector
   const selectedUnit = useBattleStore(s => s.selectedUnit)
   const units = useBattleStore(s => s.units)
@@ -16,9 +13,10 @@ export function BattleControls({ onExit }: BattleControlsProps) {
   const battlePhase = useBattleStore(s => s.battlePhase)
   const waitUnit = useBattleStore(s => s.waitUnit)
   const defendUnit = useBattleStore(s => s.defendUnit)
-  const endUnitTurn = useBattleStore(s => s.endUnitTurn)
   const endPlayerTurn = useBattleStore(s => s.endPlayerTurn)
   const castHeroSkill = useBattleStore(s => s.castHeroSkill)
+  const autoBattle = useBattleStore(s => s.autoBattle)
+  const toggleAutoBattle = useBattleStore(s => s.toggleAutoBattle)
 
   const currentUnit = units.find(u => u.id === selectedUnit)
   const config = currentUnit ? UNIT_CONFIGS[currentUnit.unitType] : null
@@ -29,6 +27,8 @@ export function BattleControls({ onExit }: BattleControlsProps) {
   // 英雄单位特殊处理
   const isHero = !!currentUnit?.isHero
   const isPlayerHero = isPlayerTurn && isHero
+  const upgradeLevel = !isHero && currentUnit ? getUnitUpgradeLevel(currentUnit.unitType) : 0
+  const levelColor = upgradeLevel >= 3 ? 'text-orange-400' : upgradeLevel >= 2 ? 'text-purple-400' : 'text-medieval-parchment'
   // 英雄技能：玩家英雄 + 未攻击 + 法力≥5
   const canCastHeroSkill = isPlayerHero && !currentUnit?.hasAttacked && (currentUnit?.mana || 0) >= 5
   // 找到英雄技能可达的敌方目标（范围4格内）
@@ -67,7 +67,7 @@ export function BattleControls({ onExit }: BattleControlsProps) {
             <div className="flex items-center gap-2">
               <span className="text-2xl">{isHero ? '🦸' : (config?.icon || '⚔️')}</span>
               <div className="flex-1 min-w-0">
-                <div className="text-medieval-parchment text-xs font-bold truncate">
+                <div className={`text-xs font-bold truncate ${levelColor}`}>
                   {isHero ? '英雄' : (config?.name || currentUnit.unitType)}
                 </div>
                 <div className="text-[10px] text-medieval-parchment/60">
@@ -116,6 +116,17 @@ export function BattleControls({ onExit }: BattleControlsProps) {
                 {currentUnit.hasAttacked ? '已攻击' : '可攻击'}
               </span>
             </div>
+            {isPlayerHero && canCastHeroSkill && (
+              <button
+                onClick={handleCastHeroSkill}
+                disabled={!hasHeroSkillTarget}
+                className="mt-2 w-full bg-gradient-to-b from-purple-600 to-purple-900 text-purple-100 rounded border-2 border-purple-500 py-1.5 text-xs flex items-center justify-center gap-1 hover:from-purple-500 hover:to-purple-800 transition-all disabled:opacity-40"
+                title={`英雄技能：消耗5法力，对目标及相邻敌人造成AoE伤害（剩余法力 ${currentUnit?.mana || 0}）`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                技能
+              </button>
+            )}
           </div>
         ) : (
           <div className="flex-1 flex items-center justify-center text-xs text-medieval-parchment/50">无当前单位</div>
@@ -149,23 +160,24 @@ export function BattleControls({ onExit }: BattleControlsProps) {
 
       {/* 右：操作按钮（纵向排列，固定宽度） */}
       <div className="w-44 flex-shrink-0 p-2 flex flex-col gap-1.5 justify-center">
-        <div className="text-[10px] text-medieval-parchment/75 text-center mb-0.5">提示：点单位→切换全部/移动/攻击模式→点绿格移动、点红格攻击</div>
-        {canCastHeroSkill && (
-          <button
-            onClick={handleCastHeroSkill}
-            disabled={!hasHeroSkillTarget}
-            className="w-full bg-gradient-to-b from-purple-600 to-purple-900 text-purple-100 rounded border-2 border-purple-500 py-1.5 text-xs flex items-center justify-center gap-1 hover:from-purple-500 hover:to-purple-800 transition-all disabled:opacity-40"
-            title={`英雄技能：消耗5法力，对目标及相邻敌人造成AoE伤害（剩余法力 ${currentUnit?.mana || 0}）`}
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            英雄技能 (5法力)
-          </button>
-        )}
+        {/* 自动/手动切换开关 */}
+        <button
+          onClick={toggleAutoBattle}
+          className={`w-full flex items-center justify-center gap-1.5 py-1.5 text-xs rounded border-2 transition-all ${
+            autoBattle
+              ? 'bg-gradient-to-b from-green-600 to-green-900 border-green-500 text-green-100'
+              : 'bg-gradient-to-b from-stone-600 to-stone-800 border-stone-500 text-stone-200'
+          }`}
+          title={autoBattle ? '当前：自动战斗（点击切回手动）' : '当前：手动战斗（点击切自动）'}
+        >
+          {autoBattle ? <Bot className="w-3.5 h-3.5" /> : <Hand className="w-3.5 h-3.5" />}
+          {autoBattle ? '自动' : '手动'}
+        </button>
         <div className="grid grid-cols-2 gap-1.5">
           <button
             onClick={waitUnit}
             disabled={!canWait}
-            className="medieval-button flex items-center justify-center gap-1 py-1.5 text-xs disabled:opacity-40"
+            className="medieval-button flex items-center justify-center gap-1 py-1.5 text-xs !px-1 whitespace-nowrap disabled:opacity-40"
             title="推迟到本轮最后行动"
           >
             <Clock className="w-3.5 h-3.5" />
@@ -174,22 +186,13 @@ export function BattleControls({ onExit }: BattleControlsProps) {
           <button
             onClick={defendUnit}
             disabled={!canDefend}
-            className="medieval-button flex items-center justify-center gap-1 py-1.5 text-xs disabled:opacity-40"
+            className="medieval-button flex items-center justify-center gap-1 py-1.5 text-xs !px-1 whitespace-nowrap disabled:opacity-40"
             title="本回合不再行动"
           >
             <Shield className="w-3.5 h-3.5" />
             防御
           </button>
         </div>
-        <button
-          onClick={endUnitTurn}
-          disabled={!isPlayerTurn}
-          className="medieval-button w-full flex items-center justify-center gap-1 py-1.5 text-xs disabled:opacity-40"
-          title="跳过当前单位行动"
-        >
-          <SkipForward className="w-3.5 h-3.5" />
-          跳过本单位
-        </button>
         <button
           onClick={endPlayerTurn}
           disabled={!isPlayerTurn}
@@ -200,18 +203,17 @@ export function BattleControls({ onExit }: BattleControlsProps) {
           结束回合
         </button>
         <button
-          onClick={onExit}
+          onClick={() => ui.confirm(
+            '确认撤退？',
+            '撤退后英雄保留，但会随机损失一部分士兵和生命值。确定要撤退吗？',
+            () => useBattleStore.getState().endBattle('retreat'),
+            { confirmText: '撤退', cancelText: '取消' }
+          )}
           className="w-full bg-gradient-to-b from-red-700 to-red-900 text-red-100 rounded border-2 border-red-600 py-1.5 text-xs flex items-center justify-center gap-1 hover:from-red-600 hover:to-red-800 transition-all"
         >
-          <LogOut className="w-3.5 h-3.5" />
-          逃跑
+          <Flag className="w-3.5 h-3.5" />
+          撤退
         </button>
-        {!isPlayerTurn && (
-          <div className="text-[10px] text-red-300 text-center animate-pulse flex items-center justify-center gap-1">
-            <Sword className="w-3 h-3" />
-            {aiThinking ? '敌方思考中...' : '敌方回合'}
-          </div>
-        )}
       </div>
     </div>
   )

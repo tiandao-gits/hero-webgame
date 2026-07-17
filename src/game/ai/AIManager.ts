@@ -1,5 +1,6 @@
 import { Hero, Faction, Position, MapEntity } from '../../types/game'
 import { useGameStore, calculateHeroPower, calculateMonsterPower } from '../../stores/gameStore'
+import { isPassable } from '../../game/utils/terrainUtils'
 
 // AI决策类型
 type AIDecision = 'explore' | 'attack' | 'defend' | 'retreat' | 'diplomacy' | 'develop'
@@ -334,11 +335,8 @@ export class AIManager {
     const homeCastle = state.castles.find(c => c.factionId === faction.id)
     if (!homeCastle) return
 
-    // 向城堡方向移动
-    const direction = this.calculateDirection(hero.position, homeCastle.position)
-    const newPosition = this.clampPos(hero.position.x + direction.x, hero.position.y + direction.y)
-
-    state.moveHero(hero.id, newPosition)
+    // 向城堡方向移动（smartMove自动绕路）
+    this.smartMove(hero, homeCastle.position)
     state.addTurnNotification('ai_action', `${faction.name} 的 ${hero.name} 因受伤向 ${homeCastle.name} 撤退`)
   }
 
@@ -354,16 +352,15 @@ export class AIManager {
     if (!bestTarget) return
 
     // 移动到目标附近
-    const direction = this.calculateDirection(hero.position, bestTarget.position)
-    const newPosition = this.clampPos(hero.position.x + direction.x, hero.position.y + direction.y)
-    state.moveHero(hero.id, newPosition)
+    this.smartMove(hero, bestTarget.position)
 
     const targetName = this.getTargetName(bestTarget)
     state.addTurnNotification('ai_action', `${faction.name} 的 ${hero.name} 向${this.targetTypeText(bestTarget.type)}「${targetName}」发起进攻`)
 
-    // 到达目标位置 → 自动结算战斗
-    if (newPosition.x === bestTarget.position.x && newPosition.y === bestTarget.position.y) {
-      this.autoResolveBattle(hero, bestTarget, faction)
+    // 到达目标位置 → 自动结算战斗（smartMove 后重新从 store 读取英雄最新位置）
+    const updatedHero = useGameStore.getState().heroes.find(h => h.id === hero.id)
+    if (updatedHero && updatedHero.position.x === bestTarget.position.x && updatedHero.position.y === bestTarget.position.y) {
+      this.autoResolveBattle(updatedHero, bestTarget, faction)
     }
   }
 
@@ -424,8 +421,13 @@ export class AIManager {
         if (defeatedHero) {
           useGameStore.getState().addTurnNotification('ai_action', `${faction.name} 击败了英雄 ${defeatedHero.name}！`)
           // 移除英雄（如果有城堡则把残余兵力转移到城堡）
+          const remainingHeroes = useGameStore.getState().heroes.filter(h => h.id !== target.id)
+          const nextHero = remainingHeroes.find(h => h.factionId === 'player' && h.hp > 0)
+          // 如果被击败的是当前选中的英雄，更新 selectedHero
+          const currentSelected = useGameStore.getState().selectedHero
           useGameStore.setState({
-            heroes: useGameStore.getState().heroes.filter(h => h.id !== target.id)
+            heroes: remainingHeroes,
+            selectedHero: currentSelected === target.id ? (nextHero ? nextHero.id : null) : currentSelected
           })
         }
       } else if (target.type === 'castle') {
@@ -587,9 +589,8 @@ export class AIManager {
 
     let newPosition: Position
     if (exploreTarget) {
-      // 朝最近的中立部落方向移动
-      const direction = this.calculateDirection(hero.position, exploreTarget)
-      newPosition = this.clampPos(hero.position.x + direction.x, hero.position.y + direction.y)
+      // 朝最近的中立部落方向移动（使用smartMove自动绕路）
+      this.smartMove(hero, exploreTarget)
     } else {
       // 随机方向探索
       const directions = [
@@ -598,9 +599,9 @@ export class AIManager {
       ]
       const randomDirection = directions[Math.floor(Math.random() * directions.length)]
       newPosition = this.clampPos(hero.position.x + randomDirection.x, hero.position.y + randomDirection.y)
+      state.moveHero(hero.id, newPosition)
     }
 
-    state.moveHero(hero.id, newPosition)
     state.addTurnNotification('ai_action', `${faction.name} 的 ${hero.name} 正在探索地图`)
   }
 
@@ -612,12 +613,10 @@ export class AIManager {
     if (!homeCastle) return
 
     // 向城堡移动
-    const direction = this.calculateDirection(hero.position, homeCastle.position)
     const distance = this.calculateDistance(hero.position, homeCastle.position)
 
     if (distance > 2) {
-      const newPosition = this.clampPos(hero.position.x + direction.x, hero.position.y + direction.y)
-      state.moveHero(hero.id, newPosition)
+      this.smartMove(hero, homeCastle.position)
       state.addTurnNotification('ai_action', `${faction.name} 的 ${hero.name} 正在返回 ${homeCastle.name} 防守`)
     }
   }
@@ -665,11 +664,9 @@ export class AIManager {
             ? state.heroes.find(h => h.id === request.targetId)
             : state.castles.find(c => c.id === request.targetId)
 
-          if (target) {
-            const direction = this.calculateDirection(hero.position, target.position)
-            const newPosition = this.clampPos(hero.position.x + direction.x * 3, hero.position.y + direction.y * 3)
-            state.moveHero(hero.id, newPosition)
-          }
+if (target) {
+this.smartMove(hero, target.position)
+}
         }
       } else {
         state.respondAllianceWar(request.id, false)
@@ -691,5 +688,91 @@ export class AIManager {
       x: dx > 0 ? 1 : dx < 0 ? -1 : 0,
       y: dy > 0 ? 1 : dy < 0 ? -1 : 0
     }
+  }
+
+  // 智能移动：朝目标方向移动一步，遇障碍自动绕路
+  // 返回是否成功移动
+  private static smartMove(hero: Hero, target: Position): boolean {
+    const state = useGameStore.getState()
+    // 获取当前层地形
+    let terrain: any[][] | null
+    if (state.currentLayer === 'dungeon' && state.currentDungeonId) {
+      const dung = state.dungeons.find(d => d.id === state.currentDungeonId)
+      terrain = (dung?.terrain && dung.terrain.length) ? dung.terrain : null
+      if (!terrain && dung) {
+        // 兜底：不检查地形直接移动
+        const dir = this.calculateDirection(hero.position, target)
+        const np = this.clampPos(hero.position.x + dir.x, hero.position.y + dir.y)
+        if (np.x !== hero.position.x || np.y !== hero.position.y) {
+          state.moveHero(hero.id, np)
+          return true
+        }
+        return false
+      }
+    } else {
+      terrain = (state.terrain && state.terrain.length) ? state.terrain : null
+    }
+    if (!terrain) {
+      // 无地形数据兜底
+      const dir = this.calculateDirection(hero.position, target)
+      const np = this.clampPos(hero.position.x + dir.x, hero.position.y + dir.y)
+      if (np.x !== hero.position.x || np.y !== hero.position.y) {
+        state.moveHero(hero.id, np)
+        return true
+      }
+      return false
+    }
+
+    const bound = this.getMapBound()
+    // 检查格子是否可通行且未被其他单位占用
+    const isWalkable = (x: number, y: number): boolean => {
+      if (x < 0 || x > bound || y < 0 || y > bound) return false
+      if (!isPassable(terrain[y]?.[x] as any)) return false
+      // 检查是否被其他英雄占用
+      const occupied = state.heroes.some(h => h.id !== hero.id && h.position.x === x && h.position.y === y)
+      if (occupied) return false
+      return true
+    }
+
+    // 候选方向：优先主方向，其次绕路方向（顺时针尝试）
+    const mainDir = this.calculateDirection(hero.position, target)
+    const candidates: Position[] = []
+
+    // 主方向（斜向或直向）
+    if (mainDir.x !== 0 || mainDir.y !== 0) {
+      candidates.push({ x: hero.position.x + mainDir.x, y: hero.position.y + mainDir.y })
+    }
+    // 如果是斜向，也尝试单轴方向（绕开对角障碍）
+    if (mainDir.x !== 0 && mainDir.y !== 0) {
+      candidates.push({ x: hero.position.x + mainDir.x, y: hero.position.y })
+      candidates.push({ x: hero.position.x, y: hero.position.y + mainDir.y })
+    }
+    // 备选绕路方向（顺时针90°、逆时针90°、反方向）
+    const perpendiculars = [
+      { x: -mainDir.y, y: mainDir.x },   // 顺时针90°
+      { x: mainDir.y, y: -mainDir.x },   // 逆时针90°
+      { x: mainDir.x !== 0 ? mainDir.x : 1, y: 0 },  // x轴正方向
+      { x: mainDir.x !== 0 ? -mainDir.x : -1, y: 0 }, // x轴负方向
+      { x: 0, y: mainDir.y !== 0 ? mainDir.y : 1 },  // y轴正方向
+      { x: 0, y: mainDir.y !== 0 ? -mainDir.y : -1 }, // y轴负方向
+    ]
+    perpendiculars.forEach(p => {
+      const np = { x: hero.position.x + p.x, y: hero.position.y + p.y }
+      // 去重
+      if (!candidates.some(c => c.x === np.x && c.y === np.y)) {
+        candidates.push(np)
+      }
+    })
+
+    // 尝试每个候选位置
+    for (const np of candidates) {
+      if (isWalkable(np.x, np.y)) {
+        state.moveHero(hero.id, np)
+        return true
+      }
+    }
+
+    // 所有方向都被阻挡，不动
+    return false
   }
 }

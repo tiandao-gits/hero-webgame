@@ -16,6 +16,7 @@ export function HeroPanel({ onTaskClick, onDiplomacyClick, mapData, onCenterMap 
   const selectedHero = useGameStore(s => s.selectedHero)
   const selectHero = useGameStore(s => s.selectHero)
   const endTurn = useGameStore(s => s.endTurn)
+const aiTurnActive = useGameStore(s => s.aiTurnActive)
   const castles = useGameStore(s => s.castles)
   const [expandedHero, setExpandedHero] = useState<string | null>(null)
 
@@ -120,6 +121,11 @@ export function HeroPanel({ onTaskClick, onDiplomacyClick, mapData, onCenterMap 
       </div>
 
       <div className="flex-1 overflow-y-auto p-2 space-y-2">
+        {playerHeroes.length === 0 && (
+          <div className="text-center text-xs text-medieval-parchment/40 py-8">
+            暂无英雄
+          </div>
+        )}
         {playerHeroes.map(hero => {
           const isExpanded = expandedHero === hero.id
           const isSelected = selectedHero === hero.id
@@ -226,9 +232,10 @@ export function HeroPanel({ onTaskClick, onDiplomacyClick, mapData, onCenterMap 
         {/* 结束按钮 */}
         <button
           onClick={endTurn}
-          className="medieval-button w-full py-3 text-lg font-medieval"
+          disabled={aiTurnActive}
+          className={`medieval-button w-full py-3 text-lg font-medieval ${aiTurnActive ? 'opacity-50 cursor-not-allowed' : ''}`}
         >
-          结束
+          {aiTurnActive ? '敌方行动中...' : '结束'}
         </button>
       </div>
     </div>

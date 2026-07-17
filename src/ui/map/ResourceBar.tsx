@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useGameStore } from '../../stores/gameStore'
 import { RESOURCE_ICONS } from '../../game/config/resources'
-import { Save } from 'lucide-react'
+import { Save, LogOut } from 'lucide-react'
 import { SaveLoadPanel } from '../feedback/SaveLoadPanel'
 
 export function ResourceBar() {
@@ -9,6 +10,7 @@ export function ResourceBar() {
   const turn = useGameStore(s => s.turn)
   const resources = useGameStore(s => s.resources)
   const [showPanel, setShowPanel] = useState(false)
+  const navigate = useNavigate()
 
   return (
     <>
@@ -36,14 +38,23 @@ export function ResourceBar() {
           ))}
         </div>
 
-        {/* 右上角单个存档图标（仅图标，无文字） */}
-        <button
-          onClick={() => setShowPanel(true)}
-          title="保存 / 读取游戏"
-          className="medieval-button px-2.5 py-1.5 flex items-center justify-center flex-shrink-0"
-        >
-          <Save className="w-4 h-4" />
-        </button>
+        {/* 右上角图标组：存档 + 退出，圆角框风格一致 */}
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <button
+            onClick={() => setShowPanel(true)}
+            title="保存 / 读取游戏"
+            className="rounded-lg border border-medieval-gold/40 bg-stone-800/60 hover:bg-stone-700/60 transition-colors w-8 h-8 flex items-center justify-center"
+          >
+            <Save className="w-4 h-4 text-medieval-gold" />
+          </button>
+          <button
+            onClick={() => navigate('/')}
+            title="退出到主菜单"
+            className="rounded-lg border border-medieval-gold/40 bg-stone-800/60 hover:bg-stone-700/60 transition-colors w-8 h-8 flex items-center justify-center"
+          >
+            <LogOut className="w-4 h-4 text-medieval-gold" />
+          </button>
+        </div>
       </div>
 
       {/* 存档/读档面板（both 模式，可切换保存和读档） */}

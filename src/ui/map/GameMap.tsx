@@ -12,11 +12,13 @@ interface GameMapProps {
   onHeroClick: () => void
   onMapData?: (data: { terrainMap: any; fogOfWar: Set<string>; offset: { x: number; y: number }; containerSize: { width: number; height: number }; mapSize: number }) => void
   centerTarget?: { x: number; y: number } | null
+  /** 首次英雄定位完成后回调（游戏数据+DOM已就绪） */
+  onReady?: () => void
 }
 
 type TerrainType = 'grass' | 'forest' | 'mountain' | 'road' | 'water' | 'stone' | 'valley' | 'cave' | 'crypt' | 'desert' | 'snow'
 
-export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget }: GameMapProps) {
+export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget, onReady }: GameMapProps) {
   const {
     heroes, castles, mapEntities, selectedHero, moveHero,
     mapSize, currentLayer, currentDungeonId, dungeons, exploredTiles, terrain: storeTerrain
@@ -168,6 +170,9 @@ export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget }:
     return () => observer.disconnect()
   }, [])
 
+  // 首次定位完成的标记（仅在首次英雄定位后触发 onReady）
+  const readyFiredRef = useRef(false)
+
   // Center on selected hero（英雄选中/移动/进入退出地下城时，锁定英雄在屏幕中心）
   useEffect(() => {
     if (selectedHeroData && mapRef.current) {
@@ -180,6 +185,16 @@ export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget }:
       }
       liveOffsetRef.current = newOffset
       setOffset(newOffset)
+
+      // 首次定位完成 → 通知父组件游戏已就绪（在下一帧执行，确保 DOM 渲染完毕）
+      if (!readyFiredRef.current) {
+        readyFiredRef.current = true
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            onReady?.()
+          })
+        })
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedHero, selectedHeroData?.position.x, selectedHeroData?.position.y, currentLayer, currentDungeonId])
@@ -332,8 +347,8 @@ export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget }:
   // 点击物品/敌人 -> 弹出说明框（含战力对比） -> 玩家确认后移动过去
   const handleTileClick = (x: number, y: number) => {
     if (hasDraggedRef.current) return
-    if (!selectedHeroData) return
 
+    // 城堡点击：不依赖选中英雄，无英雄时也能打开城堡详情
     const castle = castles.find(c => c.position.x === x && c.position.y === y)
     if (castle) {
       if (castle.owner === 'player' || castle.factionId === 'player') {
@@ -341,11 +356,14 @@ export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget }:
         return
       }
       // 敌方城堡：弹出攻城说明框（必须在可移动范围内才允许攻城）
-      if (movableRange.has(`${x}-${y}`) && selectedHero) {
+      if (selectedHeroData && movableRange.has(`${x}-${y}`) && selectedHero) {
         setEntityInfo({ entity: castle as any, entityType: 'enemyCastle', position: { x, y } })
       }
       return
     }
+
+    // 以下操作需要选中英雄
+    if (!selectedHeroData) return
 
     const hero = heroes.find(h => h.position.x === x && h.position.y === y)
     if (hero) {

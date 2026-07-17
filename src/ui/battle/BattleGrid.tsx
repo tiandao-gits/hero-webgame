@@ -260,7 +260,7 @@ export function BattleGrid() {
       {/* 当前单位攻击范围信息 */}
       {isPlayerTurn && currentUnit && (
         <div className="absolute bottom-2 left-2 z-30 bg-stone-900/80 border border-medieval-gold/40 rounded px-2 py-1 text-[10px] text-medieval-parchment/80 pointer-events-none">
-          {UNIT_CONFIGS[currentUnit.unitType]?.name || currentUnit.unitType} · 攻击范围 {getAttackRange(currentUnit.unitType)} 格（{getAttackRangeClass(currentUnit.unitType)}）
+          {currentUnit.isHero ? '英雄' : (UNIT_CONFIGS[currentUnit.unitType]?.name || currentUnit.unitType)} · 攻击范围 {currentUnit.isHero ? 2 : getAttackRange(currentUnit.unitType)} 格（{currentUnit.isHero ? '英雄' : getAttackRangeClass(currentUnit.unitType)}）
         </div>
       )}
 
@@ -351,7 +351,7 @@ export function BattleGrid() {
                     : 'drop-shadow-[0_0_6px_rgba(239,68,68,0.9)]'
                 }`}
               >
-                {config?.icon || '👹'}
+                {unit.isHero ? '🦸' : (config?.icon || '👹')}
               </div>
               <div className="text-[10px] font-bold text-white bg-black/70 rounded px-1 mt-0.5">
                 {unit.count}

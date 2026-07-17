@@ -17,14 +17,72 @@ interface DiplomacyLogEntry {
   message: string
 }
 
-const GIFT_COST = { gold: 1000 }
+const GIFT_COST = { gold: 500 }
+
+// 外交任务类型
+interface DiplomacyMission {
+  id: string
+  factionId: string
+  factionName: string
+  type: 'envoy' | 'trade' | 'aid'
+  description: string
+  cost: { gold?: number; wood?: number; ore?: number; food?: number }
+  relationGain: number
+  reward: string
+}
+
+// 生成可用的外交任务
+function generateMissions(factions: any[], playerFaction: any): DiplomacyMission[] {
+  const otherFactions = factions.filter(f => f.id !== 'player')
+  const missions: DiplomacyMission[] = []
+  for (const f of otherFactions) {
+    const status = playerFaction?.diplomacyStatus[f.id] || 'peace'
+    if (status === 'war') continue // 交战中不能派任务
+    // 派遣使者
+    missions.push({
+      id: `envoy_${f.id}`,
+      factionId: f.id,
+      factionName: f.name,
+      type: 'envoy',
+      description: '派遣使者前往对方都城，增进双方互信',
+      cost: { gold: 300 },
+      relationGain: 8,
+      reward: '友好度 +8'
+    })
+    // 贸易协定
+    missions.push({
+      id: `trade_${f.id}`,
+      factionId: f.id,
+      factionName: f.name,
+      type: 'trade',
+      description: '签署贸易协定，互通有无',
+      cost: { gold: 800, wood: 10 },
+      relationGain: 15,
+      reward: '友好度 +15，获赠 200 金币'
+    })
+    // 援助物资
+    missions.push({
+      id: `aid_${f.id}`,
+      factionId: f.id,
+      factionName: f.name,
+      type: 'aid',
+      description: '向对方提供物资援助，展现善意',
+      cost: { gold: 500, food: 50 },
+      relationGain: 20,
+      reward: '友好度 +20，获赠稀有矿石 x5'
+    })
+  }
+  return missions
+}
 
 export function DiplomacyPanel({ onClose }: DiplomacyPanelProps) {
   const { factions, resources, spendResources, updateFactionRelation, declareWar, makePeace, formAlliance } = useGameStore()
   const [logs, setLogs] = useState<DiplomacyLogEntry[]>([])
+  const [cooldowns, setCooldowns] = useState<Record<string, number>>({})
 
   const playerFaction = factions.find(f => f.id === 'player')
   const otherFactions = factions.filter(f => f.id !== 'player')
+  const availableMissions = generateMissions(factions, playerFaction)
 
   // 添加一条外交互动记录到日志区
   const addLog = (factionName: string, action: DiplomacyLogEntry['action'], result: DiplomacyLogEntry['result'], message: string) => {
@@ -36,6 +94,34 @@ export function DiplomacyPanel({ onClose }: DiplomacyPanelProps) {
       message
     }
     setLogs(prev => [entry, ...prev].slice(0, 30))
+  }
+
+  // 执行外交任务
+  const handleMission = (mission: DiplomacyMission) => {
+    if (cooldowns[mission.id]) {
+      ui.toast.error('该任务正在冷却中')
+      return
+    }
+    if (!canAfford(mission.cost as any, resources)) {
+      ui.toast.error('资源不足，无法执行该外交任务')
+      addLog(mission.factionName, 'gift', 'fail', `执行「${mission.description}」失败：资源不足`)
+      return
+    }
+    if (!spendResources(mission.cost as any)) {
+      ui.toast.error('资源扣除失败')
+      return
+    }
+    updateFactionRelation(mission.factionId, mission.relationGain)
+    // 贸易/援助任务返还奖励
+    if (mission.type === 'trade') {
+      useGameStore.getState().addResources({ gold: 200 })
+    } else if (mission.type === 'aid') {
+      useGameStore.getState().addResources({ ore: 5 })
+    }
+    ui.toast.success(`外交任务完成：${mission.reward}`)
+    addLog(mission.factionName, 'gift', 'success', `执行「${mission.description}」成功！${mission.reward}`)
+    // 设置冷却（3回合内不能对同一势力重复执行同类型任务）
+    setCooldowns(prev => ({ ...prev, [mission.id]: 3 }))
   }
 
   const handleGift = (factionId: string) => {
@@ -188,6 +274,10 @@ export function DiplomacyPanel({ onClose }: DiplomacyPanelProps) {
 
   const canGift = canAfford(GIFT_COST, resources)
 
+  // 获取某势力的可用任务
+  const getMissionsForFaction = (factionId: string) =>
+    availableMissions.filter(m => m.factionId === factionId)
+
   return (
     <div className="absolute inset-0 bg-black/70 flex items-center justify-center z-50">
       <div className="bg-gradient-to-b from-stone-800 to-medieval-dark medieval-border rounded-lg w-[680px] h-[600px] flex flex-col">
@@ -243,6 +333,35 @@ export function DiplomacyPanel({ onClose }: DiplomacyPanelProps) {
                   <div className="mb-2">
                     <CostDisplay cost={GIFT_COST} resources={resources} />
                   </div>
+
+                  {/* 外交任务 */}
+                  {status !== 'war' && (
+                    <div className="mb-2 space-y-1">
+                      <div className="text-[10px] text-medieval-gold/70 font-bold">外交任务</div>
+                      {getMissionsForFaction(faction.id).map(mission => (
+                        <button
+                          key={mission.id}
+                          onClick={() => handleMission(mission)}
+                          disabled={!!cooldowns[mission.id] || !canAfford(mission.cost as any, resources)}
+                          className="w-full text-left bg-stone-800/50 hover:bg-stone-700/50 rounded border border-medieval-gold/20 px-2 py-1.5 text-[10px] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-medieval-parchment/90 font-bold">
+                              {mission.type === 'envoy' ? '📩' : mission.type === 'trade' ? '🤝' : '📦'} {mission.description}
+                            </span>
+                            {cooldowns[mission.id] ? (
+                              <span className="text-yellow-500/60">冷却中</span>
+                            ) : (
+                              <span className="text-green-400/80">{mission.reward}</span>
+                            )}
+                          </div>
+                          <div className="text-[9px] text-medieval-parchment/50 mt-0.5">
+                            消耗: {Object.entries(mission.cost).map(([k, v]) => `${v}${k === 'gold' ? '金' : k === 'wood' ? '木' : k === 'ore' ? '矿' : k === 'food' ? '食' : k}`).join(' ')}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-2 gap-1.5">
                     <button

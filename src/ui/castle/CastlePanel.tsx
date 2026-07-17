@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { useGameStore } from '../../stores/gameStore'
 import { ui } from '../../stores/uiStore'
 import { BUILDING_CONFIGS } from '../../game/config/buildings'
-import { UNIT_CONFIGS } from '../../game/config/units'
-import { X, Hammer, UserPlus, Shield, Sword, ArrowLeftRight, Users, ArrowUp } from 'lucide-react'
+import { UNIT_CONFIGS, getUpgradeTarget, getUnitUpgradeLevel } from '../../game/config/units'
+import { getCraftableWeapons, getCraftableArmors, getCraftableAccessories, createItemFromTemplate, RARITY_COLORS, RARITY_LABELS, RARITY_BORDER_COLORS } from '../../game/config/items'
+import { X, Hammer, UserPlus, Shield, Sword, ArrowLeftRight, Users, ArrowUp, Clock, Dumbbell } from 'lucide-react'
 import { BuildingType, Hero } from '../../types/game'
 import { CostDisplay, canAfford } from '../feedback/CostDisplay'
+import { RESOURCE_ICONS } from '../../game/config/resources'
 
 interface CastlePanelProps {
   onClose: () => void
@@ -13,8 +15,8 @@ interface CastlePanelProps {
 }
 
 export function CastlePanel({ onClose, onOpenTransfer }: CastlePanelProps) {
-  const { castles, resources, spendResources, updateCastle, addHero, heroes, addItemToInventory, selectedHero, isHeroNearCastle } = useGameStore()
-  const [selectedTab, setSelectedTab] = useState<'buildings' | 'recruit' | 'craft' | 'garrison'>('buildings')
+  const { castles, resources, spendResources, updateCastle, addHero, heroes, addItemToInventory, selectedHero, isHeroNearCastle, upgradeUnit, rushConstruction } = useGameStore()
+  const [selectedTab, setSelectedTab] = useState<'buildings' | 'recruit' | 'train' | 'craft' | 'garrison'>('buildings')
 
   const playerCastle = castles.find(c => c.owner === 'player')
   if (!playerCastle) return null
@@ -28,25 +30,23 @@ export function CastlePanel({ onClose, onOpenTransfer }: CastlePanelProps) {
     const level = existingBuilding ? existingBuilding.level + 1 : 1
     if (level > config.maxLevel) return
 
+    // 正在建造中的建筑不能再次建造
+    if (playerCastle.construction) {
+      ui.toast.error('当前已有建筑正在建造中，请等待完成')
+      return
+    }
+
     const cost = config.cost(level)
     if (!canAfford(cost, resources)) {
       ui.toast.error('资源不足，无法建造/升级')
       return
     }
     if (spendResources(cost)) {
-      if (existingBuilding) {
-        updateCastle(playerCastle.id, {
-          buildings: playerCastle.buildings.map(b =>
-            b.type === buildingType ? { ...b, level: b.level + 1 } : b
-          )
-        })
-        ui.toast.success(`${config.name} 升级到 Lv.${level}`)
-      } else {
-        updateCastle(playerCastle.id, {
-          buildings: [...playerCastle.buildings, { id: `building_${Date.now()}`, type: buildingType, level: 1 }]
-        })
-        ui.toast.success(`已建造 ${config.name}`)
-      }
+      const turns = config.buildTurns(level)
+      updateCastle(playerCastle.id, {
+        construction: { type: buildingType, targetLevel: level, remainingTurns: turns }
+      })
+      ui.toast.success(`开始建造 ${config.name} Lv.${level}，需要 ${turns} 回合`)
     }
   }
 
@@ -124,64 +124,6 @@ export function CastlePanel({ onClose, onOpenTransfer }: CastlePanelProps) {
       })
     }
     ui.toast.success(`招募 ${unitConfig.name} x${count}`)
-  }
-
-  const handleCraftWeapon = () => {
-    if (!hasBuilding('smithy')) return
-    const smithyLevel = getBuildingLevel('smithy')
-    const cost = { gold: 1000 * smithyLevel, wood: 5, ore: 10 * smithyLevel, gems: 0, sulfur: 0, mercury: 0, food: 0 }
-    if (!canAfford(cost, resources)) {
-      ui.toast.error('资源不足，无法制造武器')
-      return
-    }
-    if (!spendResources(cost)) return
-
-    const targetHero = heroes.find(h => h.id === selectedHero) || heroes[0]
-    if (!targetHero) {
-      ui.toast.error('没有可用英雄来接收装备')
-      return
-    }
-    const weaponNames = ['铁剑', '钢剑', '秘银剑', '圣剑']
-    const weaponName = weaponNames[Math.min(smithyLevel - 1, weaponNames.length - 1)]
-    const newItem = {
-      id: `weapon_${Date.now()}`,
-      name: weaponName,
-      type: 'weapon' as const,
-      attack: smithyLevel * 3,
-      levelRequired: smithyLevel,
-      strengthRequired: smithyLevel * 2
-    }
-    addItemToInventory(targetHero.id, newItem)
-    ui.toast.success(`${weaponName} 已制造，存入 ${targetHero.name} 的背包`)
-  }
-
-  const handleCraftArmor = () => {
-    if (!hasBuilding('smithy')) return
-    const smithyLevel = getBuildingLevel('smithy')
-    const cost = { gold: 1200 * smithyLevel, wood: 3, ore: 12 * smithyLevel, gems: 0, sulfur: 0, mercury: 0, food: 0 }
-    if (!canAfford(cost, resources)) {
-      ui.toast.error('资源不足，无法制造护甲')
-      return
-    }
-    if (!spendResources(cost)) return
-
-    const targetHero = heroes.find(h => h.id === selectedHero) || heroes[0]
-    if (!targetHero) {
-      ui.toast.error('没有可用英雄来接收装备')
-      return
-    }
-    const armorNames = ['皮甲', '锁子甲', '板甲', '圣铠']
-    const armorName = armorNames[Math.min(smithyLevel - 1, armorNames.length - 1)]
-    const newItem = {
-      id: `armor_${Date.now()}`,
-      name: armorName,
-      type: 'armor' as const,
-      defense: smithyLevel * 3,
-      levelRequired: smithyLevel,
-      strengthRequired: smithyLevel * 2
-    }
-    addItemToInventory(targetHero.id, newItem)
-    ui.toast.success(`${armorName} 已制造，存入 ${targetHero.name} 的背包`)
   }
 
   // 调度部队：判断当前选中英雄是否在本城堡附近
@@ -283,7 +225,7 @@ export function CastlePanel({ onClose, onOpenTransfer }: CastlePanelProps) {
 
         {/* Tabs */}
         <div className="flex border-b border-medieval-gold/30">
-          {(['buildings', 'recruit', 'craft', 'garrison'] as const).map(tab => (
+          {(['buildings', 'recruit', 'train', 'craft', 'garrison'] as const).map(tab => (
             <button
               key={tab}
               onClick={() => setSelectedTab(tab)}
@@ -295,6 +237,7 @@ export function CastlePanel({ onClose, onOpenTransfer }: CastlePanelProps) {
             >
               {tab === 'buildings' && '建筑'}
               {tab === 'recruit' && '招募'}
+              {tab === 'train' && '训练'}
               {tab === 'craft' && '制造'}
               {tab === 'garrison' && '驻军'}
             </button>
@@ -376,6 +319,27 @@ export function CastlePanel({ onClose, onOpenTransfer }: CastlePanelProps) {
                 </div>
               </div>
 
+              {/* 建造中提示 */}
+              {playerCastle.construction && (
+                <div className="bg-amber-900/30 border border-amber-500/40 rounded-lg p-2.5 mb-3 flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-amber-400 animate-pulse" />
+                  <div className="flex-1 text-xs">
+                    <span className="text-amber-200 font-bold">
+                      {BUILDING_CONFIGS[playerCastle.construction.type]?.name} Lv.{playerCastle.construction.targetLevel}
+                    </span>
+                    <span className="text-medieval-parchment/70"> 建造中，剩余 {playerCastle.construction.remainingTurns} 回合</span>
+                  </div>
+                  <button
+                    onClick={() => rushConstruction(playerCastle.id)}
+                    disabled={resources.gems < playerCastle.construction.remainingTurns * 3}
+                    className="text-[10px] px-2 py-1 rounded bg-purple-600/50 hover:bg-purple-600/70 border border-purple-400/40 text-purple-100 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 flex-shrink-0"
+                  >
+                    <span>💎</span>
+                    <span>加速 ({playerCastle.construction.remainingTurns * 3})</span>
+                  </button>
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-3">
               {Object.values(BUILDING_CONFIGS).map(config => {
                 const existingBuilding = playerCastle.buildings.find(b => b.type === config.id)
@@ -384,9 +348,17 @@ export function CastlePanel({ onClose, onOpenTransfer }: CastlePanelProps) {
                 const canBuild = nextLevel <= config.maxLevel
                 const cost = canBuild ? config.cost(nextLevel) : null
                 const affordable = cost ? canAfford(cost, resources) : false
+                const isConstructing = playerCastle.construction?.type === config.id
+                const buildTurns = canBuild ? config.buildTurns(nextLevel) : 0
+                // 当前产量
+                const currentProd = currentLevel > 0 && config.production ? config.production(currentLevel) : null
+                // 下一级产量
+                const nextProd = canBuild && config.production ? config.production(nextLevel) : null
 
                 return (
-                  <div key={config.id} className="bg-stone-900/50 rounded-lg border border-medieval-gold/30 p-2.5">
+                  <div key={config.id} className={`bg-stone-900/50 rounded-lg border p-2.5 ${
+                    isConstructing ? 'border-amber-500/50' : 'border-medieval-gold/30'
+                  }`}>
                     <div className="flex items-center gap-2 mb-1">
                       <span className="text-lg">{config.icon}</span>
                       <div className="flex-1">
@@ -395,22 +367,65 @@ export function CastlePanel({ onClose, onOpenTransfer }: CastlePanelProps) {
                       </div>
                     </div>
                     <p className="text-xs text-medieval-parchment/60 mb-2">{config.description}</p>
-                    {canBuild && cost && (
+
+                    {/* 资源产量信息 */}
+                    {config.production && (
+                      <div className="bg-stone-800/40 rounded p-1.5 mb-2 text-[10px] space-y-0.5">
+                        {currentProd && Object.entries(currentProd).map(([key, val]) => (
+                          <div key={key} className="flex justify-between">
+                            <span className="text-medieval-parchment/60">当前产量</span>
+                            <span className="text-green-300 font-bold">
+                              {RESOURCE_ICONS[key as string] || ''} +{val}
+                              <span className="text-medieval-parchment/50">/回合</span>
+                            </span>
+                          </div>
+                        ))}
+                        {nextProd && Object.entries(nextProd).map(([key, val]) => {
+                          const currentVal = currentProd?.[key as keyof typeof currentProd] || 0
+                          const diff = (val as number) - (currentVal as number)
+                          return (
+                            <div key={key} className="flex justify-between">
+                              <span className="text-medieval-parchment/60">下一级</span>
+                              <span className="text-yellow-300 font-bold">
+                                {RESOURCE_ICONS[key as string] || ''} +{val}
+                                <span className="text-medieval-parchment/50">/回合</span>
+                                {diff > 0 && <span className="text-green-400 ml-1">(+{diff})</span>}
+                              </span>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+
+                    {/* 升级所需回合 */}
+                    {canBuild && (
+                      <div className="flex items-center gap-1 text-[10px] text-amber-300/80 mb-1.5">
+                        <Clock className="w-3 h-3" />
+                        <span>升级需 {buildTurns} 回合</span>
+                      </div>
+                    )}
+
+                    {/* 建造中状态 */}
+                    {isConstructing ? (
+                      <div className="w-full text-center py-1.5 text-xs text-amber-300 bg-amber-900/30 rounded border border-amber-500/40">
+                        <Clock className="w-3 h-3 inline mr-1 animate-pulse" />
+                        建造中... ({playerCastle.construction!.remainingTurns} 回合)
+                      </div>
+                    ) : canBuild && cost ? (
                       <button
                         onClick={() => handleBuild(config.id as BuildingType)}
-                        disabled={!affordable}
+                        disabled={!affordable || !!playerCastle.construction}
                         className="medieval-button w-full text-xs py-1.5 flex items-center justify-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         <Hammer className="w-3.5 h-3.5" />
                         {currentLevel === 0 ? '建造' : '升级'}
                       </button>
-                    )}
-                    {!canBuild && (
+                    ) : (
                       <div className="text-center text-xs text-medieval-parchment/40 py-1.5">
                         已满级
                       </div>
                     )}
-                    {cost && (
+                    {cost && !isConstructing && (
                       <div className="mt-1.5">
                         <CostDisplay cost={cost} resources={resources} />
                       </div>
@@ -472,6 +487,8 @@ export function CastlePanel({ onClose, onOpenTransfer }: CastlePanelProps) {
                       .filter(([unitType]) => {
                         const config = UNIT_CONFIGS[unitType]
                         if (config.category !== 'faction') return false
+                        // 升级兵种（有 upgradeFrom）不能直接招募，只能通过训练场升级获得
+                        if (config.upgradeFrom) return false
                         return config.basic || config.faction === playerCastle.factionId
                       })
                       .map(([unitType, config]) => {
@@ -530,6 +547,76 @@ export function CastlePanel({ onClose, onOpenTransfer }: CastlePanelProps) {
             </div>
           )}
 
+          {selectedTab === 'train' && (
+            <div className="space-y-3">
+              <div className="bg-stone-900/50 rounded-lg border border-medieval-gold/30 p-2.5">
+                <div className="flex items-center gap-2 mb-2">
+                  <Dumbbell className="w-4 h-4 text-medieval-gold" />
+                  <h3 className="text-medieval-gold font-medieval text-sm">训练场</h3>
+                  <span className="text-xs text-medieval-parchment/60 ml-auto">
+                    {hasBuilding('training_ground')
+                      ? `训练场 Lv.${getBuildingLevel('training_ground')}`
+                      : '需建造训练场'}
+                  </span>
+                </div>
+                {hasBuilding('training_ground') ? (
+                  <>
+                    <div className="text-[10px] text-medieval-parchment/60 mb-2 leading-relaxed">
+                      将驻军中的士兵升级为更高级别。不同级别兵种自动分槽，不可混编。
+                      <br />Lv1 解锁精锐兵种（II级），Lv2 解锁皇家兵种（III级）。
+                    </div>
+                    {/* 遍历驻军中可升级的兵种 */}
+                    {playerCastle.garrison.slots.filter(slot => {
+                      const target = getUpgradeTarget(slot.unitType)
+                      const targetConfig = target ? UNIT_CONFIGS[target] : null
+                      if (!targetConfig) return false
+                      // 检查训练场等级是否足够
+                      if (targetConfig.trainingGroundLevel && getBuildingLevel('training_ground') < targetConfig.trainingGroundLevel) return false
+                      return true
+                    }).length === 0 ? (
+                      <div className="text-center text-medieval-parchment/50 py-3 text-xs">
+                        暂无可升级的士兵（需先招募基础兵种或升级训练场）
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {playerCastle.garrison.slots.map((slot, idx) => {
+                          const target = getUpgradeTarget(slot.unitType)
+                          const targetConfig = target ? UNIT_CONFIGS[target] : null
+                          if (!targetConfig) return null
+                          // 训练场等级不足则不显示
+                          if (targetConfig.trainingGroundLevel && getBuildingLevel('training_ground') < targetConfig.trainingGroundLevel) return null
+
+                          const sourceConfig = UNIT_CONFIGS[slot.unitType]
+                          const upgradeCost = targetConfig.upgradeCost
+                          const costPerUnit = upgradeCost
+                            ? { gold: upgradeCost.gold || 0, wood: 0, ore: upgradeCost.ore || 0, gems: upgradeCost.gems || 0, sulfur: 0, mercury: 0, food: 0 }
+                            : null
+
+                          return (
+                            <UpgradeRow
+                              key={idx}
+                              sourceName={sourceConfig?.name || slot.unitType}
+                              sourceIcon={sourceConfig?.icon || '⚔️'}
+                              targetName={targetConfig.name}
+                              targetIcon={targetConfig.icon}
+                              targetLevel={targetConfig.upgradeLevel || 2}
+                              availableCount={slot.count}
+                              costPerUnit={costPerUnit}
+                              resources={resources}
+                              onUpgrade={(count) => upgradeUnit(playerCastle.id, slot.unitType, target!, count)}
+                            />
+                          )
+                        })}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="text-xs text-medieval-parchment/50 py-2 text-center">先建造训练场🏫才能升级士兵</div>
+                )}
+              </div>
+            </div>
+          )}
+
           {selectedTab === 'craft' && (
             <div className="space-y-3">
               <div className="bg-stone-900/50 rounded-lg border border-medieval-gold/30 p-2.5">
@@ -541,43 +628,79 @@ export function CastlePanel({ onClose, onOpenTransfer }: CastlePanelProps) {
                   </span>
                 </div>
                 {hasBuilding('smithy') ? (
-                  <div className="grid grid-cols-2 gap-2">
-                    {(() => {
-                      const sl = getBuildingLevel('smithy')
-                      const wCost = { gold: 1000 * sl, wood: 5, ore: 10 * sl }
-                      const aCost = { gold: 1200 * sl, wood: 3, ore: 12 * sl }
-                      return (
-                        <>
-                          <div className="bg-stone-800/50 rounded p-2 border border-medieval-gold/20">
-                            <div className="mb-1">
-                              <CostDisplay cost={wCost} resources={resources} />
+                  (() => {
+                    const sl = getBuildingLevel('smithy')
+                    const weapons = getCraftableWeapons(sl)
+                    const armors = getCraftableArmors(sl)
+                    const accessories = getCraftableAccessories(sl)
+                    const allCraftable = [...weapons, ...armors, ...accessories]
+
+                    const handleCraft = (templateId: string) => {
+                      const template = allCraftable.find(t => t.id === templateId)
+                      if (!template || !template.craftCost) return
+                      const cost: any = { gold: template.craftCost.gold, wood: template.craftCost.wood || 0, ore: template.craftCost.ore || 0, gems: template.craftCost.gems || 0, sulfur: 0, mercury: 0, food: 0 }
+                      if (!canAfford(cost, resources)) {
+                        ui.toast.error('资源不足，无法制造')
+                        return
+                      }
+                      if (!spendResources(cost)) return
+                      const targetHero = heroes.find(h => h.id === selectedHero) || heroes[0]
+                      if (!targetHero) {
+                        ui.toast.error('没有可用英雄来接收装备')
+                        return
+                      }
+                      const item = createItemFromTemplate(template)
+                      addItemToInventory(targetHero.id, item)
+                      ui.toast.success(`${template.name} 已制造，存入 ${targetHero.name} 的背包`)
+                    }
+
+                    return (
+                      <div className="grid grid-cols-2 gap-2">
+                        {allCraftable.map(template => {
+                          const cost: any = template.craftCost
+                            ? { gold: template.craftCost.gold, wood: template.craftCost.wood || 0, ore: template.craftCost.ore || 0, gems: template.craftCost.gems || 0, sulfur: 0, mercury: 0, food: 0 }
+                            : { gold: 0, wood: 0, ore: 0, gems: 0, sulfur: 0, mercury: 0, food: 0 }
+                          const affordable = canAfford(cost, resources)
+                          const rarityColor = RARITY_COLORS[template.rarity]
+                          const borderColor = RARITY_BORDER_COLORS[template.rarity]
+                          const itemIcon = template.type === 'weapon' ? '⚔️' : template.type === 'armor' ? '🛡️' : '💍'
+                          return (
+                            <div key={template.id} className={`bg-stone-800/50 rounded p-2 border ${borderColor}`}>
+                              <div className="flex items-center gap-1.5 mb-1">
+                                <span className="text-sm">{itemIcon}</span>
+                                <div className="flex-1 min-w-0">
+                                  <div className={`font-bold text-[11px] truncate ${rarityColor}`}>{template.name}</div>
+                                  <div className="text-[9px] text-medieval-parchment/50">
+                                    {RARITY_LABELS[template.rarity]} · {template.type === 'weapon' ? '武器' : template.type === 'armor' ? '护甲' : '饰品'}
+                                  </div>
+                                </div>
+                              </div>
+                              {/* 属性显示 */}
+                              <div className="text-[9px] text-medieval-parchment/70 mb-1 space-y-0.5">
+                                {template.attack ? <div className="text-red-300">攻击 +{template.attack}</div> : null}
+                                {template.defense ? <div className="text-blue-300">防御 +{template.defense}</div> : null}
+                                {template.hp ? <div className="text-green-300">生命 +{template.hp}</div> : null}
+                                {template.speed ? <div className="text-yellow-300">速度 +{template.speed}</div> : null}
+                                {template.critRate ? <div className="text-orange-300">暴击 +{template.critRate}%</div> : null}
+                                {template.mana ? <div className="text-purple-300">法力 +{template.mana}</div> : null}
+                              </div>
+                              <div className="mb-1.5">
+                                <CostDisplay cost={cost} resources={resources} />
+                              </div>
+                              <button
+                                onClick={() => handleCraft(template.id)}
+                                disabled={!affordable}
+                                className="medieval-button w-full text-[11px] py-1 flex items-center justify-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
+                              >
+                                <Hammer className="w-3 h-3" />
+                                制造
+                              </button>
                             </div>
-                            <button
-                              onClick={handleCraftWeapon}
-                              disabled={!canAfford(wCost, resources)}
-                              className="medieval-button w-full text-[11px] py-1 flex items-center justify-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
-                            >
-                              <Sword className="w-3 h-3" />
-                              制造武器
-                            </button>
-                          </div>
-                          <div className="bg-stone-800/50 rounded p-2 border border-medieval-gold/20">
-                            <div className="mb-1">
-                              <CostDisplay cost={aCost} resources={resources} />
-                            </div>
-                            <button
-                              onClick={handleCraftArmor}
-                              disabled={!canAfford(aCost, resources)}
-                              className="medieval-button w-full text-[11px] py-1 flex items-center justify-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
-                            >
-                              <Shield className="w-3 h-3" />
-                              制造护甲
-                            </button>
-                          </div>
-                        </>
-                      )
-                    })()}
-                  </div>
+                          )
+                        })}
+                      </div>
+                    )
+                  })()
                 ) : (
                   <div className="text-xs text-medieval-parchment/50 py-2 text-center">先建造铁匠铺🔨才能制造装备</div>
                 )}
@@ -586,7 +709,9 @@ export function CastlePanel({ onClose, onOpenTransfer }: CastlePanelProps) {
               <div className="bg-stone-900/30 rounded-lg border border-medieval-gold/20 p-2.5 text-xs text-medieval-parchment/60 leading-relaxed">
                 <div className="font-bold text-medieval-gold/80 mb-1">说明</div>
                 制造的装备会自动存入当前选中英雄的背包（若无选中则给第一位英雄）。
+                武器提供攻击+暴击，护甲提供防御+生命，饰品提供多种属性。
                 在英雄详情面板的「背包」tab 可装备/卸下。
+                <div className="mt-1 text-amber-300/70">※ 装备加成仅对英雄自身生效，不影响其所带领的部队。</div>
               </div>
             </div>
           )}
@@ -641,11 +766,13 @@ export function CastlePanel({ onClose, onOpenTransfer }: CastlePanelProps) {
                   <div className="grid grid-cols-2 gap-2">
                     {playerCastle.garrison.slots.map((slot, index) => {
                       const config = UNIT_CONFIGS[slot.unitType]
+                      const unitLevel = getUnitUpgradeLevel(slot.unitType)
+                      const levelColor = unitLevel >= 3 ? 'text-orange-400' : unitLevel >= 2 ? 'text-purple-400' : 'text-medieval-parchment'
                       return (
                         <div key={index} className="bg-stone-900/50 rounded-lg border border-medieval-gold/30 p-2 flex items-center gap-2">
                           <span className="text-lg">{config?.icon || '⚔️'}</span>
                           <div className="flex-1 min-w-0">
-                            <div className="text-medieval-parchment font-bold text-xs truncate">{config?.name || slot.unitType}</div>
+                            <div className={`font-bold text-xs truncate ${levelColor}`}>{config?.name || slot.unitType}</div>
                             <div className="text-[10px] text-medieval-parchment/70">数量: {slot.count}</div>
                           </div>
                           <div className="text-[10px] text-yellow-400 font-bold">{slot.count}</div>
@@ -658,6 +785,96 @@ export function CastlePanel({ onClose, onOpenTransfer }: CastlePanelProps) {
             </div>
           )}
         </div>
+      </div>
+    </div>
+  )
+}
+
+// ===== 训练场升级行组件 =====
+interface UpgradeRowProps {
+  sourceName: string
+  sourceIcon: string
+  targetName: string
+  targetIcon: string
+  targetLevel: number
+  availableCount: number
+  costPerUnit: { gold: number; wood: number; ore: number; gems: number; sulfur: number; mercury: number; food: number } | null
+  resources: any
+  onUpgrade: (count: number) => void
+}
+
+function UpgradeRow({ sourceName, sourceIcon, targetName, targetIcon, targetLevel, availableCount, costPerUnit, resources, onUpgrade }: UpgradeRowProps) {
+  const [count, setCount] = useState(1)
+  const actualCount = Math.min(count, availableCount)
+  const levelColor = targetLevel >= 3 ? 'text-orange-400' : 'text-purple-400'
+
+  // 计算总消耗
+  const totalCost = costPerUnit
+    ? {
+        gold: costPerUnit.gold * actualCount,
+        wood: 0,
+        ore: costPerUnit.ore * actualCount,
+        gems: costPerUnit.gems * actualCount,
+        sulfur: 0,
+        mercury: 0,
+        food: 0
+      }
+    : null
+
+  const canAffordCost = totalCost
+    ? resources.gold >= totalCost.gold && resources.ore >= totalCost.ore && resources.gems >= totalCost.gems
+    : false
+
+  return (
+    <div className="bg-stone-800/50 rounded-lg border border-medieval-gold/20 p-2.5">
+      <div className="flex items-center gap-2 mb-2">
+        {/* 源兵种 */}
+        <div className="flex items-center gap-1.5">
+          <span className="text-base">{sourceIcon}</span>
+          <span className="text-medieval-parchment text-xs font-bold">{sourceName}</span>
+        </div>
+        {/* 箭头 */}
+        <span className="text-medieval-gold text-sm">→</span>
+        {/* 目标兵种 */}
+        <div className="flex items-center gap-1.5">
+          <span className="text-base">{targetIcon}</span>
+          <span className={`text-xs font-bold ${levelColor}`}>{targetName}</span>
+        </div>
+        <span className="ml-auto text-[10px] text-medieval-parchment/60">可用: {availableCount}</span>
+      </div>
+
+      {/* 属性提示 */}
+      <div className="text-[9px] text-medieval-parchment/50 mb-2">
+        升级后兵种将作为独立单位，不与原兵种混编
+      </div>
+
+      {/* 数量选择 + 升级按钮 */}
+      <div className="flex items-center gap-2">
+        <span className="text-[10px] text-medieval-parchment/70 flex-shrink-0">数量</span>
+        <input
+          type="range"
+          min={1}
+          max={availableCount}
+          value={actualCount}
+          onChange={e => setCount(parseInt(e.target.value))}
+          className="flex-1"
+        />
+        <span className="text-xs text-medieval-gold font-bold w-8 text-center">{actualCount}</span>
+        {totalCost && (
+          <div className="text-[9px] text-medieval-parchment/60 flex-shrink-0">
+            <span className={resources.gold >= totalCost.gold ? 'text-green-400' : 'text-red-400'}>💰{totalCost.gold}</span>
+            {totalCost.ore > 0 && <span className={resources.ore >= totalCost.ore ? 'text-green-400' : 'text-red-400'}> ⛏️{totalCost.ore}</span>}
+            {totalCost.gems > 0 && <span className={resources.gems >= totalCost.gems ? 'text-green-400' : 'text-red-400'}> 💎{totalCost.gems}</span>}
+          </div>
+        )}
+        <button
+          onClick={() => onUpgrade(actualCount)}
+          disabled={!canAffordCost || actualCount <= 0}
+          className="medieval-button px-3 py-1 text-xs flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          <ArrowUp className="w-3 h-3" />
+          升级
+        </button>
       </div>
     </div>
   )

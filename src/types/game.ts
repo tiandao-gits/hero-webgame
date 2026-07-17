@@ -27,12 +27,20 @@ export interface HeroSkill {
   level: number // 0=未学习, 1=基础, 2=高级, 3=专家
 }
 
+export type ItemRarity = 'common' | 'rare' | 'epic' | 'legendary'
+
 export interface Item {
   id: string
   name: string
   type: 'weapon' | 'armor' | 'accessory'
   attack?: number
   defense?: number
+  hp?: number          // 生命值加成
+  speed?: number       // 速度加成
+  mana?: number        // 法力值加成
+  critRate?: number    // 暴击率（0-100）
+  critDamage?: number  // 暴击伤害倍率（1.5=150%伤害）
+  rarity?: ItemRarity  // 品质
   special?: string
   levelRequired: number
   strengthRequired?: number
@@ -96,7 +104,7 @@ export interface Army {
   slots: ArmySlot[]
 }
 
-export type BuildingType = 'farm' | 'mine' | 'sawmill' | 'tavern' | 'barracks' | 'smithy' | 'market' | 'wall' | 'workshop'
+export type BuildingType = 'farm' | 'mine' | 'sawmill' | 'tavern' | 'barracks' | 'smithy' | 'market' | 'wall' | 'workshop' | 'training_ground'
 
 export interface Building {
   id: string
@@ -104,7 +112,11 @@ export interface Building {
   level: number
 }
 
-// 攻城装备类型
+export interface Construction {
+  type: BuildingType
+  targetLevel: number
+  remainingTurns: number
+}
 export interface SiegeEquipment {
   id: string
   type: 'catapult' | 'ballista' | 'siegeTower'
@@ -115,16 +127,18 @@ export interface SiegeEquipment {
 }
 
 export interface Castle {
-  id: string
-  name: string
-  owner: 'player' | 'enemy' | 'neutral' | null
-  factionId?: string
-  position: Position
-  buildings: Building[]
-  garrison: Army
-  wallHp: number
-  maxWallHp: number
-  siegeEquipment: SiegeEquipment[]
+id: string
+name: string
+owner: 'player' | 'enemy' | 'neutral' | null
+factionId?: string
+position: Position
+buildings: Building[]
+garrison: Army
+wallHp: number
+maxWallHp: number
+siegeEquipment: SiegeEquipment[]
+/** 正在建造/升级中的建筑 */
+construction?: Construction | null
 }
 
 export interface MapEntity {
@@ -177,6 +191,13 @@ export interface BattleUnit {
   // 英雄可用法力值（仅英雄单位）
   mana?: number
   maxMana?: number
+  // 暴击属性（来自装备）
+  critRate?: number
+  critDamage?: number
+  // Boss 单位标识（Boss 有阶段机制：50%HP 狂暴、召唤小怪、AOE 吐息）
+  isBoss?: boolean
+  // Boss 狂暴状态（HP < 50% 时触发，攻击 +50%，速度 +2）
+  enraged?: boolean
 }
 
 export type GamePhase = 'menu' | 'map' | 'battle' | 'castle' | 'hero'

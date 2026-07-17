@@ -1,7 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { motion, AnimatePresence } from 'framer-motion'
 import { useBattleStore } from '../stores/battleStore'
 import { useGameStore } from '../stores/gameStore'
+import { calculateEquipmentBonuses } from '../game/config/items'
+import { UNIT_CONFIGS } from '../game/config/units'
 import { BattleGrid } from '../ui/battle/BattleGrid'
 import { BattleInfoBar } from '../ui/battle/BattleInfoBar'
 import { BattleControls } from '../ui/battle/BattleControls'
@@ -24,6 +27,13 @@ export default function BattlePage() {
   const finishBattle = useGameStore(s => s.finishBattle)
   const battleRewards = useGameStore(s => s.battleRewards)
   const clearBattleRewards = useGameStore(s => s.clearBattleRewards)
+
+  // 敌方回合提示状态
+  const units = useBattleStore(s => s.units)
+  const selectedUnit = useBattleStore(s => s.selectedUnit)
+  const aiThinking = useBattleStore(s => s.aiThinking)
+  const currentUnit = units.find(u => u.id === selectedUnit)
+  const isEnemyTurn = currentUnit?.side === 'enemy' && battlePhase === 'combat'
 
   useEffect(() => {
     const hero = heroes.find(h => h.id === selectedHero)
@@ -53,20 +63,30 @@ export default function BattlePage() {
           { unitType: 'Wolf', count: 10 }
         ]
       }
+      // 检测敌方军队中是否包含 Boss 单位
+      const bossUnitTypes = enemyArmy.filter(s => {
+        const config = UNIT_CONFIGS[s.unitType]
+        return config?.isBoss
+      }).map(s => s.unitType)
       // 玩家英雄作为战斗单位参战
-      const playerHeroData = {
-        id: hero.id,
-        name: hero.name,
-        level: hero.level,
-        hp: hero.hp,
-        maxHp: hero.maxHp,
-        attack: hero.attributes.attack,
-        defense: hero.attributes.defense,
-        speed: 8,
-        mana: hero.mana,
-        maxMana: hero.maxMana
-      }
-      initBattle(playerArmy, enemyArmy, playerHeroData, null)
+      // 计算装备加成（武器攻击+暴击, 护甲防御+HP, 饰品多种属性）
+      const equipBonus = calculateEquipmentBonuses(hero.equipment)
+const playerHeroData = {
+id: hero.id,
+name: hero.name,
+level: hero.level,
+hp: hero.hp + equipBonus.hp,
+maxHp: hero.maxHp + equipBonus.hp,
+attack: hero.attributes.attack + equipBonus.attack,
+defense: hero.attributes.defense + equipBonus.defense,
+speed: 8 + equipBonus.speed,
+mana: hero.mana + equipBonus.mana,
+maxMana: hero.maxMana + equipBonus.mana,
+critRate: equipBonus.critRate,
+critDamage: equipBonus.critDamage,
+skills: hero.skills
+}
+      initBattle(playerArmy, enemyArmy, playerHeroData, null, bossUnitTypes.length > 0 ? bossUnitTypes : undefined)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -83,8 +103,21 @@ export default function BattlePage() {
   }, [battlePhase, result])
 
   const handleExitBattle = () => {
-    clearBattleRewards()
     navigate('/game')
+    // 延迟清空：先导航确保 BattlePage 卸载，再重置战斗状态和奖励
+    setTimeout(() => {
+      clearBattleRewards()
+      // 重置 battleStore，避免下次进入时残留 'result' 状态
+      useBattleStore.setState({
+        battlePhase: 'deploy',
+        result: null,
+        units: [],
+        turnOrder: [],
+        selectedUnit: null,
+        logs: [],
+        aiThinking: false,
+      })
+    }, 0)
   }
 
   const isVictory = result === 'victory'
@@ -108,11 +141,36 @@ export default function BattlePage() {
       {/* 战斗地图（占据中间全部空间，可拖动） */}
       <div className="flex-1 relative overflow-hidden">
         <BattleGrid />
+
+        {/* 敌方回合提示框（地图上方居中悬浮） */}
+        <AnimatePresence>
+          {isEnemyTurn && (
+            <motion.div
+              className="absolute top-3 left-1/2 -translate-x-1/2 z-30"
+              initial={{ opacity: 0, y: -15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              transition={{ duration: 0.3, ease: 'easeOut' }}
+            >
+              <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-red-950/80 border-2 border-red-600/60 shadow-lg backdrop-blur-sm">
+                <span className="text-base">⚔️</span>
+                <span className="text-red-200 font-medieval text-sm font-bold tracking-wider">
+                  {aiThinking ? '敌方思考中...' : '敌方回合'}
+                </span>
+                <motion.span
+                  className="w-2 h-2 rounded-full bg-red-400"
+                  animate={{ opacity: [0.3, 1, 0.3] }}
+                  transition={{ duration: 1, repeat: Infinity, ease: 'easeInOut' }}
+                />
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       {/* 底部：操作面板（固定高度，信息栏 / 战斗日志 / 操作按钮 同行横排） */}
       <div className="flex-shrink-0">
-        <BattleControls onExit={handleExitBattle} />
+        <BattleControls />
       </div>
 
       {/* 结果遮罩 + 奖励展示 */}
@@ -120,16 +178,18 @@ export default function BattlePage() {
         <div className="absolute inset-0 bg-black/70 flex items-center justify-center z-50">
           <div className="bg-gradient-to-b from-stone-800 to-medieval-dark medieval-border rounded-lg p-6 text-center w-[380px]">
             <h2 className={`text-4xl font-medieval font-bold mb-2 ${
-              result === 'victory' ? 'text-green-400' : result === 'draw' ? 'text-yellow-400' : 'text-red-400'
+              result === 'victory' ? 'text-green-400' : result === 'draw' ? 'text-yellow-400' : result === 'retreat' ? 'text-orange-400' : 'text-red-400'
             }`}>
-              {result === 'victory' ? '胜利！' : result === 'draw' ? '和局' : '失败...'}
+              {result === 'victory' ? '胜利！' : result === 'draw' ? '和局' : result === 'retreat' ? '已撤退' : '失败...'}
             </h2>
             <p className="text-medieval-parchment/80 mb-4 text-sm">
               {result === 'victory'
                 ? '你击败了敌人，获得以下战利品：'
                 : result === 'draw'
                 ? '战斗持续100回合，双方不分胜负，撤退休整。'
-                : '你的军队被击败了...'}
+                : result === 'retreat'
+                ? '你已从战斗中撤退，部分士兵和生命值在撤退中损失。'
+                : '英雄阵亡，部队已转移至最近的城堡...'}
             </p>
 
             {/* 奖励详情（仅胜利且有 rewards 时显示） */}

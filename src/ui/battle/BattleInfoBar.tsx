@@ -1,6 +1,6 @@
 import { useBattleStore } from '../../stores/battleStore'
 import { useGameStore } from '../../stores/gameStore'
-import { UNIT_CONFIGS } from '../../game/config/units'
+import { UNIT_CONFIGS, getUnitUpgradeLevel } from '../../game/config/units'
 
 export function BattleInfoBar() {
   // 细粒度 selector
@@ -19,8 +19,10 @@ export function BattleInfoBar() {
         <div className="text-medieval-gold font-medieval text-xs mb-1">我方部队</div>
         <div className="flex gap-2 overflow-x-auto">
           {playerUnits.map(unit => {
-            const config = UNIT_CONFIGS[unit.unitType]
+            const config = unit.isHero ? null : UNIT_CONFIGS[unit.unitType]
             const hpPercent = (unit.currentHp / unit.maxHp) * 100
+            const upgradeLevel = unit.isHero ? 0 : getUnitUpgradeLevel(unit.unitType)
+            const levelColor = upgradeLevel >= 3 ? 'text-orange-400' : upgradeLevel >= 2 ? 'text-purple-400' : 'text-medieval-parchment'
 
             return (
               <div
@@ -28,9 +30,9 @@ export function BattleInfoBar() {
                 className="flex-shrink-0 bg-stone-800/50 rounded border border-blue-500/30 p-1.5 min-w-[88px]"
               >
                 <div className="flex items-center gap-1.5">
-                  <span className="text-xl">{config?.icon}</span>
+                  <span className="text-xl">{unit.isHero ? '🦸' : config?.icon}</span>
                   <div className="flex-1">
-                    <div className="text-[11px] text-medieval-parchment font-bold">{config?.name}</div>
+                    <div className={`text-[11px] font-bold ${levelColor}`}>{unit.isHero ? '英雄' : config?.name}</div>
                     <div className="text-[10px] text-medieval-parchment/70">x{unit.count}</div>
                   </div>
                 </div>
@@ -53,7 +55,7 @@ export function BattleInfoBar() {
         <div className="flex flex-col items-center justify-center px-3 border-r border-medieval-gold/30">
           <div className="text-medieval-gold font-medieval text-xs mb-1">英雄</div>
           <div className="w-14 h-14 rounded-full bg-gradient-to-br from-medieval-gold to-amber-700 flex items-center justify-center hero-glow">
-            <span className="text-2xl">👤</span>
+            <span className="text-2xl">🦸</span>
           </div>
           <div className="mt-1 w-20">
             <div className="flex justify-between text-[10px] text-medieval-parchment mb-0.5">
@@ -80,8 +82,10 @@ export function BattleInfoBar() {
         <div className="text-medieval-gold font-medieval text-xs mb-1">敌方部队</div>
         <div className="flex gap-2 overflow-x-auto">
           {enemyUnits.map(unit => {
-            const config = UNIT_CONFIGS[unit.unitType]
+            const config = unit.isHero ? null : UNIT_CONFIGS[unit.unitType]
             const hpPercent = (unit.currentHp / unit.maxHp) * 100
+            const upgradeLevel = unit.isHero ? 0 : getUnitUpgradeLevel(unit.unitType)
+            const levelColor = upgradeLevel >= 3 ? 'text-orange-400' : upgradeLevel >= 2 ? 'text-purple-400' : 'text-medieval-parchment'
 
             return (
               <div
@@ -89,9 +93,9 @@ export function BattleInfoBar() {
                 className="flex-shrink-0 bg-stone-800/50 rounded border border-red-500/30 p-1.5 min-w-[88px]"
               >
                 <div className="flex items-center gap-1.5">
-                  <span className="text-xl">{config?.icon}</span>
+                  <span className="text-xl">{unit.isHero ? '🦸' : config?.icon}</span>
                   <div className="flex-1">
-                    <div className="text-[11px] text-medieval-parchment font-bold">{config?.name}</div>
+                    <div className={`text-[11px] font-bold ${levelColor}`}>{unit.isHero ? '英雄' : config?.name}</div>
                     <div className="text-[10px] text-medieval-parchment/70">x{unit.count}</div>
                   </div>
                 </div>

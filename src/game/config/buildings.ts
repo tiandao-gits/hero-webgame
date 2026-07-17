@@ -9,6 +9,8 @@ export interface BuildingConfig {
   maxLevel: number
   cost: (level: number) => Resources
   production?: (level: number) => Partial<Resources>
+  /** 建造/升级所需回合数 */
+  buildTurns: (level: number) => number
   icon: string
   unlockLevel?: number
 }
@@ -29,8 +31,9 @@ export const BUILDING_CONFIGS: Record<string, BuildingConfig> = {
       food: 0
     }),
     production: (level) => ({
-      food: 10 * level
+      food: 60 * level
     }),
+    buildTurns: (level) => level,
     icon: '🌾'
   },
   mine: {
@@ -48,8 +51,9 @@ export const BUILDING_CONFIGS: Record<string, BuildingConfig> = {
       food: 0
     }),
     production: (level) => ({
-      ore: 2 * level
+      ore: 5 * level
     }),
+    buildTurns: (level) => level + 1,
     icon: '⛏️'
   },
   sawmill: {
@@ -67,8 +71,9 @@ export const BUILDING_CONFIGS: Record<string, BuildingConfig> = {
       food: 0
     }),
     production: (level) => ({
-      wood: 2 * level
+      wood: 5 * level
     }),
+    buildTurns: (level) => level + 1,
     icon: '🪓'
   },
   tavern: {
@@ -85,6 +90,7 @@ export const BUILDING_CONFIGS: Record<string, BuildingConfig> = {
       mercury: 0,
       food: 0
     }),
+    buildTurns: (level) => level + 2,
     icon: '🍺'
   },
   barracks: {
@@ -101,6 +107,7 @@ export const BUILDING_CONFIGS: Record<string, BuildingConfig> = {
       mercury: 0,
       food: 0
     }),
+    buildTurns: (level) => level + 1,
     icon: '🏛️'
   },
   smithy: {
@@ -117,6 +124,7 @@ export const BUILDING_CONFIGS: Record<string, BuildingConfig> = {
       mercury: 0,
       food: 0
     }),
+    buildTurns: (level) => level + 2,
     icon: '🔨'
   },
   market: {
@@ -134,8 +142,9 @@ export const BUILDING_CONFIGS: Record<string, BuildingConfig> = {
       food: 0
     }),
     production: (level) => ({
-      gold: 300 * level
+      gold: 200 * level
     }),
+    buildTurns: (level) => level + 1,
     icon: '🏪'
   },
   wall: {
@@ -152,6 +161,7 @@ export const BUILDING_CONFIGS: Record<string, BuildingConfig> = {
       mercury: 0,
       food: 0
     }),
+    buildTurns: (level) => level,
     icon: '🏰'
   },
   workshop: {
@@ -168,6 +178,24 @@ export const BUILDING_CONFIGS: Record<string, BuildingConfig> = {
       mercury: 0,
       food: 0
     }),
+    buildTurns: (level) => level + 2,
     icon: '⚙️'
+  },
+  training_ground: {
+    id: 'training_ground',
+    name: '训练场',
+    description: '升级士兵等级，Lv1解锁精锐兵种，Lv2解锁皇家兵种',
+    maxLevel: 2,
+    cost: (level) => ({
+      gold: 2500 * level,
+      wood: 20 * level,
+      ore: 15 * level,
+      gems: 0,
+      sulfur: 0,
+      mercury: 0,
+      food: 0
+    }),
+    buildTurns: (level) => level + 2,
+    icon: '🏫'
   }
 }

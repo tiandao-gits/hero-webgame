@@ -35,8 +35,8 @@ export function NeutralTribePanel({ entity, heroId, onAttack, onClose }: Neutral
   const tributeLevel: number = data.tributeLevel || 1
   const tribeLevel: number = data.level || 1
 
-  // 贿赂消耗 = 500 * 部落等级
-  const bribeCost = 500 * tribeLevel
+// 贿赂消耗 = 300 * 部落等级
+const bribeCost = 300 * tribeLevel
   // 升级消耗 = 1000*新等级金币 + 20*新等级木材 + 10*新等级矿石
   const upgradeNewLevel = tributeLevel + 1
   const upgradeCost = {
@@ -72,9 +72,9 @@ export function NeutralTribePanel({ entity, heroId, onAttack, onClose }: Neutral
         ? '亡灵军团'
         : '中立（未被附属）'
 
-  // 朝贡预估
-  const tributeGold = 100 * tribeLevel * tributeLevel
-  const tributeFood = 5 * tribeLevel * tributeLevel
+// 朝贡预估
+const tributeGold = 100 * tribeLevel * tributeLevel
+const tributeFood = 8 * tribeLevel * tributeLevel
 
   // 距离检查（英雄需相邻或同格）
   const dist = Math.abs(hero.position.x - entity.position.x) + Math.abs(hero.position.y - entity.position.y)
@@ -184,10 +184,10 @@ export function NeutralTribePanel({ entity, heroId, onAttack, onClose }: Neutral
               onClick={handleBribe}
               disabled={!isAdjacent}
               className="w-full bg-gradient-to-b from-yellow-600 to-yellow-900 text-yellow-100 rounded border-2 border-yellow-500 py-1.5 text-xs flex items-center justify-center gap-1.5 hover:from-yellow-500 hover:to-yellow-800 transition-all disabled:opacity-40"
-              title={`花 ${bribeCost} 金币提升 15 好感度，好感度≥100时部落归顺`}
+              title={`花 ${bribeCost} 金币提升 20 好感度，好感度≥100时部落归顺`}
             >
               <Coins className="w-4 h-4" />
-              贿赂（{bribeCost} 金币，+15 好感）
+              贿赂（{bribeCost} 金币，+20 好感）
             </button>
           )}
 

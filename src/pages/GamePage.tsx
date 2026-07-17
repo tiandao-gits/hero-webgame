@@ -1,5 +1,5 @@
 import { useGameStore } from '../stores/gameStore'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { HeroPanel } from '../ui/map/HeroPanel'
 import { ResourceBar } from '../ui/map/ResourceBar'
@@ -11,7 +11,9 @@ import { DiplomacyPanel } from '../ui/diplomacy/DiplomacyPanel'
 import { HeroDeathAnimation } from '../ui/hero/HeroDeathAnimation'
 import { ArmyTransferPanel } from '../ui/hero/ArmyTransferPanel'
 import { TurnMessage } from '../ui/feedback/TurnMessage'
+import { AITurnOverlay } from '../ui/feedback/AITurnOverlay'
 import { RecruitPrompt } from '../ui/feedback/RecruitPrompt'
+import { GameLoadingOverlay } from '../ui/feedback/GameLoadingOverlay'
 
 export default function GamePage() {
   // 细粒度 selector
@@ -26,6 +28,9 @@ export default function GamePage() {
   const [transferTarget, setTransferTarget] = useState<{ heroId: string; castleId: string } | null>(null)
   const [mapData, setMapData] = useState<any>(null)
   const [centerTarget, setCenterTarget] = useState<{ x: number; y: number } | null>(null)
+  // 加载遮罩：从菜单进入游戏时显示，地图定位英雄后隐藏
+  const location = useLocation()
+  const [loading, setLoading] = useState(() => location.state?.fromMenu === true)
   const navigate = useNavigate()
 
   // Check if we should go to battle
@@ -45,6 +50,9 @@ export default function GamePage() {
       {/* 回合消息提示（资源获取 / AI 行动） */}
       <TurnMessage />
 
+      {/* AI 回合全屏遮罩 */}
+      <AITurnOverlay />
+
       {/* Main content */}
       <div className="flex-1 flex overflow-hidden">
         {/* Map area */}
@@ -54,6 +62,7 @@ export default function GamePage() {
             onHeroClick={() => setShowHeroDetail(true)}
             onMapData={setMapData}
             centerTarget={centerTarget}
+            onReady={() => setLoading(false)}
           />
         </div>
 
@@ -109,6 +118,9 @@ export default function GamePage() {
 
       {/* 中立部队招募提示 */}
       <RecruitPrompt />
+
+      {/* 加载遮罩（从菜单进入时显示，地图就绪后淡出） */}
+      <GameLoadingOverlay visible={loading} />
     </div>
   )
 }

@@ -16,11 +16,11 @@ export default function MenuPage() {
 
   const handleStart = () => {
     startNewGame()
-    navigate('/game')
+    navigate('/game', { state: { fromMenu: true } })
   }
 
   const handleLoaded = () => {
-    navigate('/game')
+    navigate('/game', { state: { fromMenu: true } })
   }
 
   return (

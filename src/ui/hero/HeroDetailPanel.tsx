@@ -2,7 +2,8 @@ import { Hero, Item } from '../../types/game'
 import { X, Sword, Shield, Sparkles, BookOpen, Backpack, ArrowUp, Users, FlaskRound, Heart, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { SKILL_CONFIGS } from '../../game/config/skills'
-import { UNIT_CONFIGS } from '../../game/config/units'
+import { UNIT_CONFIGS, getUnitUpgradeLevel } from '../../game/config/units'
+import { RARITY_COLORS, RARITY_LABELS, calculateEquipmentBonuses } from '../../game/config/items'
 import { useGameStore, EXP_FOR_LEVEL } from '../../stores/gameStore'
 import { ui } from '../../stores/uiStore'
 
@@ -142,6 +143,8 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
                   <div className="grid grid-cols-2 gap-1">
                     {hero.army.slots.map((slot, index) => {
                       const config = UNIT_CONFIGS[slot.unitType]
+                      const upgradeLevel = getUnitUpgradeLevel(slot.unitType)
+                      const levelColor = upgradeLevel >= 3 ? 'text-orange-400' : upgradeLevel >= 2 ? 'text-purple-400' : 'text-medieval-parchment'
                       const unitPower = config
                         ? (config.hp + config.attack * 2 + config.defense * 2 + config.speed) * slot.count
                         : 0
@@ -149,7 +152,7 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
                         <div key={index} className="flex items-center gap-1.5 bg-stone-800/50 rounded px-1.5 py-1">
                           <span className="text-sm flex-shrink-0">{config?.icon || '⚔️'}</span>
                           <div className="flex-1 min-w-0">
-                            <div className="text-medieval-parchment font-bold text-[11px] truncate">
+                            <div className={`font-bold text-[11px] truncate ${levelColor}`}>
                               {config?.name || slot.unitType}
                             </div>
                           </div>
@@ -276,6 +279,8 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
                 <div className="space-y-1">
                   {(['weapon', 'armor', 'accessory'] as const).map(slot => {
                     const item = hero.equipment[slot]
+                    const rarityColor = item?.rarity ? RARITY_COLORS[item.rarity] : ''
+                    const rarityLabel = item?.rarity ? RARITY_LABELS[item.rarity] : ''
                     return (
                       <div key={slot} className="flex items-center justify-between text-[11px] bg-stone-800/40 rounded px-1.5 py-1">
                         <span className="text-medieval-parchment/70 w-10 flex-shrink-0">
@@ -283,10 +288,14 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
                         </span>
                         <div className="flex-1 mx-1.5 min-w-0">
                           {item ? (
-                            <span className="text-medieval-parchment truncate block">
+                            <span className={`truncate block ${rarityColor}`}>
                               {ITEM_ICON[slot]} {item.name}
+                              {rarityLabel && <span className="text-medieval-parchment/40 ml-0.5">[{rarityLabel}]</span>}
                               {item.attack ? <span className="text-red-300 ml-1">+{item.attack}攻</span> : ''}
                               {item.defense ? <span className="text-blue-300 ml-1">+{item.defense}防</span> : ''}
+                              {item.hp ? <span className="text-green-300 ml-1">+{item.hp}血</span> : ''}
+                              {item.critRate ? <span className="text-orange-300 ml-1">+{item.critRate}%暴</span> : ''}
+                              {item.speed ? <span className="text-yellow-300 ml-1">+{item.speed}速</span> : ''}
                             </span>
                           ) : (
                             <span className="text-medieval-parchment/40">无</span>
@@ -304,6 +313,25 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
                     )
                   })}
                 </div>
+                {/* 装备总加成 */}
+                {(() => {
+                  const bonus = calculateEquipmentBonuses(hero.equipment)
+                  const hasBonus = bonus.attack || bonus.defense || bonus.hp || bonus.speed || bonus.critRate
+                  if (!hasBonus) return null
+                  return (
+                    <div className="mt-1.5 pt-1.5 border-t border-medieval-gold/20 text-[9px] text-medieval-parchment/60">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className="text-medieval-gold/70">英雄加成:</span>
+                        {bonus.attack ? <span className="text-red-300">攻+{bonus.attack}</span> : ''}
+                        {bonus.defense ? <span className="text-blue-300">防+{bonus.defense}</span> : ''}
+                        {bonus.hp ? <span className="text-green-300">血+{bonus.hp}</span> : ''}
+                        {bonus.speed ? <span className="text-yellow-300">速+{bonus.speed}</span> : ''}
+                        {bonus.critRate ? <span className="text-orange-300">暴击+{bonus.critRate}%</span> : ''}
+                      </div>
+                      <div className="text-medieval-parchment/40 mt-0.5">※ 装备加成仅对英雄自身生效，不影响部队</div>
+                    </div>
+                  )
+                })()}
               </div>
 
               {/* Buff列表 */}

@@ -2,23 +2,28 @@ import { useEffect, useRef, useState } from 'react'
 import { useGameStore } from '../../stores/gameStore'
 import { Coins, Swords, Handshake } from 'lucide-react'
 
-const AUTO_DISMISS_MS = 3000
+const AUTO_DISMISS_MS = 5000
 
 export function TurnMessage() {
-  const { turnNotifications, clearTurnNotifications } = useGameStore()
+  const { turnNotifications, clearTurnNotifications, aiTurnActive } = useGameStore()
   const [visible, setVisible] = useState(false)
   const timerRef = useRef<number | null>(null)
   // 用一个递增 key 来强制每次通知变化时重置 5 秒倒计时
   const [showKey, setShowKey] = useState(0)
 
+  // AI 回合遮罩关闭后才显示回合报告
   useEffect(() => {
+    if (aiTurnActive) {
+      setVisible(false)
+      return
+    }
     if (turnNotifications.length > 0) {
       setVisible(true)
       setShowKey(k => k + 1)
     } else {
       setVisible(false)
     }
-  }, [turnNotifications])
+  }, [turnNotifications, aiTurnActive])
 
   // 3 秒后自动消失
   useEffect(() => {
@@ -68,7 +73,7 @@ export function TurnMessage() {
             <span className="text-medieval-gold font-medieval text-sm">回合报告</span>
             <span className="text-xs text-medieval-parchment/60">({turnNotifications.length} 条)</span>
           </div>
-          <span className="text-[10px] text-medieval-parchment/40">3 秒后自动关闭</span>
+          <span className="text-[10px] text-medieval-parchment/40">5 秒后自动关闭</span>
         </div>
 
         {/* Messages */}
