@@ -1,0 +1,692 @@
+import { useGameStore } from '../../stores/gameStore'
+import { useRef, useState, useEffect, useMemo } from 'react'
+import { UNIT_CONFIGS } from '../../game/config/units'
+import { RESOURCE_ICONS } from '../../game/config/resources'
+import { generateTerrain, isPassable } from '../../game/utils/terrainUtils'
+import { MapEntityInfo } from './MapEntityInfo'
+import { NeutralTribePanel } from './NeutralTribePanel'
+import type { MapEntity, Hero } from '../../types/game'
+
+interface GameMapProps {
+  onCastleClick: () => void
+  onHeroClick: () => void
+  onMapData?: (data: { terrainMap: any; fogOfWar: Set<string>; offset: { x: number; y: number }; containerSize: { width: number; height: number }; mapSize: number }) => void
+  centerTarget?: { x: number; y: number } | null
+}
+
+type TerrainType = 'grass' | 'forest' | 'mountain' | 'road' | 'water' | 'stone' | 'valley' | 'cave' | 'crypt' | 'desert' | 'snow'
+
+export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget }: GameMapProps) {
+  const {
+    heroes, castles, mapEntities, selectedHero, moveHero,
+    mapSize, currentLayer, currentDungeonId, dungeons, exploredTiles, terrain: storeTerrain
+  } = useGameStore()
+  const mapRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
+  const [offset, setOffset] = useState({ x: 0, y: 0 })
+  const [containerSize, setContainerSize] = useState({ width: 0, height: 0 })
+  // 点击物品/敌人时弹出的说明框
+  const [entityInfo, setEntityInfo] = useState<{
+    entity: MapEntity | Hero
+    entityType: 'resource' | 'chest' | 'monster' | 'enemyHero' | 'enemyCastle' | 'neutralTribe'
+    position: { x: number; y: number }
+  } | null>(null)
+
+  // 拖动状态全部用 ref 管理，拖动期间绝不触发 setState，保证流畅
+  const isDraggingRef = useRef(false)
+  const mouseDownPosRef = useRef({ x: 0, y: 0 })
+  const mouseDownOffsetRef = useRef({ x: 0, y: 0 })
+  // 是否真的发生了拖动（移动距离超过阈值），用于区分点击和拖动
+  const hasDraggedRef = useRef(false)
+  // 实时 offset（拖动时更新，用于点击判断），不触发渲染
+  const liveOffsetRef = useRef({ x: 0, y: 0 })
+  // rAF 节流：拖动期间定期同步 offset 到 state，让视口外的地块也能渲染出来
+  const rafIdRef = useRef<number | null>(null)
+
+  const TILE_SIZE = 40
+  const DRAG_THRESHOLD = 5
+
+  // 当前所在地下城
+  const currentDungeon = currentLayer === 'dungeon'
+    ? dungeons.find(d => d.id === currentDungeonId)
+    : null
+
+  // 当前层的地图尺寸：地下城用 dungeon.size，主地图用 mapSize
+  const activeMapSize = currentDungeon ? currentDungeon.size : mapSize
+  // 当前层实体：地下城用 dungeon.entities，主地图用 mapEntities
+  const activeEntities = currentDungeon ? currentDungeon.entities : mapEntities
+
+  const selectedHeroData = heroes.find(h => h.id === selectedHero)
+
+  // 使用 store 中的地形（与寻路一致）。地下城用 dungeon.terrain。兜底现场生成。
+  const terrainMap = useMemo<TerrainType[][]>(() => {
+    if (currentLayer === 'dungeon' && currentDungeon) {
+      if (currentDungeon.terrain && currentDungeon.terrain.length) {
+        return currentDungeon.terrain as unknown as TerrainType[][]
+      }
+      return generateTerrain(currentDungeon.size, true, currentDungeonId || undefined) as unknown as TerrainType[][]
+    }
+    if (storeTerrain && storeTerrain.length) {
+      return storeTerrain as unknown as TerrainType[][]
+    }
+    return generateTerrain(mapSize || 80, false) as unknown as TerrainType[][]
+  }, [storeTerrain, currentLayer, currentDungeon, currentDungeonId, mapSize])
+
+  // 可移动范围：基于地形的 BFS（受行动力步数限制），只高亮真正可达的格子（经典英雄无敌3行为）
+  const movableRange = useMemo(() => {
+    const range = new Set<string>()
+    if (!selectedHeroData) return range
+    const maxSteps = selectedHeroData.actionPoints
+    const sx = selectedHeroData.position.x
+    const sy = selectedHeroData.position.y
+    const size = activeMapSize
+    const visited = new Set<string>([`${sx}-${sy}`])
+    const queue: { x: number; y: number; d: number }[] = [{ x: sx, y: sy, d: 0 }]
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+    while (queue.length > 0) {
+      const { x, y, d } = queue.shift()!
+      if (d >= maxSteps) continue
+      for (const [dx, dy] of dirs) {
+        const nx = x + dx
+        const ny = y + dy
+        if (nx < 0 || nx >= size || ny < 0 || ny >= size) continue
+        const key = `${nx}-${ny}`
+        if (visited.has(key)) continue
+        if (!isPassable(terrainMap[ny]?.[nx] as any)) continue
+        visited.add(key)
+        range.add(key)
+        queue.push({ x: nx, y: ny, d: d + 1 })
+      }
+    }
+    return range
+  }, [selectedHeroData, terrainMap, activeMapSize])
+
+  // 当前层的 key（主地图为 'main'，地下城为 dungeonId）
+  const layerKey = currentLayer === 'dungeon' ? (currentDungeonId || 'dungeon') : 'main'
+
+  // 计算战争迷雾：
+  // - visibleSet：玩家方英雄当前视野（决定实体是否显示）
+  // - exploredSet：已探索格子（永久可见地形，不显示迷雾）= 持久化的 exploredTiles ∪ 当前视野
+  // 用玩家英雄位置签名做缓存 key，避免 heroes 数组引用变化时重算视野
+  const heroPosKey = heroes
+    .filter(h => h.factionId === 'player')
+    .map(h => `${h.position.x},${h.position.y}`)
+    .join('|')
+  const { visibleSet, exploredSet } = useMemo(() => {
+    const visible = new Set<string>()
+    const viewRange = 8
+    const viewRangeSq = viewRange * viewRange
+    heroes.filter(h => h.factionId === 'player').forEach(hero => {
+      for (let dy = -viewRange; dy <= viewRange; dy++) {
+        for (let dx = -viewRange; dx <= viewRange; dx++) {
+          // 平方距离比较，避免 Math.sqrt
+          if (dx * dx + dy * dy <= viewRangeSq) {
+            const newX = hero.position.x + dx
+            const newY = hero.position.y + dy
+            if (newX >= 0 && newX < activeMapSize && newY >= 0 && newY < activeMapSize) {
+              visible.add(`${newX}-${newY}`)
+            }
+          }
+        }
+      }
+    })
+    const explored = new Set<string>(exploredTiles[layerKey] || [])
+    visible.forEach(k => explored.add(k))
+    return { visibleSet: visible, exploredSet: explored }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [heroPosKey, activeMapSize, exploredTiles, layerKey])
+
+  // fogOfWar 暴露给小地图和地块迷雾判断：已探索的格子不显示迷雾
+  const fogOfWar = exploredSet
+
+  // 计算视口范围（只渲染可见地块）
+  const visibleRange = useMemo(() => {
+    if (containerSize.width === 0 || containerSize.height === 0) {
+      return { minX: 0, maxX: activeMapSize, minY: 0, maxY: activeMapSize }
+    }
+    const padding = 8
+    const minX = Math.max(0, Math.floor(-offset.x / TILE_SIZE) - padding)
+    const maxX = Math.min(activeMapSize, Math.ceil((containerSize.width - offset.x) / TILE_SIZE) + padding)
+    const minY = Math.max(0, Math.floor(-offset.y / TILE_SIZE) - padding)
+    const maxY = Math.min(activeMapSize, Math.ceil((containerSize.height - offset.y) / TILE_SIZE) + padding)
+    return { minX, maxX, minY, maxY }
+  }, [offset, containerSize, activeMapSize])
+
+  useEffect(() => {
+    if (!mapRef.current) return
+    const updateSize = () => {
+      if (mapRef.current) {
+        setContainerSize({
+          width: mapRef.current.clientWidth,
+          height: mapRef.current.clientHeight
+        })
+      }
+    }
+    updateSize()
+    const observer = new ResizeObserver(updateSize)
+    observer.observe(mapRef.current)
+    return () => observer.disconnect()
+  }, [])
+
+  // Center on selected hero（英雄选中/移动/进入退出地下城时，锁定英雄在屏幕中心）
+  useEffect(() => {
+    if (selectedHeroData && mapRef.current) {
+      const container = mapRef.current
+      const centerX = container.clientWidth / 2
+      const centerY = container.clientHeight / 2
+      const newOffset = {
+        x: centerX - selectedHeroData.position.x * TILE_SIZE,
+        y: centerY - selectedHeroData.position.y * TILE_SIZE
+      }
+      liveOffsetRef.current = newOffset
+      setOffset(newOffset)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedHero, selectedHeroData?.position.x, selectedHeroData?.position.y, currentLayer, currentDungeonId])
+
+  // Center on target from minimap click
+  useEffect(() => {
+    if (centerTarget && mapRef.current) {
+      const container = mapRef.current
+      const centerX = container.clientWidth / 2
+      const centerY = container.clientHeight / 2
+      const newOffset = {
+        x: centerX - centerTarget.x * TILE_SIZE,
+        y: centerY - centerTarget.y * TILE_SIZE
+      }
+      liveOffsetRef.current = newOffset
+      setOffset(newOffset)
+    }
+  }, [centerTarget])
+
+  // 把 mapData 同步给父组件（小地图用）。
+  // 拖动期间 offset 每帧变化，但小地图只需要在以下场景刷新：
+  //   1) 地形/迷雾/地图尺寸变化（数据真变了）
+  //   2) 视口偏移累积超过 8 像素（避免每帧 setState 拖垮父组件），用 rAF 节流
+  const lastSyncedOffsetRef = useRef({ x: 0, y: 0 })
+  const syncRafRef = useRef<number | null>(null)
+  const syncMapData = (force = false) => {
+    if (!onMapData) return
+    if (syncRafRef.current !== null) return
+    syncRafRef.current = requestAnimationFrame(() => {
+      syncRafRef.current = null
+      const dx = Math.abs(liveOffsetRef.current.x - lastSyncedOffsetRef.current.x)
+      const dy = Math.abs(liveOffsetRef.current.y - lastSyncedOffsetRef.current.y)
+      if (!force && dx < 8 && dy < 8) return
+      lastSyncedOffsetRef.current = { ...liveOffsetRef.current }
+      onMapData({
+        terrainMap,
+        fogOfWar,
+        offset: { ...liveOffsetRef.current },
+        containerSize,
+        mapSize: activeMapSize
+      })
+    })
+  }
+
+  // 地形/迷雾/尺寸变化时立即同步（强制）
+  useEffect(() => {
+    syncMapData(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [terrainMap, fogOfWar, containerSize, activeMapSize])
+
+  // offset 变化时节流同步
+  useEffect(() => {
+    syncMapData(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offset])
+
+  // 卸载时取消未执行的 rAF
+  useEffect(() => {
+    return () => {
+      if (syncRafRef.current !== null) {
+        cancelAnimationFrame(syncRafRef.current)
+        syncRafRef.current = null
+      }
+    }
+  }, [])
+
+  // ===== 拖动核心：鼠标 + 触摸统一处理 =====
+  // 应用拖动增量（鼠标/触摸共用）
+  const applyDrag = (clientX: number, clientY: number) => {
+    const dx = clientX - mouseDownPosRef.current.x
+    const dy = clientY - mouseDownPosRef.current.y
+    if (!hasDraggedRef.current && (Math.abs(dx) > DRAG_THRESHOLD || Math.abs(dy) > DRAG_THRESHOLD)) {
+      hasDraggedRef.current = true
+    }
+    if (!hasDraggedRef.current) return
+    const newX = mouseDownOffsetRef.current.x + dx
+    const newY = mouseDownOffsetRef.current.y + dy
+    liveOffsetRef.current = { x: newX, y: newY }
+    if (contentRef.current) {
+      contentRef.current.style.transform = `translate(${newX}px, ${newY}px)`
+    }
+    if (rafIdRef.current === null) {
+      rafIdRef.current = requestAnimationFrame(() => {
+        rafIdRef.current = null
+        setOffset({ ...liveOffsetRef.current })
+      })
+    }
+  }
+
+  const endDrag = () => {
+    isDraggingRef.current = false
+    if (rafIdRef.current !== null) {
+      cancelAnimationFrame(rafIdRef.current)
+      rafIdRef.current = null
+    }
+    if (hasDraggedRef.current) {
+      setOffset({ ...liveOffsetRef.current })
+      setTimeout(() => { hasDraggedRef.current = false }, 0)
+    }
+  }
+
+  // 鼠标拖动
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    isDraggingRef.current = true
+    hasDraggedRef.current = false
+    mouseDownPosRef.current = { x: e.clientX, y: e.clientY }
+    mouseDownOffsetRef.current = { ...liveOffsetRef.current }
+    const onMove = (ev: MouseEvent) => {
+      if (!isDraggingRef.current) return
+      applyDrag(ev.clientX, ev.clientY)
+    }
+    const onUp = () => {
+      endDrag()
+      window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('mouseup', onUp)
+    }
+    window.addEventListener('mousemove', onMove)
+    window.addEventListener('mouseup', onUp)
+  }
+
+  // 触摸拖动（触摸屏）
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1) return
+    const t = e.touches[0]
+    isDraggingRef.current = true
+    hasDraggedRef.current = false
+    mouseDownPosRef.current = { x: t.clientX, y: t.clientY }
+    mouseDownOffsetRef.current = { ...liveOffsetRef.current }
+    const onMove = (ev: TouchEvent) => {
+      if (!isDraggingRef.current) return
+      if (ev.touches.length !== 1) return
+      ev.preventDefault() // 阻止页面滚动
+      const tt = ev.touches[0]
+      applyDrag(tt.clientX, tt.clientY)
+    }
+    const onEnd = () => {
+      endDrag()
+      window.removeEventListener('touchmove', onMove)
+      window.removeEventListener('touchend', onEnd)
+      window.removeEventListener('touchcancel', onEnd)
+    }
+    window.addEventListener('touchmove', onMove, { passive: false })
+    window.addEventListener('touchend', onEnd)
+    window.addEventListener('touchcancel', onEnd)
+  }
+
+  // 统一的点击处理：点击地块/城堡/英雄/怪物/资源/宝箱都走这里
+  // 点击物品/敌人 -> 弹出说明框（含战力对比） -> 玩家确认后移动过去
+  const handleTileClick = (x: number, y: number) => {
+    if (hasDraggedRef.current) return
+    if (!selectedHeroData) return
+
+    const castle = castles.find(c => c.position.x === x && c.position.y === y)
+    if (castle) {
+      if (castle.owner === 'player' || castle.factionId === 'player') {
+        onCastleClick()
+        return
+      }
+      // 敌方城堡：弹出攻城说明框（必须在可移动范围内才允许攻城）
+      if (movableRange.has(`${x}-${y}`) && selectedHero) {
+        setEntityInfo({ entity: castle as any, entityType: 'enemyCastle', position: { x, y } })
+      }
+      return
+    }
+
+    const hero = heroes.find(h => h.position.x === x && h.position.y === y)
+    if (hero) {
+      if (hero.id === selectedHero) {
+        onHeroClick()
+      } else if (hero.factionId === 'player') {
+        useGameStore.getState().selectHero(hero.id)
+      } else if (movableRange.has(`${x}-${y}`) && selectedHero) {
+        // 敌方英雄：弹出攻击说明框
+        setEntityInfo({ entity: hero, entityType: 'enemyHero', position: { x, y } })
+      }
+      return
+    }
+
+    const entity = activeEntities.find(e => e.position.x === x && e.position.y === y)
+    if (entity) {
+      // 资源 / 宝箱 / 怪物：弹出说明框（怪物为战斗类，资源/宝箱为拾取类）
+      if (entity.type === 'resource' || entity.type === 'chest' || entity.type === 'monster') {
+        if (movableRange.has(`${x}-${y}`) && selectedHero) {
+          const entityType = entity.type === 'resource'
+            ? 'resource'
+            : entity.type === 'chest'
+              ? 'chest'
+              : 'monster'
+          setEntityInfo({ entity, entityType, position: { x, y } })
+        }
+        return
+      }
+      // 中立部落：弹出交互面板（攻打/贿赂/升级）
+      if (entity.type === 'neutral_tribe') {
+        if (movableRange.has(`${x}-${y}`) && selectedHero) {
+          setEntityInfo({ entity, entityType: 'neutralTribe', position: { x, y } })
+        }
+        return
+      }
+      // 其它实体（传送点、中立城市）：保持原行为，在可移动范围则直接移动
+      if (movableRange.has(`${x}-${y}`) && selectedHero) {
+        moveHero(selectedHero, { x, y })
+        return
+      }
+      return
+    }
+
+    // 普通地块：检查是否在可移动范围
+    if (!movableRange.has(`${x}-${y}`)) return
+    if (selectedHero) {
+      moveHero(selectedHero, { x, y })
+    }
+  }
+
+  // 获取地形样式（更真实的地形配色）
+  const getTerrainStyle = (x: number, y: number) => {
+    const terrain = terrainMap[y]?.[x] || 'grass'
+    const baseStyle = {
+      left: x * TILE_SIZE,
+      top: y * TILE_SIZE,
+      width: TILE_SIZE,
+      height: TILE_SIZE
+    }
+    switch (terrain) {
+      case 'forest':
+        return { ...baseStyle, className: 'bg-emerald-800 border border-emerald-950/40' }
+      case 'mountain':
+        return { ...baseStyle, className: 'bg-stone-600 border border-stone-700/50' }
+      case 'road':
+        return { ...baseStyle, className: 'bg-amber-700/60 border border-amber-900/30' }
+      case 'water':
+        return { ...baseStyle, className: 'bg-sky-800 border border-sky-950/50' }
+      case 'stone':
+        return { ...baseStyle, className: 'bg-stone-500 border border-stone-600/40' }
+      case 'valley':
+        return { ...baseStyle, className: 'bg-lime-800 border border-lime-950/30' }
+      case 'cave':
+        return { ...baseStyle, className: 'bg-stone-800 border border-stone-900/50' }
+      case 'crypt':
+        return { ...baseStyle, className: 'bg-purple-900/70 border border-purple-950/50' }
+      case 'desert':
+        return { ...baseStyle, className: 'bg-amber-200/90 border border-amber-300/50' }
+      case 'snow':
+        return { ...baseStyle, className: 'bg-slate-100/90 border border-slate-200/60' }
+      default:
+        // 草地用偏黄绿色（接近真实草地），避免过亮的纯绿
+        return { ...baseStyle, className: 'bg-lime-700 border border-lime-800/30' }
+    }
+  }
+
+  // 获取地形图标（更丰富真实）
+  const getTerrainIcon = (x: number, y: number) => {
+    const terrain = terrainMap[y]?.[x]
+    const rand = Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1
+    switch (terrain) {
+      case 'forest':
+        return rand > 0.66 ? '🌲' : rand > 0.33 ? '🌳' : '🌴'
+      case 'mountain':
+        return rand > 0.5 ? '⛰️' : '🏔️'
+      case 'stone':
+        return '🪨'
+      case 'water':
+        return rand > 0.7 ? '🌊' : null
+      case 'valley':
+        return rand > 0.6 ? '🌿' : rand > 0.3 ? '🍃' : null
+      case 'cave':
+        return rand > 0.85 ? '🦇' : null
+      case 'crypt':
+        return rand > 0.8 ? '💀' : rand > 0.6 ? '🕯️' : null
+      case 'desert':
+        return rand > 0.9 ? '🌵' : null
+      case 'snow':
+        return rand > 0.9 ? '❄️' : null
+      case 'road':
+        return null
+      default:
+        return rand > 0.92 ? '🌼' : rand > 0.85 ? '🌷' : null
+    }
+  }
+
+  return (
+    <div
+      ref={mapRef}
+      className="w-full h-full overflow-hidden cursor-move relative bg-stone-950"
+      style={{ touchAction: 'none' }}
+      onMouseDown={handleMouseDown}
+      onTouchStart={handleTouchStart}
+    >
+      {/* 地下城层标识 */}
+      {currentDungeon && (
+        <div className="absolute top-2 left-1/2 -translate-x-1/2 z-30 bg-black/80 border border-purple-500/50 rounded-full px-4 py-1 text-sm text-purple-200 pointer-events-none flex items-center gap-2">
+          <span className="text-purple-400">🕳️</span>
+          <span className="font-medieval">{currentDungeon.name}</span>
+          <span className="text-xs text-purple-300/70">
+            （找到 🌀 出口可返回主地图）
+          </span>
+        </div>
+      )}
+
+      <div
+        ref={contentRef}
+        className="absolute"
+        style={{
+          transform: `translate(${offset.x}px, ${offset.y}px)`,
+          width: activeMapSize * TILE_SIZE,
+          height: activeMapSize * TILE_SIZE,
+          willChange: 'transform'
+        }}
+      >
+        {/* Terrain tiles - 只渲染可见范围 */}
+        {Array.from({ length: visibleRange.maxY - visibleRange.minY }).map((_, rowIdx) => {
+          const y = visibleRange.minY + rowIdx
+          return Array.from({ length: visibleRange.maxX - visibleRange.minX }).map((_, colIdx) => {
+            const x = visibleRange.minX + colIdx
+            const terrainStyle = getTerrainStyle(x, y)
+            const terrainIcon = getTerrainIcon(x, y)
+            const isFogged = !fogOfWar.has(`${x}-${y}`)
+            const isMovable = movableRange.has(`${x}-${y}`)
+
+            return (
+              <div
+                key={`${x}-${y}`}
+                className={`absolute ${terrainStyle.className}`}
+                style={terrainStyle}
+                onClick={() => handleTileClick(x, y)}
+              >
+                {terrainIcon && (
+                  <div className="absolute inset-0 flex items-center justify-center text-xl opacity-60">
+                    {terrainIcon}
+                  </div>
+                )}
+                {isMovable && !isFogged && (
+                  <div className="absolute inset-0 bg-emerald-300/15 border border-emerald-300/40 pointer-events-none" />
+                )}
+                {isFogged && (
+                  <div className="absolute inset-0 bg-black/55 pointer-events-none" />
+                )}
+              </div>
+            )
+          })
+        })}
+
+        {/* Castles - 玩家自己的城堡始终可见；敌方城堡仅在当前视野内显示 */}
+        {currentLayer === 'main' && castles.map(castle => {
+          const isPlayerCastle = castle.owner === 'player' || castle.factionId === 'player'
+          const isVisible = isPlayerCastle || visibleSet.has(`${castle.position.x}-${castle.position.y}`)
+          if (!isVisible) return null
+
+          return (
+            <div
+              key={castle.id}
+              className="absolute flex items-center justify-center cursor-pointer hover:scale-110 transition-transform z-10"
+              style={{
+                left: castle.position.x * TILE_SIZE,
+                top: castle.position.y * TILE_SIZE,
+                width: TILE_SIZE,
+                height: TILE_SIZE
+              }}
+              onClick={(e) => {
+                e.stopPropagation()
+                handleTileClick(castle.position.x, castle.position.y)
+              }}
+            >
+              <div className={`text-3xl drop-shadow-lg ${isPlayerCastle ? '' : 'opacity-90'}`}>🏰</div>
+              {!isPlayerCastle && (
+                <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 bg-red-700/90 rounded-full px-1 text-[10px] text-white font-bold pointer-events-none whitespace-nowrap">
+                  敌
+                </div>
+              )}
+            </div>
+          )
+        })}
+
+        {/* Heroes - 仅在当前视野内显示（敌方英雄离开视野后消失） */}
+        {heroes.map(hero => {
+          const isVisible = visibleSet.has(`${hero.position.x}-${hero.position.y}`)
+          if (!isVisible) return null
+          return (
+            <div
+              key={hero.id}
+              className={`absolute flex items-center justify-center cursor-pointer transition-all ${
+                hero.id === selectedHero ? 'z-20' : 'z-10'
+              }`}
+              style={{
+                left: hero.position.x * TILE_SIZE,
+                top: hero.position.y * TILE_SIZE,
+                width: TILE_SIZE,
+                height: TILE_SIZE
+              }}
+              onClick={(e) => {
+                e.stopPropagation()
+                handleTileClick(hero.position.x, hero.position.y)
+              }}
+            >
+              <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
+                hero.id === selectedHero
+                  ? 'bg-gradient-to-br from-yellow-400 to-amber-600 hero-glow'
+                  : 'bg-gradient-to-br from-blue-400 to-blue-600'
+              }`}>
+                <span className="text-2xl">👤</span>
+              </div>
+              <div className="absolute -bottom-1 -right-1 bg-black/70 rounded-full px-1 text-xs text-yellow-400 font-bold">
+                {hero.actionPoints}
+              </div>
+            </div>
+          )
+        })}
+
+        {/* Map entities（含传送点 teleport）- 仅在当前视野内显示 */}
+        {activeEntities.map(entity => {
+          const isVisible = visibleSet.has(`${entity.position.x}-${entity.position.y}`)
+          if (!isVisible) return null
+          let icon = ''
+          let isBoss = false
+          if (entity.type === 'resource') {
+            icon = RESOURCE_ICONS[entity.data.resourceType]
+          } else if (entity.type === 'monster') {
+            const cfg = UNIT_CONFIGS[entity.data.unitType]
+            icon = cfg?.icon || '👹'
+            isBoss = !!cfg?.isBoss || !!entity.data.isBoss
+          } else if (entity.type === 'neutral_city') {
+            icon = '🏛️'
+          } else if (entity.type === 'neutral_tribe') {
+            // 中立部落：根据归属显示不同图标颜色（旗帜背景）
+            icon = entity.data.ownerFactionId === 'player'
+              ? '🏕️'
+              : entity.data.ownerFactionId
+                ? '🛖'
+                : '⛺'
+          } else if (entity.type === 'chest') {
+            icon = '📦'
+          } else if (entity.type === 'teleport') {
+            icon = entity.data.isExit ? '🌀' : '🌪️'
+          }
+          return (
+            <div
+              key={entity.id}
+              className="absolute flex items-center justify-center cursor-pointer hover:scale-110 transition-transform z-10"
+              style={{
+                left: entity.position.x * TILE_SIZE,
+                top: entity.position.y * TILE_SIZE,
+                width: TILE_SIZE,
+                height: TILE_SIZE
+              }}
+              onClick={(e) => {
+                e.stopPropagation()
+                handleTileClick(entity.position.x, entity.position.y)
+              }}
+            >
+              <div className={`drop-shadow pointer-events-none ${isBoss ? 'text-4xl animate-pulse' : 'text-2xl'}`}>{icon}</div>
+              {entity.type === 'monster' && !isBoss && (
+                <div className="absolute -bottom-1 -right-1 bg-red-600 rounded-full px-1 text-xs text-white font-bold pointer-events-none">
+                  {entity.data.count}
+                </div>
+              )}
+              {entity.type === 'teleport' && (
+                <div className={`absolute -bottom-1 left-1/2 -translate-x-1/2 bg-purple-700/90 rounded-full px-1 text-[10px] text-white font-bold pointer-events-none whitespace-nowrap`}>
+                  {entity.data.isExit ? '出口' : '传送'}
+                </div>
+              )}
+              {entity.type === 'neutral_tribe' && (
+                <div className={`absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full px-1 text-[10px] text-white font-bold pointer-events-none whitespace-nowrap ${
+                  entity.data.ownerFactionId === 'player'
+                    ? 'bg-blue-700/90'
+                    : entity.data.ownerFactionId === 'enemy_1'
+                      ? 'bg-red-700/90'
+                      : entity.data.ownerFactionId === 'enemy_2'
+                        ? 'bg-purple-700/90'
+                        : 'bg-amber-700/90'
+                }`}>
+                  Lv.{entity.data.level}
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
+
+      {/* 点击物品/敌人时弹出的说明框（含战力对比，确认后移动过去拾取/攻击） */}
+      {entityInfo && selectedHero && entityInfo.entityType !== 'neutralTribe' && (
+        <MapEntityInfo
+          entity={entityInfo.entity}
+          entityType={entityInfo.entityType}
+          heroId={selectedHero}
+          onConfirm={() => {
+            moveHero(selectedHero, entityInfo.position)
+            setEntityInfo(null)
+          }}
+          onClose={() => setEntityInfo(null)}
+        />
+      )}
+      {/* 中立部落交互面板（攻打/贿赂/升级） */}
+      {entityInfo && selectedHero && entityInfo.entityType === 'neutralTribe' && (
+        <NeutralTribePanel
+          entity={entityInfo.entity as MapEntity}
+          heroId={selectedHero}
+          onAttack={() => {
+            const tribeEntity = entityInfo.entity as MapEntity
+            useGameStore.getState().setCurrentBattleEntityId(tribeEntity.id)
+            useGameStore.getState().setGamePhase('battle')
+            setEntityInfo(null)
+          }}
+          onClose={() => setEntityInfo(null)}
+        />
+      )}
+    </div>
+  )
+}

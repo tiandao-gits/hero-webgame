@@ -1,0 +1,176 @@
+import { useGameStore, calculateHeroPower, calculateMonsterPower } from '../../stores/gameStore'
+import { UNIT_CONFIGS } from '../../game/config/units'
+import { RESOURCE_ICONS, RESOURCE_NAMES } from '../../game/config/resources'
+import { X, Swords, Package, MapPin } from 'lucide-react'
+import type { MapEntity, Hero } from '../../types/game'
+
+interface MapEntityInfoProps {
+  entity: MapEntity | Hero
+  entityType: 'resource' | 'chest' | 'monster' | 'enemyHero' | 'enemyCastle'
+  heroId: string
+  onConfirm: () => void
+  onClose: () => void
+}
+
+export function MapEntityInfo({ entity, entityType, heroId, onConfirm, onClose }: MapEntityInfoProps) {
+  const { heroes, castles } = useGameStore()
+  const hero = heroes.find(h => h.id === heroId)
+
+  if (!hero) return null
+
+  const myPower = calculateHeroPower(hero)
+  let title = ''
+  let icon = ''
+  let description = ''
+  let enemyPower = 0
+  let confirmText = ''
+  let confirmIcon = <Package className="w-4 h-4" />
+  let isCombat = false
+
+  // 位置提取（MapEntity 和 Hero 都有 position）
+  const position = (entity as any).position as { x: number; y: number }
+
+  if (entityType === 'resource') {
+    const e = entity as MapEntity
+    title = '资源点'
+    icon = RESOURCE_ICONS[e.data.resourceType] || '💰'
+    description = `可获得 ${e.data.amount || 5} ${RESOURCE_NAMES[e.data.resourceType] || '资源'}`
+    confirmText = '前去拾取'
+  } else if (entityType === 'chest') {
+    const e = entity as MapEntity
+    title = '宝箱'
+    icon = '📦'
+    // 实际数据结构：e.data.loot = { type: 'gold'|'resource'|'equipment'|'potion', ... }
+    const loot = e.data.loot || {}
+    if (loot.type === 'gold') {
+      description = `内含 ${loot.amount || 0} 金币`
+    } else if (loot.type === 'resource') {
+      description = `内含 ${loot.amount || 0} ${RESOURCE_NAMES[loot.resourceType] || '资源'}`
+    } else if (loot.type === 'equipment') {
+      description = '内含一件装备（拾取后获得）'
+    } else if (loot.type === 'potion') {
+      description = '内含一瓶药水（拾取后获得）'
+    } else {
+      description = '内含未知宝物'
+    }
+    confirmText = '前去拾取'
+  } else if (entityType === 'monster') {
+    const e = entity as MapEntity
+    const cfg = UNIT_CONFIGS[e.data.unitType]
+    title = cfg?.name || '怪物'
+    icon = cfg?.icon || '👹'
+    enemyPower = calculateMonsterPower(e.data.unitType, e.data.count)
+    description = `${cfg?.description || ''}\n数量: ${e.data.count}  攻 ${cfg?.attack || 0} / 防 ${cfg?.defense || 0} / HP ${cfg?.hp || 0}`
+    confirmText = '前去攻击'
+    confirmIcon = <Swords className="w-4 h-4" />
+    isCombat = true
+  } else if (entityType === 'enemyHero') {
+    const e = entity as Hero
+    title = `敌方英雄: ${e.name}`
+    icon = '👤'
+    enemyPower = calculateHeroPower(e)
+    description = `等级 ${e.level}  血量 ${e.hp}/${e.maxHp}\n部队: ${e.army.slots.map(s => `${UNIT_CONFIGS[s.unitType]?.name || s.unitType}×${s.count}`).join('、') || '无'}`
+    confirmText = '前去攻击'
+    confirmIcon = <Swords className="w-4 h-4" />
+    isCombat = true
+  } else if (entityType === 'enemyCastle') {
+    const e = entity as any
+    const castle = castles.find(c => c.id === e.id)
+    title = `敌方城堡: ${castle?.name || ''}`
+    icon = '🏰'
+    // 城堡战力 = 驻军战力 + 城墙
+    let garrisonPower = 0
+    castle?.garrison.slots.forEach(slot => {
+      garrisonPower += calculateMonsterPower(slot.unitType, slot.count)
+    })
+    enemyPower = garrisonPower + (castle?.wallHp || 0)
+    description = `城墙 HP ${castle?.wallHp}/${castle?.maxWallHp}\n驻军: ${castle?.garrison.slots.map(s => `${UNIT_CONFIGS[s.unitType]?.name || s.unitType}×${s.count}`).join('、') || '无'}`
+    confirmText = '前去攻城'
+    confirmIcon = <Swords className="w-4 h-4" />
+    isCombat = true
+  }
+
+  // 战力对比
+  const ratio = enemyPower > 0 ? myPower / enemyPower : 0
+  let powerLabel = ''
+  let powerColor = ''
+  if (isCombat) {
+    if (ratio >= 2) { powerLabel = '碾压'; powerColor = 'text-green-400' }
+    else if (ratio >= 1.3) { powerLabel = '优势'; powerColor = 'text-emerald-300' }
+    else if (ratio >= 0.9) { powerLabel = '势均力敌'; powerColor = 'text-yellow-300' }
+    else if (ratio >= 0.6) { powerLabel = '劣势'; powerColor = 'text-orange-300' }
+    else { powerLabel = '悬殊'; powerColor = 'text-red-400' }
+  }
+
+  return (
+    <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-40" onClick={onClose}>
+      <div
+        className="bg-gradient-to-b from-stone-800 to-medieval-dark medieval-border rounded-lg w-[360px] max-w-[90vw] shadow-2xl"
+        onClick={e => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between px-3 py-2 border-b border-medieval-gold/40">
+          <div className="flex items-center gap-2">
+            <span className="text-2xl">{icon}</span>
+            <div>
+              <div className="text-medieval-gold font-medieval text-sm leading-tight">{title}</div>
+              <div className="text-[10px] text-medieval-parchment/60 flex items-center gap-1">
+                <MapPin className="w-2.5 h-2.5" />
+                ({position.x}, {position.y})
+              </div>
+            </div>
+          </div>
+          <button onClick={onClose} className="text-medieval-parchment/60 hover:text-medieval-gold">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="p-3 space-y-2.5">
+          {/* 说明 */}
+          <div className="bg-stone-900/50 rounded p-2 text-xs text-medieval-parchment/90 whitespace-pre-line leading-relaxed">
+            {description}
+          </div>
+
+          {/* 战力对比（仅战斗类） */}
+          {isCombat && (
+            <div className="bg-stone-900/50 rounded p-2">
+              <div className="text-[10px] text-medieval-gold mb-1">战力对比</div>
+              <div className="flex items-center gap-2 text-xs">
+                <div className="flex-1 text-center">
+                  <div className="text-blue-300">我方</div>
+                  <div className="text-medieval-parchment font-bold">{myPower}</div>
+                </div>
+                <div className="text-medieval-gold font-bold text-lg">VS</div>
+                <div className="flex-1 text-center">
+                  <div className="text-red-300">敌方</div>
+                  <div className="text-medieval-parchment font-bold">{enemyPower}</div>
+                </div>
+              </div>
+              <div className={`text-center text-xs font-bold mt-1 ${powerColor}`}>
+                {powerLabel}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="px-3 py-2 border-t border-medieval-gold/30 flex gap-2">
+          <button
+            onClick={onConfirm}
+            className="medieval-button flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs"
+          >
+            {confirmIcon}
+            {confirmText}
+          </button>
+          <button
+            onClick={onClose}
+            className="px-3 py-1.5 text-xs text-medieval-parchment/70 hover:text-medieval-parchment border border-medieval-gold/30 rounded"
+          >
+            取消
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
