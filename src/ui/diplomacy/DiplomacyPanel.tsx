@@ -24,68 +24,79 @@ interface DiplomacyMission {
   id: string
   factionId: string
   factionName: string
-  type: 'envoy' | 'trade' | 'aid'
+  type: 'envoy' | 'letters' | 'trade' | 'aid' | 'marriage'
   description: string
   cost: { gold?: number; wood?: number; ore?: number; food?: number }
   relationGain: number
   reward: string
+  // 任务完成时给予玩家的额外资源奖励
+  bonus?: { gold?: number; wood?: number; ore?: number; food?: number }
 }
 
-// 生成可用的外交任务
-function generateMissions(factions: any[], playerFaction: any): DiplomacyMission[] {
-  const otherFactions = factions.filter(f => f.id !== 'player')
-  const missions: DiplomacyMission[] = []
-  for (const f of otherFactions) {
-    const status = playerFaction?.diplomacyStatus[f.id] || 'peace'
-    if (status === 'war') continue // 交战中不能派任务
-    // 派遣使者
-    missions.push({
-      id: `envoy_${f.id}`,
-      factionId: f.id,
-      factionName: f.name,
-      type: 'envoy',
-      description: '派遣使者前往对方都城，增进双方互信',
-      cost: { gold: 300 },
-      relationGain: 8,
-      reward: '友好度 +8'
-    })
-    // 贸易协定
-    missions.push({
-      id: `trade_${f.id}`,
-      factionId: f.id,
-      factionName: f.name,
-      type: 'trade',
-      description: '签署贸易协定，互通有无',
-      cost: { gold: 800, wood: 10 },
-      relationGain: 15,
-      reward: '友好度 +15，获赠 200 金币'
-    })
-    // 援助物资
-    missions.push({
-      id: `aid_${f.id}`,
-      factionId: f.id,
-      factionName: f.name,
-      type: 'aid',
-      description: '向对方提供物资援助，展现善意',
-      cost: { gold: 500, food: 50 },
-      relationGain: 20,
-      reward: '友好度 +20，获赠稀有矿石 x5'
-    })
+// 5 个外交任务模板（按顺序解锁，难度与收益递增）
+const MISSION_TEMPLATES: Array<Omit<DiplomacyMission, 'id' | 'factionId' | 'factionName'>> = [
+  {
+    type: 'envoy',
+    description: '派遣使者前往对方都城，递送国书以建立互信',
+    cost: { gold: 300 },
+    relationGain: 8,
+    reward: '友好度 +8'
+  },
+  {
+    type: 'letters',
+    description: '互通书信与典籍，促进文化往来',
+    cost: { gold: 400, wood: 5 },
+    relationGain: 12,
+    reward: '友好度 +12'
+  },
+  {
+    type: 'trade',
+    description: '签署贸易协定，开通商路互通有无',
+    cost: { gold: 800, wood: 10 },
+    relationGain: 15,
+    reward: '友好度 +15，获赠 200 金币',
+    bonus: { gold: 200 }
+  },
+  {
+    type: 'aid',
+    description: '向对方提供紧急物资援助，展现诚意',
+    cost: { gold: 500, food: 50 },
+    relationGain: 20,
+    reward: '友好度 +20，获赠稀有矿石 x5',
+    bonus: { ore: 5 }
+  },
+  {
+    type: 'marriage',
+    description: '联姻结亲，缔结深厚同盟关系',
+    cost: { gold: 2000, wood: 30, ore: 30 },
+    relationGain: 40,
+    reward: '友好度 +40，获赠 1000 金币 + 20 木材',
+    bonus: { gold: 1000, wood: 20 }
   }
-  return missions
+]
+
+const MISSION_TOTAL = MISSION_TEMPLATES.length
+
+// 根据目标势力 + 当前任务索引，构造具体的任务对象
+function buildMission(faction: { id: string; name: string }, index: number): DiplomacyMission {
+  const tpl = MISSION_TEMPLATES[index]
+  return {
+    ...tpl,
+    id: `${tpl.type}_${faction.id}`,
+    factionId: faction.id,
+    factionName: faction.name
+  }
 }
 
 export function DiplomacyPanel({ onClose }: DiplomacyPanelProps) {
-  const { factions, resources, spendResources, updateFactionRelation, declareWar, makePeace, formAlliance } = useGameStore()
+  const { factions, resources, spendResources, updateFactionRelation, advanceMissionProgress, declareWar, makePeace, formAlliance } = useGameStore()
   // ★ 订阅 heroes / castles：战力实时计算需要，保证外交面板显示的战力随战场变化即时更新
   const heroes = useGameStore(s => s.heroes)
   const castles = useGameStore(s => s.castles)
   const [logs, setLogs] = useState<DiplomacyLogEntry[]>([])
-  const [cooldowns, setCooldowns] = useState<Record<string, number>>({})
 
   const playerFaction = factions.find(f => f.id === 'player')
   const otherFactions = factions.filter(f => f.id !== 'player')
-  const availableMissions = generateMissions(factions, playerFaction)
 
   // ★ 实时战力计算：基于当前 heroes + castles 计算每个势力的真实战力
   // 此前直接读 faction.power（仅每回合 endTurn 刷新一次），导致外交面板显示滞后/偏低
@@ -105,12 +116,8 @@ export function DiplomacyPanel({ onClose }: DiplomacyPanelProps) {
     setLogs(prev => [entry, ...prev].slice(0, 30))
   }
 
-  // 执行外交任务
+  // 执行外交任务（顺序解锁：完成当前任务后自动解锁下一个）
   const handleMission = (mission: DiplomacyMission) => {
-    if (cooldowns[mission.id]) {
-      ui.toast.error('该任务正在冷却中')
-      return
-    }
     if (!canAfford(mission.cost as any, resources)) {
       ui.toast.error('资源不足，无法执行该外交任务')
       addLog(mission.factionName, 'gift', 'fail', `执行「${mission.description}」失败：资源不足`)
@@ -121,16 +128,14 @@ export function DiplomacyPanel({ onClose }: DiplomacyPanelProps) {
       return
     }
     updateFactionRelation(mission.factionId, mission.relationGain)
-    // 贸易/援助任务返还奖励
-    if (mission.type === 'trade') {
-      useGameStore.getState().addResources({ gold: 200 })
-    } else if (mission.type === 'aid') {
-      useGameStore.getState().addResources({ ore: 5 })
+    // 发放任务额外奖励
+    if (mission.bonus) {
+      useGameStore.getState().addResources(mission.bonus)
     }
     ui.toast.success(`外交任务完成：${mission.reward}`)
     addLog(mission.factionName, 'gift', 'success', `执行「${mission.description}」成功！${mission.reward}`)
-    // 设置冷却（3回合内不能对同一势力重复执行同类型任务）
-    setCooldowns(prev => ({ ...prev, [mission.id]: 3 }))
+    // 推进该势力的任务进度，解锁下一个任务
+    advanceMissionProgress(mission.factionId)
   }
 
   const handleGift = (factionId: string) => {
@@ -285,9 +290,26 @@ export function DiplomacyPanel({ onClose }: DiplomacyPanelProps) {
 
   const canGift = canAfford(GIFT_COST, resources)
 
-  // 获取某势力的可用任务
-  const getMissionsForFaction = (factionId: string) =>
-    availableMissions.filter(m => m.factionId === factionId)
+  // 获取某势力当前可进行的任务（基于进度，顺序解锁）
+  const getCurrentMission = (factionId: string): DiplomacyMission | null => {
+    const progress = playerFaction?.missionProgress?.[factionId] ?? 0
+    if (progress >= MISSION_TOTAL) return null // 全部完成
+    const faction = factions.find(f => f.id === factionId)
+    if (!faction) return null
+    return buildMission(faction, progress)
+  }
+
+  // 任务类型对应的图标
+  const getMissionIcon = (type: DiplomacyMission['type']) => {
+    const map: Record<DiplomacyMission['type'], string> = {
+      envoy: '📩',
+      letters: '📜',
+      trade: '🤝',
+      aid: '📦',
+      marriage: '💍'
+    }
+    return map[type]
+  }
 
   return (
     <div className="absolute inset-0 bg-black/70 flex items-center justify-center z-50">
@@ -345,34 +367,41 @@ export function DiplomacyPanel({ onClose }: DiplomacyPanelProps) {
                     <CostDisplay cost={GIFT_COST} resources={resources} />
                   </div>
 
-                  {/* 外交任务 */}
-                  {status !== 'war' && (
-                    <div className="mb-2 space-y-1">
-                      <div className="text-[10px] text-medieval-gold/70 font-bold">外交任务</div>
-                      {getMissionsForFaction(faction.id).map(mission => (
-                        <button
-                          key={mission.id}
-                          onClick={() => handleMission(mission)}
-                          disabled={!!cooldowns[mission.id] || !canAfford(mission.cost as any, resources)}
-                          className="w-full text-left bg-stone-800/50 hover:bg-stone-700/50 rounded border border-medieval-gold/20 px-2 py-1.5 text-[10px] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className="text-medieval-parchment/90 font-bold">
-                              {mission.type === 'envoy' ? '📩' : mission.type === 'trade' ? '🤝' : '📦'} {mission.description}
-                            </span>
-                            {cooldowns[mission.id] ? (
-                              <span className="text-yellow-500/60">冷却中</span>
-                            ) : (
-                              <span className="text-green-400/80">{mission.reward}</span>
-                            )}
+                  {/* 外交任务（顺序解锁：默认第1个，完成后才出现下一个） */}
+                  {status !== 'war' && (() => {
+                    const progress = playerFaction?.missionProgress?.[faction.id] ?? 0
+                    const currentMission = getCurrentMission(faction.id)
+                    return (
+                      <div className="mb-2 space-y-1">
+                        <div className="text-[10px] text-medieval-gold/70 font-bold flex items-center justify-between">
+                          <span>外交任务</span>
+                          <span className="text-medieval-parchment/50">进度 {Math.min(progress, MISSION_TOTAL)}/{MISSION_TOTAL}</span>
+                        </div>
+                        {currentMission ? (
+                          <button
+                            key={currentMission.id}
+                            onClick={() => handleMission(currentMission)}
+                            disabled={!canAfford(currentMission.cost as any, resources)}
+                            className="w-full text-left bg-stone-800/50 hover:bg-stone-700/50 rounded border border-medieval-gold/20 px-2 py-1.5 text-[10px] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-medieval-parchment/90 font-bold flex-1">
+                                {getMissionIcon(currentMission.type)} {currentMission.description}
+                              </span>
+                              <span className="text-green-400/80 shrink-0">{currentMission.reward}</span>
+                            </div>
+                            <div className="text-[9px] text-medieval-parchment/50 mt-0.5">
+                              消耗: {Object.entries(currentMission.cost).map(([k, v]) => `${v}${k === 'gold' ? '金' : k === 'wood' ? '木' : k === 'ore' ? '矿' : k === 'food' ? '食' : k}`).join(' ')}
+                            </div>
+                          </button>
+                        ) : (
+                          <div className="w-full text-center bg-stone-800/30 rounded border border-medieval-gold/10 px-2 py-1.5 text-[10px] text-medieval-gold/60">
+                            ✨ 该势力外交任务已全部完成
                           </div>
-                          <div className="text-[9px] text-medieval-parchment/50 mt-0.5">
-                            消耗: {Object.entries(mission.cost).map(([k, v]) => `${v}${k === 'gold' ? '金' : k === 'wood' ? '木' : k === 'ore' ? '矿' : k === 'food' ? '食' : k}`).join(' ')}
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                        )}
+                      </div>
+                    )
+                  })()}
 
                   <div className="grid grid-cols-2 gap-1.5">
                     <button

@@ -145,6 +145,7 @@ interface GameStore extends GameState {
   addTask: (task: Task) => void
   completeTask: (taskId: string) => void
   updateFactionRelation: (factionId: string, change: number) => void
+  advanceMissionProgress: (targetFactionId: string) => void
   checkGameOver: () => 'win' | 'lose' | null
   // 新增功能
   usePotion: (heroId: string, potionId: string) => void
@@ -374,7 +375,8 @@ const createInitialFactions = (): Faction[] => [
       enemy_1: 'peace',
       enemy_2: 'peace'
     },
-    peaceTurns: {}
+    peaceTurns: {},
+    missionProgress: { enemy_1: 0, enemy_2: 0 }
   },
   {
     id: 'enemy_1',
@@ -1661,9 +1663,24 @@ const tributeFood = 8 * data.level * (data.tributeLevel || 1)
   updateFactionRelation: (factionId, change) => {
     const state = get()
     set({
-      factions: state.factions.map(f => 
+      factions: state.factions.map(f =>
         f.id === factionId ? { ...f, relation: f.relation + change } : f
       )
+    })
+  },
+
+  // 推进玩家对某势力的外交任务进度（完成当前任务后调用）
+  advanceMissionProgress: (targetFactionId) => {
+    const state = get()
+    set({
+      factions: state.factions.map(f => {
+        if (f.id !== 'player') return f
+        const current = f.missionProgress?.[targetFactionId] ?? 0
+        return {
+          ...f,
+          missionProgress: { ...(f.missionProgress || {}), [targetFactionId]: current + 1 }
+        }
+      })
     })
   },
 
