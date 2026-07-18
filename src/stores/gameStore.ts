@@ -1,73 +1,57 @@
 import { create } from 'zustand'
-import { GameState, Hero, Castle, Resources, GamePhase, Position, MapEntity, Task, Faction, Potion, AllianceWarRequest, DungeonMap, Item, Building } from '../types/game'
+import { GameState, Hero, Castle, Resources, GamePhase, Position, MapEntity, Task, Potion, Item, Building, PotionType, NarrativeScene } from '../types/game'
 import { AIManager } from '../game/ai/AIManager'
 import { UNIT_CONFIGS } from '../game/config/units'
 import { BUILDING_CONFIGS } from '../game/config/buildings'
 import { RESOURCE_NAMES } from '../game/config/resources'
-import { rollRandomDrop } from '../game/config/items'
-import { SKILL_CONFIGS } from '../game/config/skills'
 import { AudioManager } from '../game/audio/AudioManager'
 import { generateTerrain, findPath, findNearestPassable, isPassable, reachableCount } from '../game/utils/terrainUtils'
 import { ui } from './uiStore'
-import { useBattleStore } from './battleStore'
 import { useSaveStore } from './saveStore'
-
-// 计算英雄带领部队的整体战力
-export function calculateHeroPower(hero: Hero): number {
-  const base = hero.attributes.attack * 2 + hero.attributes.defense * 2 + hero.level * 50
-  const army = hero.army.slots.reduce((sum, slot) => {
-    const config = UNIT_CONFIGS[slot.unitType]
-    if (!config) return sum
-    const unitPower = config.hp + config.attack * 2 + config.defense * 2 + config.speed
-    return sum + unitPower * slot.count
-  }, 0)
-  return base + army
-}
-
-// 计算怪物战力
-export function calculateMonsterPower(unitType: string, count: number): number {
-  const config = UNIT_CONFIGS[unitType]
-  if (!config) return count * 10
-  const unitPower = config.hp + config.attack * 2 + config.defense * 2 + config.speed
-  return unitPower * count
-}
-
-// 计算敌方英雄战力（复用 calculateHeroPower）
-export function calculateEnemyHeroPower(hero: Hero): number {
-  return calculateHeroPower(hero)
-}
-
-// 计算单个城堡驻军战力
-export function calculateGarrisonPower(castle: Castle): number {
-  return castle.garrison.slots.reduce((s, slot) => s + calculateMonsterPower(slot.unitType, slot.count), 0)
-}
-
-// 计算某个势力的整体战力 = 所有英雄战力 + 所有城堡驻军战力
-export function calculateFactionPower(state: GameState, factionId: string): number {
-  const heroesPower = state.heroes
-    .filter(h => h.factionId === factionId)
-    .reduce((sum, h) => sum + calculateHeroPower(h), 0)
-  const castlesPower = state.castles
-    .filter(c => c.factionId === factionId || c.owner === factionId || (factionId === 'player' && c.owner === 'player'))
-    .reduce((sum, c) => sum + calculateGarrisonPower(c), 0)
-  return heroesPower + castlesPower
-}
+import { applyLuck, getHeroArmyCapacity, getHeroArmyCount, getHeroVisionRange } from '../game/utils/gameRules'
+import { synchronizeFactionMembers } from '../game/ai/world/factionState'
+import { ensureFactionAIState } from '../game/ai/world/factionAIState'
+export { EXP_FOR_LEVEL } from './game/progression'
+import { finishBattleAction } from './game/battleResultActions'
+import { createMixedMonsterArmy, MixedArmySlot } from './game/armyGeneration'
+import { createHeroActions } from './game/heroActions'
+import { createCastleActions } from './game/castleActions'
+import { createDiplomacyActions } from './game/diplomacyActions'
+import {
+  createEnemyCastle,
+  createInitialCastle,
+  createInitialFactions,
+  createInitialHero,
+  createInitialTasks,
+  createRandomNarrative,
+  createTaskStoryText,
+  generateDungeons,
+  generateMapEntities,
+  initialResources
+} from './game/initialState'
+export { POTION_CONFIGS } from './game/initialState'
+import {
+  calculateFactionPower,
+  calculateHeroPower,
+  calculateMapEntityPower,
+  calculateMonsterPower
+} from './game/power'
+export { calculateEnemyHeroPower, calculateFactionPower, calculateGarrisonPower, calculateHeroPower, calculateMapEntityPower, calculateMonsterPower } from './game/power'
 
 // 视野范围
-const VIEW_RANGE = 8
-const VIEW_RANGE_SQ = VIEW_RANGE * VIEW_RANGE
-
 // 计算玩家方英雄视野内的格子 key（用于战争迷雾）
 function computeVisibleTiles(heroes: Hero[], mapSize: number): string[] {
   const visible: string[] = []
   const seen = new Set<string>()
   // 只用玩家方英雄的视野揭示地图
   heroes.filter(h => h.factionId === 'player').forEach(hero => {
-    for (let dy = -VIEW_RANGE; dy <= VIEW_RANGE; dy++) {
-      for (let dx = -VIEW_RANGE; dx <= VIEW_RANGE; dx++) {
+    const viewRange = getHeroVisionRange(hero)
+    const viewRangeSq = viewRange * viewRange
+    for (let dy = -viewRange; dy <= viewRange; dy++) {
+      for (let dx = -viewRange; dx <= viewRange; dx++) {
         // 用平方距离比较，避免调用 Math.sqrt
         const distSq = dx * dx + dy * dy
-        if (distSq <= VIEW_RANGE_SQ) {
+        if (distSq <= viewRangeSq) {
           const nx = hero.position.x + dx
           const ny = hero.position.y + dy
           if (nx >= 0 && nx < mapSize && ny >= 0 && ny < mapSize) {
@@ -125,7 +109,7 @@ function mergeExploredIncremental(
   return { ...exploredTiles, [layerKey]: prevArr.concat(additions) }
 }
 
-interface GameStore extends GameState {
+export interface GameStore extends GameState {
   // Actions
   startNewGame: () => void
   setGamePhase: (phase: GamePhase) => void
@@ -157,6 +141,11 @@ interface GameStore extends GameState {
   unequipItem: (heroId: string, slot: 'weapon' | 'armor' | 'accessory') => void
   levelUpHero: (heroId: string, attributeChoice: 'attack' | 'defense' | 'mana' | 'knowledge') => void
   learnSkill: (heroId: string, skillId: string) => void
+  purchasePotion: (heroId: string, potionType: PotionType) => void
+  transferPotion: (fromHeroId: string, toHeroId: string, potionId: string) => void
+  useTownPortal: (heroId: string, potionId: string) => void
+  upgradeEquipmentQuality: (heroId: string, itemId: string) => void
+  recycleUnits: (source: 'hero' | 'castle', sourceId: string, unitType: string, count: number) => void
   requestAllianceWar: (fromFactionId: string, targetFactionId: string, targetType: 'hero' | 'castle', targetId: string) => void
   respondAllianceWar: (requestId: string, accept: boolean) => void
   occupyCastle: (castleId: string, newOwnerId: string) => void
@@ -238,560 +227,12 @@ interface GameStore extends GameState {
   // 领取任务奖励
   claimTaskReward: (taskId: string) => void
   claimedTaskIds: string[]
+  narrativeScene: NarrativeScene | null
+  resolveNarrativeChoice: (choiceId: string) => void
+  queueNarrativeScene: (scene: NarrativeScene) => void
 }
 
 // 初始资源（增加初始资源量，让前期发展更顺畅）
-const initialResources: Resources = {
-  gold: 8000,
-  wood: 50,
-  ore: 30,
-  gems: 10,
-  sulfur: 5,
-  mercury: 5,
-  food: 200
-}
-
-// 药水配置
-export const POTION_CONFIGS: Record<string, Omit<Potion, 'id'>> = {
-  heal_hp: { name: '治疗药水', type: 'heal_hp', value: 50, icon: '🧪', description: '恢复50点生命值' },
-  heal_mana: { name: '魔法药水', type: 'heal_mana', value: 30, icon: '💧', description: '恢复30点法力值' },
-  buff_attack: { name: '力量药水', type: 'buff_attack', value: 5, duration: 10, icon: '⚔️', description: '攻击力+5，持续10回合' },
-  buff_defense: { name: '铁壁药水', type: 'buff_defense', value: 5, duration: 10, icon: '🛡️', description: '防御力+5，持续10回合' },
-  temp_action: { name: '疾行药水', type: 'temp_action', value: 3, icon: '💨', description: '本回合行动力+3' }
-}
-
-// 技能配置统一从 game/config/skills.ts 导入（SKILL_CONFIGS）
-// 升级所需经验（降低前期升级所需经验，加速英雄成长）
-export const EXP_FOR_LEVEL = (level: number) => level * 600
-
-// 创建初始英雄
-const createInitialHero = (): Hero => ({
-  id: 'hero_1',
-  name: '罗兰',
-  factionId: 'player',
-  level: 1,
-  exp: 0,
-  hp: 100,
-  maxHp: 100,
-  mana: 10,
-  maxMana: 10,
-  attributes: {
-    attack: 2,
-    defense: 2,
-    mana: 10,
-    knowledge: 5
-  },
-  skills: [
-    { id: 'offense', level: 1 },
-    { id: 'logistics', level: 0 }
-  ],
-  skillPoints: 1,
-  equipment: {
-    weapon: null,
-    armor: null,
-    accessory: null
-  },
-  potions: [
-    { id: 'potion_1', ...POTION_CONFIGS.heal_hp },
-    { id: 'potion_2', ...POTION_CONFIGS.heal_hp }
-  ],
-  buffs: [],
-  actionPoints: 5,
-  maxActionPoints: 5,
-  position: { x: 10, y: 10 },
-  army: {
-    slots: [
-      { unitType: 'pikeman', count: 20, followingHero: true },
-      { unitType: 'archer', count: 10, followingHero: true }
-    ]
-  },
-  inventory: []
-})
-
-// 创建初始城堡
-const createInitialCastle = (): Castle => ({
-  id: 'castle_1',
-  name: '狮鹫城堡',
-  owner: 'player',
-  factionId: 'player',
-  position: { x: 8, y: 8 },
-  buildings: [
-    { id: 'building_1', type: 'farm', level: 1 },
-    { id: 'building_2', type: 'mine', level: 1 },
-    { id: 'building_3', type: 'sawmill', level: 1 }
-  ],
-  garrison: {
-    slots: [
-      { unitType: 'pikeman', count: 30, followingHero: false }
-    ]
-  },
-  wallHp: 100,
-  maxWallHp: 100,
-  siegeEquipment: [],
-  construction: null,
-  gold: 0,
-  population: 100,
-  maxPopulation: 200,
-  taxRate: 0.1
-})
-
-// 创建敌方城堡
-const createEnemyCastle = (id: string, factionId: string, x: number, y: number): Castle => ({
-  id,
-  name: `${factionId === 'enemy_1' ? '暗影' : '亡灵'}要塞`,
-  owner: 'enemy',
-  factionId,
-  position: { x, y },
-  buildings: [
-    { id: `${id}_farm`, type: 'farm', level: 2 },
-    { id: `${id}_barracks`, type: 'barracks', level: 1 }
-  ],
-  garrison: {
-    slots: [
-      { unitType: 'Goblin', count: 20, followingHero: false },
-      { unitType: 'Orc', count: 10, followingHero: false }
-    ]
-  },
-  wallHp: 150,
-  maxWallHp: 150,
-  siegeEquipment: [],
-  gold: 0,
-  population: 100,
-  maxPopulation: 300,
-  taxRate: 0.1
-})
-
-// 创建初始派系
-const createInitialFactions = (): Faction[] => [
-  {
-    id: 'player',
-    name: '玩家',
-    power: 100,
-    relation: 0,
-    isPlayer: true,
-    castles: ['castle_1'],
-    heroes: ['hero_1'],
-    diplomacyStatus: {
-      enemy_1: 'peace',
-      enemy_2: 'peace'
-    },
-    peaceTurns: {},
-    missionProgress: { enemy_1: 0, enemy_2: 0 }
-  },
-  {
-    id: 'enemy_1',
-    name: '暗影王国',
-    power: 150,
-    relation: -20,
-    isPlayer: false,
-    castles: ['castle_enemy_1'],
-    heroes: ['hero_enemy_1'],
-    diplomacyStatus: {
-      player: 'peace',
-      enemy_2: 'peace'
-    },
-    peaceTurns: {}
-  },
-  {
-    id: 'enemy_2',
-    name: '亡灵军团',
-    power: 120,
-    relation: -10,
-    isPlayer: false,
-    castles: ['castle_enemy_2'],
-    heroes: ['hero_enemy_2'],
-    diplomacyStatus: {
-      player: 'peace',
-      enemy_1: 'peace'
-    },
-    peaceTurns: {}
-  }
-]
-
-// 创建初始任务
-const createInitialTasks = (): Task[] => [
-  {
-    id: 'task_1',
-    title: '探索未知领域',
-    description: '移动英雄探索地图，收集至少3个资源点',
-    type: 'main',
-    completed: false,
-    reward: '1000金币，5宝石',
-    rewardData: { gold: 1000, gems: 5 }
-  },
-  {
-    id: 'task_2',
-    title: '击败怪物',
-    description: '击败地图上的5个怪物营地',
-    type: 'main',
-    completed: false,
-    reward: '经验值+500，500金币',
-    rewardData: { gold: 500, exp: 500 }
-  },
-  {
-    id: 'task_3',
-    title: '建立外交关系',
-    description: '与一个敌对势力达成停战协议',
-    type: 'side',
-    completed: false,
-    reward: '500金币，3宝石',
-    rewardData: { gold: 500, gems: 3 }
-  },
-  {
-    id: 'task_4',
-    title: '挑战Boss',
-    description: '找到并击败地图上的任意一个终极Boss',
-    type: 'boss',
-    completed: false,
-    reward: '3000金币，5宝石',
-    rewardData: { gold: 3000, gems: 5 }
-  },
-  {
-    id: 'task_5',
-    title: '帝王之剑（主线）',
-    description: '击败地图上三大终极Boss（赤焰龙皇、巫妖之王、深渊魔王），获得地图唯一神器「帝王之剑」',
-    type: 'main',
-    completed: false,
-    reward: '神器：帝王之剑',
-    rewardData: { gold: 5000 }
-  }
-]
-
-// 生成玩家周边弱怪（战斗力为玩家的 50%-70%，即比玩家低 30%-50%）
-// 在玩家起始位置附近 6-16 格范围内生成弱怪营地
-const generateNearbyWeakMonsters = (
-  terrain: string[][],
-  playerPos: Position,
-  playerPower: number,
-  occupied: Set<string>
-): MapEntity[] => {
-  const entities: MapEntity[] = []
-  const passKey = (x: number, y: number) => `${x}-${y}`
-  const size = terrain.length
-
-  // 弱怪类型池（只用低级怪物）
-  const weakMonsterPool = [
-    { unitType: 'Goblin', powerPerUnit: 15 },
-    { unitType: 'Wolf', powerPerUnit: 28 },
-    { unitType: 'Skeleton', powerPerUnit: 22 },
-    { unitType: 'Spider', powerPerUnit: 43 },
-    { unitType: 'Bandit', powerPerUnit: 33 },
-    { unitType: 'Zombie', powerPerUnit: 30 },
-    { unitType: 'Orc', powerPerUnit: 39 },
-  ]
-
-  // 在玩家附近指定距离范围找可通行位置
-  const findNearbyPos = (minDist: number, maxDist: number): Position | null => {
-    for (let tries = 0; tries < 300; tries++) {
-      const angle = Math.random() * Math.PI * 2
-      const dist = minDist + Math.random() * (maxDist - minDist)
-      const x = Math.round(playerPos.x + Math.cos(angle) * dist)
-      const y = Math.round(playerPos.y + Math.sin(angle) * dist)
-      if (x < 2 || x >= size - 2 || y < 2 || y >= size - 2) continue
-      if (!isPassable(terrain[y]?.[x] as any)) continue
-      if (occupied.has(passKey(x, y))) continue
-      occupied.add(passKey(x, y))
-      return { x, y }
-    }
-    return null
-  }
-
-  // 生成 10 个弱怪营地，目标战力为玩家的 50%-70%
-  const campCount = 10
-  for (let i = 0; i < campCount; i++) {
-    const pos = findNearbyPos(6, 18)
-    if (!pos) continue
-
-    // 目标战力：玩家的 50%-70%（即比玩家低 30%-50%）
-    const targetRatio = 0.5 + Math.random() * 0.2
-    const targetPower = Math.floor(playerPower * targetRatio)
-
-    // 随机选一个弱怪类型
-    const monster = weakMonsterPool[Math.floor(Math.random() * weakMonsterPool.length)]
-    // 计算数量：目标战力 / 单个战力，至少 5 个
-    const count = Math.max(5, Math.floor(targetPower / monster.powerPerUnit))
-
-    entities.push({
-      id: `weak_monster_${i}`,
-      type: 'monster',
-      position: pos,
-      data: { unitType: monster.unitType, count }
-    })
-  }
-
-  return entities
-}
-
-// 生成地图实体（实体只会放在可通行地形上，且不重叠）
-const generateMapEntities = (terrain: string[][], playerPos?: Position, playerPower?: number): MapEntity[] => {
-  const entities: MapEntity[] = []
-  const size = terrain.length
-  const occupied = new Set<string>()
-  const passKey = (x: number, y: number) => `${x}-${y}`
-
-  // 在可通行且未被占用的格子中随机取一个位置
-  const randomPassablePos = (): Position | null => {
-    for (let tries = 0; tries < 200; tries++) {
-      const x = Math.floor(Math.random() * (size - 6)) + 3
-      const y = Math.floor(Math.random() * (size - 6)) + 3
-      if (!isPassable(terrain[y]?.[x] as any)) continue
-      if (occupied.has(passKey(x, y))) continue
-      occupied.add(passKey(x, y))
-      return { x, y }
-    }
-    return null
-  }
-  // 指定中心附近找可通行位置（用于 Boss/传送点等固定位置）
-  const nearPassablePos = (cx: number, cy: number): Position | null => {
-    const p = findNearestPassable(terrain as any, { x: cx, y: cy }, 12)
-    if (!p) return null
-    if (occupied.has(passKey(p.x, p.y))) {
-      // 已占用就再随机
-      return randomPassablePos()
-    }
-    occupied.add(passKey(p.x, p.y))
-    return p
-  }
-
-  // 添加资源（40 个）
-  // ★ 大幅提升资源点数量：按资源稀有度分梯度（金币最多、宝石最少）
-  //   原先 1-5 数量过少，玩家拾取无成就感，现改为有意义的数量
-  for (let i = 0; i < 40; i++) {
-    const pos = randomPassablePos()
-    if (!pos) continue
-    const resourceType = ['gold', 'wood', 'ore', 'gems'][Math.floor(Math.random() * 4)] as
-      | 'gold' | 'wood' | 'ore' | 'gems'
-    // 各资源按稀有度给量：金币 200-800 / 木材 30-100 / 矿石 30-100 / 宝石 5-20
-    const amountRange: Record<string, [number, number]> = {
-      gold: [200, 800],
-      wood: [30, 100],
-      ore: [30, 100],
-      gems: [5, 20]
-    }
-    const [min, max] = amountRange[resourceType]
-    const amount = min + Math.floor(Math.random() * (max - min + 1))
-    entities.push({
-      id: `resource_${i}`,
-      type: 'resource',
-      position: pos,
-      data: {
-        resourceType,
-        amount
-      }
-    })
-  }
-
-  // 添加怪物（增加到 50 个，散布全图，多级别不同战斗力）
-  // T1 弱小 / T2 中等 / T3 强力 / T4 精英 / T5 传说
-  const monsterTiers: { types: string[]; countRange: [number, number]; weight: number }[] = [
-    { types: ['Goblin', 'Wolf', 'Skeleton', 'Spider', 'Bandit', 'Zombie'], countRange: [8, 25], weight: 40 },
-    { types: ['Orc', 'Bear', 'Ghost', 'Vampire', 'Werewolf'], countRange: [6, 18], weight: 30 },
-    { types: ['Witch', 'Troll', 'Basilisk', 'Medusa'], countRange: [4, 12], weight: 18 },
-    { types: ['Demon', 'Minotaur', 'Golem', 'Chimera', 'Cyclops'], countRange: [3, 8], weight: 10 },
-    { types: ['Hydra', 'Phoenix', 'Dragon'], countRange: [1, 3], weight: 2 }
-  ]
-  const totalTierWeight = monsterTiers.reduce((s, t) => s + t.weight, 0)
-  const pickMonsterTier = () => {
-    let r = Math.random() * totalTierWeight
-    for (const t of monsterTiers) {
-      if (r < t.weight) return t
-      r -= t.weight
-    }
-    return monsterTiers[0]
-  }
-  for (let i = 0; i < 50; i++) {
-    const pos = randomPassablePos()
-    if (!pos) continue
-    const tier = pickMonsterTier()
-    const unitType = tier.types[Math.floor(Math.random() * tier.types.length)]
-    const count = tier.countRange[0] + Math.floor(Math.random() * (tier.countRange[1] - tier.countRange[0] + 1))
-    entities.push({
-      id: `monster_${i}`,
-      type: 'monster',
-      position: pos,
-      data: { unitType, count }
-    })
-  }
-
-  // 添加三大终极 Boss（分布在地图角落区域，放在可通行格）
-  const boss1 = nearPassablePos(72, 8)
-  if (boss1) entities.push({ id: 'boss_red_dragon', type: 'monster', position: boss1, data: { unitType: 'BossRedDragon', count: 1, isBoss: true } })
-  const boss2 = nearPassablePos(8, 72)
-  if (boss2) entities.push({ id: 'boss_lich_king', type: 'monster', position: boss2, data: { unitType: 'BossLichKing', count: 1, isBoss: true } })
-  const boss3 = nearPassablePos(72, 72)
-  if (boss3) entities.push({ id: 'boss_demon_lord', type: 'monster', position: boss3, data: { unitType: 'BossDemonLord', count: 1, isBoss: true } })
-
-  // 添加中立部落（可攻打/贿赂成为附属地，朝贡，升级）
-  const tribeNames = ['石斧部落', '黑石部落', '苍狼部落', '黄金部落', '青铜部落', '冰霜部落', '烈焰部落', '风暴部落', '幽林部落', '雷霆部落']
-  const tribeUnitPool = ['pikeman', 'archer', 'Swordsman', 'Griffin']
-  // #4：前 2 个中立部落放在玩家主城附近 8-16 格内，确保开局可接触
-  const findNearbyTribePos = (): Position | null => {
-    if (!playerPos) return randomPassablePos()
-    for (let tries = 0; tries < 300; tries++) {
-      const angle = Math.random() * Math.PI * 2
-      const dist = 8 + Math.random() * 8
-      const x = Math.round(playerPos.x + Math.cos(angle) * dist)
-      const y = Math.round(playerPos.y + Math.sin(angle) * dist)
-      if (x < 2 || x >= size - 2 || y < 2 || y >= size - 2) continue
-      if (!isPassable(terrain[y]?.[x] as any)) continue
-      if (occupied.has(`${x}-${y}`)) continue
-      occupied.add(`${x}-${y}`)
-      return { x, y }
-    }
-    return randomPassablePos()
-  }
-  for (let i = 0; i < 8; i++) {
-    const pos = i < 2 ? findNearbyTribePos() : randomPassablePos()
-    if (!pos) continue
-    const level = Math.floor(Math.random() * 5) + 1  // 1-5 级
-    // 原始部队：根据等级生成不同规模的部队
-    const armySize = Math.min(3, 1 + Math.floor(level / 2))
-    const originalArmy: { unitType: string; count: number }[] = []
-    for (let j = 0; j < armySize; j++) {
-      const unitType = tribeUnitPool[Math.floor(Math.random() * tribeUnitPool.length)]
-      const count = Math.floor(level * 5 + Math.random() * 10) + 5
-      originalArmy.push({ unitType, count })
-    }
-    entities.push({
-      id: `neutral_tribe_${i}`,
-      type: 'neutral_tribe',
-      position: pos,
-      data: {
-        name: tribeNames[i % tribeNames.length],
-        level,
-        originalArmy,
-        ownerFactionId: null,    // null=中立，未被附属
-        favor: 0,                // 好感度 0-100
-        tributeLevel: 1          // 朝贡等级 1-3
-      }
-    })
-  }
-
-  // 添加宝箱
-  for (let i = 0; i < 20; i++) {
-    const pos = randomPassablePos()
-    if (!pos) continue
-    entities.push({
-      id: `chest_${i}`,
-      type: 'chest',
-      position: pos,
-      data: { loot: generateRandomLoot() }
-    })
-  }
-
-  // 添加传送点（通往地下城），放在可通行格
-  const tp1 = nearPassablePos(40, 30)
-  if (tp1) entities.push({ id: 'teleport_dungeon_1', type: 'teleport', position: tp1, data: { dungeonId: 'dungeon_1', name: '幽暗矿坑入口' } })
-  const tp2 = nearPassablePos(30, 50)
-  if (tp2) entities.push({ id: 'teleport_dungeon_2', type: 'teleport', position: tp2, data: { dungeonId: 'dungeon_2', name: '古墓密道入口' } })
-
-  // 添加玩家周边弱怪（战斗力为玩家的 50%-70%）
-  if (playerPos && playerPower) {
-    const weakMonsters = generateNearbyWeakMonsters(terrain, playerPos, playerPower, occupied)
-    entities.push(...weakMonsters)
-  }
-
-  return entities
-}
-
-// 生成地下城列表
-const generateDungeons = (): DungeonMap[] => [
-  {
-    id: 'dungeon_1',
-    name: '幽暗矿坑',
-    size: 30,
-    entryPosition: { x: 15, y: 15 },
-    returnPosition: { x: 40, y: 30 }, // 对应主地图传送点位置
-    cleared: false,
-    entities: [
-      // 地下城内怪物
-      ...Array.from({ length: 8 }).map((_, i) => ({
-        id: `d1_monster_${i}`,
-        type: 'monster' as const,
-        position: {
-          x: Math.floor(Math.random() * 26) + 2,
-          y: Math.floor(Math.random() * 26) + 2
-        },
-        data: {
-          unitType: ['Goblin', 'Spider', 'Bear', 'Werewolf', 'Golem'][i % 5],
-          count: Math.floor(Math.random() * 15) + 10
-        }
-      })),
-      // 地下城宝箱
-      {
-        id: 'd1_chest_1',
-        type: 'chest' as const,
-        position: { x: 25, y: 25 },
-        data: { loot: { type: 'gold', amount: 5000 } }
-      },
-      // 地下城出口传送点（返回主地图）
-      {
-        id: 'd1_exit',
-        type: 'teleport' as const,
-        position: { x: 15, y: 15 },
-        data: { isExit: true, name: '返回主地图' }
-      }
-    ]
-  },
-  {
-    id: 'dungeon_2',
-    name: '古墓密道',
-    size: 30,
-    entryPosition: { x: 15, y: 15 },
-    returnPosition: { x: 30, y: 50 },
-    cleared: false,
-    entities: [
-      ...Array.from({ length: 8 }).map((_, i) => ({
-        id: `d2_monster_${i}`,
-        type: 'monster' as const,
-        position: {
-          x: Math.floor(Math.random() * 26) + 2,
-          y: Math.floor(Math.random() * 26) + 2
-        },
-        data: {
-          unitType: ['Skeleton', 'Zombie', 'Vampire', 'Ghost', 'Witch'][i % 5],
-          count: Math.floor(Math.random() * 15) + 10
-        }
-      })),
-      {
-        id: 'd2_chest_1',
-        type: 'chest' as const,
-        position: { x: 25, y: 25 },
-        data: { loot: { type: 'gold', amount: 6000 } }
-      },
-      {
-        id: 'd2_exit',
-        type: 'teleport' as const,
-        position: { x: 15, y: 15 },
-        data: { isExit: true, name: '返回主地图' }
-      }
-    ]
-  }
-]
-
-// 生成随机战利品
-const generateRandomLoot = () => {
-  const lootTypes = ['gold', 'equipment', 'potion', 'resource']
-  const type = lootTypes[Math.floor(Math.random() * lootTypes.length)]
-  
-  switch (type) {
-    case 'gold':
-      return { type: 'gold', amount: Math.floor(Math.random() * 2000) + 500 }
-    case 'equipment':
-      return { type: 'equipment', item: 'random_weapon' }
-    case 'potion':
-      return { type: 'potion', effect: 'heal', value: 50 }
-    case 'resource':
-      return { 
-        type: 'resource',
-        resourceType: ['wood', 'ore', 'gems'][Math.floor(Math.random() * 3)],
-        amount: Math.floor(Math.random() * 5) + 2
-      }
-    default:
-      return { type: 'gold', amount: 1000 }
-  }
-}
-
 export const useGameStore = create<GameStore>((set, get) => ({
   // Initial state
   turn: 1,
@@ -825,6 +266,7 @@ castleBattlePrompt: null,
   dungeons: [],
   currentDungeonId: null,
   claimedTaskIds: [],
+  narrativeScene: null,
   monstersKilled: 0,
   resourcesCollected: 0,
   exploredTiles: {},
@@ -854,6 +296,27 @@ castleBattlePrompt: null,
     forcePassable(12, 64)
     forcePassable(12, 66)
 
+    // 战略据点之间必须存在至少一条可达走廊，否则持久战争任务会创建成功却永远无法行军。
+    const strategicCorridorPositions: Position[] = []
+    const carveCorridor = (from: Position, to: Position) => {
+      let x = from.x
+      let y = from.y
+      while (x !== to.x) {
+        strategicCorridorPositions.push({ x, y })
+        terrain[y][x] = 'road'
+        x += Math.sign(to.x - x)
+      }
+      while (y !== to.y) {
+        strategicCorridorPositions.push({ x, y })
+        terrain[y][x] = 'road'
+        y += Math.sign(to.y - y)
+      }
+      strategicCorridorPositions.push({ x: to.x, y: to.y })
+      terrain[to.y][to.x] = 'road'
+    }
+    carveCorridor({ x: 64, y: 12 }, { x: 10, y: 10 })
+    carveCorridor({ x: 12, y: 64 }, { x: 10, y: 10 })
+
     // 连通性检查：若玩家起点可达格子太少，则沿边缘再清理一圈保证通行
     if (reachableCount(terrain as any, { x: 10, y: 10 }) < MAP_SIZE * MAP_SIZE * 0.5) {
       for (let i = 0; i < MAP_SIZE; i += 1) {
@@ -866,17 +329,26 @@ castleBattlePrompt: null,
     const castle = createInitialCastle()
     const enemyCastle1 = createEnemyCastle('castle_enemy_1', 'enemy_1', 65, 12)
     const enemyCastle2 = createEnemyCastle('castle_enemy_2', 'enemy_2', 12, 65)
+    // 英雄出生在城堡相邻格而不是城堡本身，且这些格子已经被强制为可通行。
+    const eh1Pos = { x: 64, y: 12 }
+    const eh2Pos = { x: 12, y: 64 }
     // 生成地图实体，并传入玩家位置和战力以生成周边弱怪
     const playerPower = calculateHeroPower(hero)
-    const entities = generateMapEntities(terrain, hero.position, playerPower)
+    const entities = generateMapEntities(terrain, hero.position, playerPower, [
+      hero.position,
+      castle.position,
+      enemyCastle1.position,
+      enemyCastle2.position,
+      eh1Pos,
+      eh2Pos,
+      ...strategicCorridorPositions
+    ])
     const factions = createInitialFactions()
     const tasks = createInitialTasks()
     const dungeons = generateDungeons()
 
     // 创建两个敌方英雄（之前缺失，导致 AI 回合无英雄可行动、无行动通知）
     // 敌方英雄放在其城堡附近的可通行格上
-    const eh1Pos = findNearestPassable(terrain as any, { x: 65, y: 12 }, 6) || { x: 65, y: 12 }
-    const eh2Pos = findNearestPassable(terrain as any, { x: 12, y: 65 }, 6) || { x: 12, y: 65 }
     const enemyHero1: Hero = {
       id: 'hero_enemy_1',
       name: '莫甘娜',
@@ -888,7 +360,7 @@ castleBattlePrompt: null,
       mana: 15,
       maxMana: 15,
       attributes: { attack: 3, defense: 3, mana: 15, knowledge: 6 },
-      skills: [{ id: 'offense', level: 1 }],
+      skills: [],
       skillPoints: 0,
       equipment: { weapon: null, armor: null, accessory: null },
       potions: [],
@@ -897,8 +369,8 @@ castleBattlePrompt: null,
       maxActionPoints: 5,
       position: eh1Pos,
       army: { slots: [
-        { unitType: 'Goblin', count: 25, followingHero: true },
-        { unitType: 'Orc', count: 12, followingHero: true }
+        { unitType: 'Goblin', count: 18, followingHero: true },
+        { unitType: 'Orc', count: 8, followingHero: true }
       ] },
       inventory: []
     }
@@ -913,7 +385,7 @@ castleBattlePrompt: null,
       mana: 12,
       maxMana: 12,
       attributes: { attack: 4, defense: 2, mana: 12, knowledge: 5 },
-      skills: [{ id: 'defense_skill', level: 1 }],
+      skills: [],
       skillPoints: 0,
       equipment: { weapon: null, armor: null, accessory: null },
       potions: [],
@@ -922,8 +394,8 @@ castleBattlePrompt: null,
       maxActionPoints: 5,
       position: eh2Pos,
       army: { slots: [
-        { unitType: 'Skeleton', count: 30, followingHero: true },
-        { unitType: 'Zombie', count: 15, followingHero: true }
+        { unitType: 'Skeleton', count: 20, followingHero: true },
+        { unitType: 'Zombie', count: 10, followingHero: true }
       ] },
       inventory: []
     }
@@ -966,6 +438,18 @@ turnNotifications: [],
 aiTurnActive: false,
 recruitPrompt: null,
 battleRewards: null,
+      narrativeScene: {
+        id: 'story_prologue',
+        title: '狮鹫王国的黎明',
+        speaker: '王国摄政官',
+        portrait: '👑',
+        text: '罗兰，狮鹫城堡已在你的身后。北境的暗影王国与亡灵军团正在扩军，赤焰龙皇、巫妖之王和深渊魔王也各自率领混编军团盘踞地图三角。先完成资源探索与边境清剿任务，再根据势力关系决定结盟或开战，帝王之剑只会回应真正改变这张地图的人。',
+        mandatory: true,
+        choices: [
+          { id: 'prologue_ready', label: '接受使命', description: '获得 500 金币作为远征军费。' },
+          { id: 'prologue_people', label: '先安顿百姓', description: '获得 100 食物，稳固领地。' }
+        ]
+      },
       monstersKilled: 0,
       resourcesCollected: 0,
       pendingActivityLog: [],
@@ -998,8 +482,36 @@ battleRewards: null,
     }
     const terrain = getActiveTerrain()
 
-    // BFS 寻路（绕开山脉/水域等障碍）
-    let path = findPath(terrain as any, hero.position, position)
+    const inDungeonAtStart = state.currentLayer === 'dungeon' && Boolean(state.currentDungeonId)
+    const pathEntities = inDungeonAtStart
+      ? (state.dungeons.find(d => d.id === state.currentDungeonId)?.entities || [])
+      : state.mapEntities
+    const blockedPositions = new Set<string>()
+    pathEntities.forEach(entity => blockedPositions.add(`${entity.position.x}-${entity.position.y}`))
+    if (!inDungeonAtStart) {
+      state.castles.forEach(castle => blockedPositions.add(`${castle.position.x}-${castle.position.y}`))
+      state.heroes
+        .filter(other => other.id !== heroId)
+        .forEach(other => blockedPositions.add(`${other.position.x}-${other.position.y}`))
+    }
+
+    // 单位与己方建筑不可作为落脚点；敌方城堡在路径末端由交互逻辑处理。
+    const destinationHero = !inDungeonAtStart
+      ? state.heroes.find(other => other.id !== heroId && other.position.x === position.x && other.position.y === position.y)
+      : undefined
+    const destinationCastle = !inDungeonAtStart
+      ? state.castles.find(castle => castle.position.x === position.x && castle.position.y === position.y)
+      : undefined
+    if (destinationHero || (destinationCastle && !(destinationCastle.owner === 'enemy' && hero.factionId === 'player'))) {
+      if (hero.factionId === 'player') ui.toast.warning('目标格已被单位或建筑占用')
+      return
+    }
+
+    // BFS 寻路：同时绕开地形、建筑、单位和地图物体，目标交互格仅允许作为路径终点。
+    // 长距离战略行军需要允许 BFS 覆盖整张当前地图；固定 2000 会让 80×80 地图上的
+    // 合法远征路径在搜索到终点前被错误截断。
+    const pathSearchLimit = getCurrentMapSize(state) ** 2
+    let path = findPath(terrain as any, hero.position, position, pathSearchLimit, blockedPositions)
     if (!path || path.length === 0) {
       // 找不到路径：原地不动（仅玩家英雄提示，AI静默）
       if (hero.factionId === 'player') {
@@ -1068,7 +580,26 @@ battleRewards: null,
       if (entity.type === 'resource') {
         // 自动拾取资源，继续移动
         const resourceType = entity.data.resourceType as keyof Resources
-        const amount = entity.data.amount
+        if (curHero.factionId !== 'player') {
+          const amount = Math.max(0, Math.floor(entity.data.amount || 0))
+          set({
+            factions: cur.factions.map(faction => {
+              if (faction.id !== curHero.factionId) return faction
+              const ai = ensureFactionAIState(faction)
+              return {
+                ...faction,
+                ai: {
+                  ...ai,
+                  resources: { ...ai.resources, [resourceType]: ai.resources[resourceType] + amount }
+                }
+              }
+            }),
+            ...removeEntityFromCurrentLayer(entity.id)
+          })
+          get().addTurnNotification('ai_action', `${curHero.name} 为所属势力收集 ${amount} ${RESOURCE_NAMES[resourceType] || '资源'}`)
+          return false
+        }
+        const amount = applyLuck(curHero, entity.data.amount)
         const newResources = { ...cur.resources }
         newResources[resourceType] += amount
         set({
@@ -1093,12 +624,13 @@ battleRewards: null,
               (Math.abs(b.position.x - curHero.position.x) + Math.abs(b.position.y - curHero.position.y))
             )[0]
           const chamberLevel = nearestPlayerCastle?.buildings.find(b => b.type === 'chamber_of_commerce')?.level || 0
-          const boostedAmount = Math.floor(loot.amount * (1 + chamberLevel * 0.1))
+          const boostedAmount = applyLuck(curHero, Math.floor(loot.amount * (1 + chamberLevel * 0.1)))
           newResources.gold += boostedAmount
           lootMsg = `宝箱：获得 ${boostedAmount} 金币${chamberLevel > 0 ? `（商会加成 +${chamberLevel * 10}%）` : ''}`
         } else if (loot.type === 'resource') {
-          newResources[loot.resourceType as keyof Resources] += loot.amount
-          lootMsg = `宝箱：获得 ${loot.amount} ${RESOURCE_NAMES[loot.resourceType] || '资源'}`
+          const luckyAmount = applyLuck(curHero, loot.amount)
+          newResources[loot.resourceType as keyof Resources] += luckyAmount
+          lootMsg = `宝箱：获得 ${luckyAmount} ${RESOURCE_NAMES[loot.resourceType] || '资源'}（幸运术已结算）`
         } else if (loot.type === 'equipment') {
           // 装备加入英雄背包
           const newItem: Item = {
@@ -1137,7 +669,7 @@ battleRewards: null,
         const unitConfig = UNIT_CONFIGS[entity.data.unitType]
         const isBoss = unitConfig?.isBoss === true
         const heroPower = calculateHeroPower(curHero)
-        const monsterPower = calculateMonsterPower(entity.data.unitType, entity.data.count)
+        const monsterPower = calculateMapEntityPower(entity)
 
         // ★ AI 英雄遇怪物：自动结算，不进入战斗界面
         // 修复 bug：AI 回合时 AI 英雄踩到怪物会错误触发战斗界面，且无玩家英雄时战斗地图为空
@@ -1158,7 +690,9 @@ battleRewards: null,
         }
 
         // 玩家英雄：正常触发战斗界面或招募提示
-        if (!isBoss && heroPower >= monsterPower * 3 && Math.random() < 0.8) {
+        const monsterArmy = entity.data.army as MixedArmySlot[] | undefined
+        // 混编队伍必须完整进入战斗，不能用旧的单兵种收编弹窗吞掉其余兵种。
+        if (!isBoss && (!monsterArmy || monsterArmy.length <= 1) && heroPower >= monsterPower * 3 && Math.random() < 0.8) {
           set({
             recruitPrompt: {
               entityId: entity.id,
@@ -1199,6 +733,24 @@ battleRewards: null,
           return
         }
         const next = path![idx]
+        // 怪物、部落、遗迹等实体以及敌方城堡都在相邻格触发交互，
+        // 英雄不会先站到它们的格子上，从根源上避免视觉与逻辑重叠。
+        const snapshot = get()
+        const currentEntities = snapshot.currentLayer === 'dungeon' && snapshot.currentDungeonId
+          ? (snapshot.dungeons.find(d => d.id === snapshot.currentDungeonId)?.entities || [])
+          : snapshot.mapEntities
+        const blockingEntity = currentEntities.find(entity =>
+          entity.position.x === next.x && entity.position.y === next.y &&
+          !['resource', 'chest', 'teleport'].includes(entity.type)
+        )
+        const blockingCastle = snapshot.currentLayer === 'main' && snapshot.castles.some(castle =>
+          castle.position.x === next.x && castle.position.y === next.y &&
+          castle.owner === 'enemy'
+        )
+        if (blockingEntity || blockingCastle) {
+          handleEntityAt(next)
+          return
+        }
         // 先检查目标格实体：遇敌/传送则原地中断（不走进去，保持当前格）
         // 这里采用“走进该格再触发”的方式：更新位置后处理实体
         const heroes = cur.heroes.map(h =>
@@ -1247,6 +799,8 @@ battleRewards: null,
 
     state.castles.forEach(castle => {
       if (castle.owner === 'player') {
+        // 每座己方城堡提供基础贸易税，保证未建市场的开局也有稳定金币收入。
+        production.gold += 150
         // 商会加成：市场金币收益 +10% × 商会等级 + 商会自身额外 100 金币 × 商会等级
         const marketBuilding = castle.buildings.find(b => b.type === 'market')
         const chamberBuilding = castle.buildings.find(b => b.type === 'chamber_of_commerce')
@@ -1359,13 +913,10 @@ const tributeFood = 8 * data.level * (data.tributeLevel || 1)
     // 收集本回合新中立部队出现的信息（仅记录新部落增长通知，太频繁则不通知）
     void tribeGrowthMessage
 
-    // 更新派系关系（停战后友好值慢慢提升，停战回合减少）
+    // 更新派系关系与停战回合。关系只由外交、战斗和占领事件改变，不再自动回到 0。
     // 同时重算每个势力的整体战力 = 所有英雄战力 + 所有城堡驻军战力
     const updatedFactions = state.factions.map(faction => {
-      let newRelation = faction.relation
-      if (!faction.isPlayer && faction.relation < 0) {
-        newRelation = Math.min(0, faction.relation + 1)
-      }
+      const newRelation = faction.relation
 
       // 减少停战回合
       const newPeaceTurns: Record<string, number> = {}
@@ -1453,7 +1004,18 @@ const tributeFood = 8 * data.level * (data.tributeLevel || 1)
       factions: updatedFactions,
       mapEntities: updatedMapEntities,
       castles: updatedCastles,
-      gameOver
+      gameOver,
+      narrativeScene: gameOver && !state.narrativeScene ? {
+        id: `story_game_${gameOver}_${state.turn}`,
+        title: gameOver === 'win' ? '帝王归来' : '王国陷落',
+        speaker: gameOver === 'win' ? '王国史官' : '最后的守城官',
+        portrait: gameOver === 'win' ? '🏆' : '🔥',
+        text: gameOver === 'win'
+          ? '三大威胁已经消散，帝王之剑重现于世。各方势力承认了你的统治，大陆迎来新的秩序。'
+          : '最后的城堡与英雄都已倒下。王国的旗帜沉入火海，但这段失败将成为下一次远征的教训。',
+        mandatory: true,
+        choices: [{ id: 'story_epilogue', label: gameOver === 'win' ? '接受加冕' : '铭记失败', description: '结束本段不可跳过的结局剧情。' }]
+      } : state.narrativeScene
     })
 
     // 建造完成提示（写入待报告活动日志，下一回合开始时在回合报告中显示）
@@ -1490,7 +1052,7 @@ const tributeFood = 8 * data.level * (data.tributeLevel || 1)
       // ★ 重新计算所有势力战力（AI 招兵/升级后战力已变化，需用最新状态更新 faction.power）
       // 此前 endTurn 开头用旧 state 计算的 power 不含本回合 AI 成长，导致外交面板显示偏低
       const updatedState = get()
-      const refreshedFactions = updatedState.factions.map(faction => ({
+      const refreshedFactions = synchronizeFactionMembers(updatedState.factions, updatedState.heroes, updatedState.castles).map(faction => ({
         ...faction,
         power: calculateFactionPower(updatedState, faction.id)
       }))
@@ -1527,20 +1089,28 @@ const tributeFood = 8 * data.level * (data.tributeLevel || 1)
         get().refreshMonsters()
       }
 
+      // 第10回合起，每回合10%概率触发不可跳过的剧情式随机事件。
+      if (newTurn >= 10 && Math.random() < 0.1 && !get().narrativeScene) {
+        get().queueNarrativeScene(createRandomNarrative(newTurn, get()))
+      }
+
       // AI 行动完成，关闭遮罩并切回玩家回合
       // ★ 防御性修复：强制重置 gamePhase 为 'map'
       // 防止 AI 回合期间因任何原因（如 AI 英雄踩到怪物）错误设置了 gamePhase: 'battle'
       // 导致 AI 回合结束后战斗界面被触发
       // ★ 同步刷新所有势力 power（含本回合 AI 招兵/升级后的真实战力，避免外交面板显示偏低）
-      set({ aiTurnActive: false, phase: 'player', gamePhase: 'map', factions: refreshedFactions })
+      // 保留一个很短的报告展示窗口，让玩家能看清 AI 本回合的真实行动与侦察结果。
+      setTimeout(() => {
+        set({ aiTurnActive: false, phase: 'player', gamePhase: 'map', factions: refreshedFactions })
 
-      // ★ 自动存档：在新玩家回合开始时写入自动存档槽位（每回合一次）
-      // 此时状态已更新为新回合（turn 已 +1，资源/英雄已结算，AI 行动已完成）
-      try {
-        useSaveStore.getState().autoSave()
-      } catch (e) {
-        console.error('自动存档失败（不影响游戏继续）', e)
-      }
+        // ★ 自动存档：在新玩家回合开始时写入自动存档槽位（每回合一次）
+        // 此时状态已更新为新回合（turn 已 +1，资源/英雄已结算，AI 行动已完成）
+        try {
+          useSaveStore.getState().autoSave()
+        } catch (e) {
+          console.error('自动存档失败（不影响游戏继续）', e)
+        }
+      }, 700)
     }, 400)
   },
 
@@ -1579,17 +1149,37 @@ const tributeFood = 8 * data.level * (data.tributeLevel || 1)
 
   addHero: (hero) => {
     const state = get()
-    set({ heroes: [...state.heroes, hero] })
+    const occupied = new Set<string>()
+    state.heroes.forEach(h => occupied.add(`${h.position.x}-${h.position.y}`))
+    state.castles.forEach(c => occupied.add(`${c.position.x}-${c.position.y}`))
+    state.mapEntities.forEach(e => occupied.add(`${e.position.x}-${e.position.y}`))
+    const position = findNearestPassable(state.terrain as any, hero.position, 15, occupied)
+    if (!position) return
+    const heroes = [...state.heroes, { ...hero, position }]
+    set({ heroes, factions: synchronizeFactionMembers(state.factions, heroes, state.castles) })
   },
 
   addCastle: (castle) => {
     const state = get()
-    set({ castles: [...state.castles, castle] })
+    const occupied = new Set<string>()
+    state.heroes.forEach(h => occupied.add(`${h.position.x}-${h.position.y}`))
+    state.castles.forEach(c => occupied.add(`${c.position.x}-${c.position.y}`))
+    state.mapEntities.forEach(e => occupied.add(`${e.position.x}-${e.position.y}`))
+    const position = findNearestPassable(state.terrain as any, castle.position, 15, occupied)
+    if (!position) return
+    const castles = [...state.castles, { ...castle, position }]
+    set({ castles, factions: synchronizeFactionMembers(state.factions, state.heroes, castles) })
   },
 
   addMapEntity: (entity) => {
     const state = get()
-    set({ mapEntities: [...state.mapEntities, entity] })
+    const occupied = new Set<string>()
+    state.heroes.forEach(h => occupied.add(`${h.position.x}-${h.position.y}`))
+    state.castles.forEach(c => occupied.add(`${c.position.x}-${c.position.y}`))
+    state.mapEntities.forEach(e => occupied.add(`${e.position.x}-${e.position.y}`))
+    const position = findNearestPassable(state.terrain as any, entity.position, 15, occupied)
+    if (!position) return
+    set({ mapEntities: [...state.mapEntities, { ...entity, position }] })
   },
 
   removeMapEntity: (entityId) => {
@@ -1599,15 +1189,19 @@ const tributeFood = 8 * data.level * (data.tributeLevel || 1)
 
   updateHero: (heroId, updates) => {
     const state = get()
+    const heroes = state.heroes.map(h => h.id === heroId ? { ...h, ...updates } : h)
     set({
-      heroes: state.heroes.map(h => h.id === heroId ? { ...h, ...updates } : h)
+      heroes,
+      factions: synchronizeFactionMembers(state.factions, heroes, state.castles)
     })
   },
 
   updateCastle: (castleId, updates) => {
     const state = get()
+    const castles = state.castles.map(c => c.id === castleId ? { ...c, ...updates } : c)
     set({
-      castles: state.castles.map(c => c.id === castleId ? { ...c, ...updates } : c)
+      castles,
+      factions: synchronizeFactionMembers(state.factions, state.heroes, castles)
     })
   },
 
@@ -1697,11 +1291,10 @@ const tributeFood = 8 * data.level * (data.tributeLevel || 1)
 
     // 检查其他派系是否失败
     const enemyFactions = state.factions.filter(f => !f.isPlayer)
-    const allEnemiesDefeated = enemyFactions.every(faction => {
-      const factionCastles = state.castles.filter(c => faction.castles.includes(c.id))
-      const factionHeroes = state.heroes.filter(h => faction.heroes.includes(h.id))
-      return factionCastles.length === 0 && factionHeroes.length === 0
-    })
+    const allEnemiesDefeated = enemyFactions.every(faction =>
+      !state.castles.some(castle => castle.factionId === faction.id) &&
+      !state.heroes.some(hero => hero.factionId === faction.id)
+    )
 
     if (allEnemiesDefeated) {
       return 'win'
@@ -1711,120 +1304,7 @@ const tributeFood = 8 * data.level * (data.tributeLevel || 1)
   },
 
   // 使用药水
-  usePotion: (heroId, potionId) => {
-    const state = get()
-    const hero = state.heroes.find(h => h.id === heroId)
-    if (!hero) return
-
-    const potion = hero.potions.find(p => p.id === potionId)
-    if (!potion) return
-
-    let updatedHero = { ...hero }
-    let updatedResources = { ...state.resources }
-
-    // 根据药水类型应用效果
-    switch (potion.type) {
-      case 'heal_hp':
-        updatedHero.hp = Math.min(hero.maxHp, hero.hp + potion.value)
-        break
-      case 'heal_mana':
-        updatedHero.mana = Math.min(hero.maxMana, hero.mana + potion.value)
-        break
-      case 'buff_attack':
-        updatedHero.buffs = [...hero.buffs, {
-          id: `buff_${Date.now()}`,
-          type: 'attack',
-          value: potion.value,
-          remainingTurns: potion.duration || 10
-        }]
-        break
-      case 'buff_defense':
-        updatedHero.buffs = [...hero.buffs, {
-          id: `buff_${Date.now()}`,
-          type: 'defense',
-          value: potion.value,
-          remainingTurns: potion.duration || 10
-        }]
-        break
-      case 'temp_action':
-        updatedHero.actionPoints += potion.value
-        break
-    }
-
-    // 移除使用的药水
-    updatedHero.potions = hero.potions.filter(p => p.id !== potionId)
-
-    set({
-      heroes: state.heroes.map(h => h.id === heroId ? updatedHero : h),
-      resources: updatedResources
-    })
-  },
-
-  // 把物品加入英雄背包
-  addItemToInventory: (heroId, item) => {
-    const state = get()
-    const hero = state.heroes.find(h => h.id === heroId)
-    if (!hero) return
-    const inventory = hero.inventory || []
-    set({
-      heroes: state.heroes.map(h =>
-        h.id === heroId
-          ? { ...h, inventory: [...inventory, item] }
-          : h
-      )
-    })
-  },
-
-  // 装备物品：从背包取出装备到对应槽位，原装备放回背包
-  equipItem: (heroId, itemId) => {
-    const state = get()
-    const hero = state.heroes.find(h => h.id === heroId)
-    if (!hero) return
-    const inventory = hero.inventory || []
-    const item = inventory.find(i => i.id === itemId)
-    if (!item) return
-
-    const slotKey = item.type as 'weapon' | 'armor' | 'accessory'
-    const previousEquipped = hero.equipment[slotKey]
-    const newInventory = inventory.filter(i => i.id !== itemId)
-    if (previousEquipped) {
-      newInventory.push(previousEquipped)
-    }
-
-    set({
-      heroes: state.heroes.map(h =>
-        h.id === heroId
-          ? {
-              ...h,
-              equipment: { ...h.equipment, [slotKey]: item },
-              inventory: newInventory
-            }
-          : h
-      )
-    })
-  },
-
-  // 卸下装备：从装备槽放回背包
-  unequipItem: (heroId, slot) => {
-    const state = get()
-    const hero = state.heroes.find(h => h.id === heroId)
-    if (!hero) return
-    const equipped = hero.equipment[slot]
-    if (!equipped) return
-
-    const inventory = hero.inventory || []
-    set({
-      heroes: state.heroes.map(h =>
-        h.id === heroId
-          ? {
-              ...h,
-              equipment: { ...h.equipment, [slot]: null },
-              inventory: [...inventory, equipped]
-            }
-          : h
-      )
-    })
-  },
+  ...createHeroActions(set, get),
 
   // 英雄死亡机制
   checkHeroDeath: (heroId: string) => {
@@ -1873,6 +1353,7 @@ const tributeFood = 8 * data.level * (data.tributeLevel || 1)
             : c
         ),
         heroes: remainingHeroes,
+        factions: synchronizeFactionMembers(state.factions, remainingHeroes, state.castles),
         selectedHero: nextHero ? nextHero.id : null
       })
     } else {
@@ -1881,6 +1362,7 @@ const tributeFood = 8 * data.level * (data.tributeLevel || 1)
       const nextHero = remainingHeroes.find(h => h.factionId === 'player' && h.hp > 0)
       set({
         heroes: remainingHeroes,
+        factions: synchronizeFactionMembers(state.factions, remainingHeroes, state.castles),
         selectedHero: nextHero ? nextHero.id : null
       })
     }
@@ -1901,839 +1383,12 @@ const tributeFood = 8 * data.level * (data.tributeLevel || 1)
   },
 
   // 结束战斗并处理后续：移除怪物/给经验/英雄死亡/返回地图
-  finishBattle: (result: 'victory' | 'defeat' | 'draw' | 'retreat') => {
-    const state = get()
-    // 清空回合通知，防止返回地图时弹出回合报告
-    get().clearTurnNotifications()
-
-    // ===== 攻城战结算分支 =====
-    const castleId = state.currentBattleCastleId
-    if (castleId) {
-      const castle = state.castles.find(c => c.id === castleId)
-      if (!castle) {
-        set({ gamePhase: 'map', currentBattleCastleId: null })
-        return
-      }
-      // 从 battleStore 读取攻城结构体与存活单位
-      const battleState = useBattleStore.getState()
-      // 存活守军（写回城堡驻军）
-      const survivingDefenders = battleState.units.filter(u => u.side === 'enemy' && !u.isHero && u.count > 0)
-      // 城门平均 HP 比例（同步到 castle.wallHp）
-      const gateStructures = battleState.siegeStructures.filter(s => s.type === 'gate')
-      const avgGateHpRatio = gateStructures.length > 0
-        ? gateStructures.reduce((sum, s) => sum + (s.hp / s.maxHp), 0) / gateStructures.length
-        : 0
-      const newWallHp = Math.floor(castle.maxWallHp * avgGateHpRatio)
-
-      // 玩家英雄存活部队回写（复用野战逻辑）
-      const battleUnits = battleState.units
-      const survivingSlots = battleUnits
-        .filter(u => u.side === 'player' && !u.isHero && u.count > 0)
-        .reduce<Record<string, number>>((acc, u) => {
-          acc[u.unitType] = (acc[u.unitType] || 0) + u.count
-          return acc
-        }, {})
-      const battleHeroUnit = battleUnits.find(u => u.side === 'player' && u.isHero)
-      const heroSurvivedHp = battleHeroUnit ? battleHeroUnit.currentHp : 0
-
-      const baseHeroUpdate = (h: typeof state.heroes[number]) => {
-        if (h.id !== state.selectedHero) return h
-        const newSlots = h.army.slots.map(slot => {
-          if (!slot.followingHero) return slot
-          const remaining = survivingSlots[slot.unitType] || 0
-          if (remaining > 0) { delete survivingSlots[slot.unitType]; return { ...slot, count: remaining } }
-          return null
-        }).filter((s): s is NonNullable<typeof s> => s !== null)
-        Object.entries(survivingSlots).forEach(([unitType, count]) => {
-          if (count > 0) newSlots.push({ unitType, count, followingHero: true })
-        })
-        return { ...h, hp: heroSurvivedHp > 0 ? heroSurvivedHp : h.hp, army: { slots: newSlots } }
-      }
-
-      if (result === 'victory') {
-        // ===== 抢夺模式：获得城堡金库，不占领城堡 =====
-        if (state.castleBattleMode === 'raid') {
-          const raidedGold = castle.gold
-          const updatedCastle = {
-            ...castle,
-            garrison: { slots: [] }
-            // owner / factionId / wallHp 保持不变（抢夺不占领、不破坏城墙）
-          }
-          let updatedHeroes = state.heroes.map(baseHeroUpdate)
-
-          // ★ 抢夺后英雄移到相邻可通过格子，避免停在敌方城堡格子上导致重复触发选择弹窗
-          const heroId = state.selectedHero
-          const hero = updatedHeroes.find(h => h.id === heroId)
-          if (hero && state.terrain) {
-            const candidates = [
-              { x: hero.position.x, y: hero.position.y - 1 },
-              { x: hero.position.x + 1, y: hero.position.y },
-              { x: hero.position.x, y: hero.position.y + 1 },
-              { x: hero.position.x - 1, y: hero.position.y },
-              { x: hero.position.x + 1, y: hero.position.y - 1 },
-              { x: hero.position.x - 1, y: hero.position.y - 1 },
-              { x: hero.position.x + 1, y: hero.position.y + 1 },
-              { x: hero.position.x - 1, y: hero.position.y + 1 }
-            ]
-            const mapSize = state.mapSize || 80
-            for (const c of candidates) {
-              if (c.x < 0 || c.y < 0 || c.x >= mapSize || c.y >= mapSize) continue
-              if (!isPassable(state.terrain[c.y]?.[c.x] as any)) continue
-              // 排除被其他英雄占据的格子
-              const occupied = updatedHeroes.some(h => h.id !== heroId && h.position.x === c.x && h.position.y === c.y)
-              if (occupied) continue
-              // 排除敌方城堡格子（避免又踩到敌方城堡）
-              const isEnemyCastle = state.castles.some(c2 => c2.owner === 'enemy' && c2.position.x === c.x && c2.position.y === c.y)
-              if (isEnemyCastle) continue
-              updatedHeroes = updatedHeroes.map(h => h.id === heroId ? { ...h, position: c } : h)
-              break
-            }
-          }
-
-          AudioManager.play('castleCapture')
-          set({
-            castles: state.castles.map(c => c.id === castleId ? updatedCastle : c),
-            heroes: updatedHeroes,
-            resources: { ...state.resources, gold: state.resources.gold + raidedGold },
-            gamePhase: 'map',
-            currentBattleCastleId: null,
-            castleBattleMode: null,
-            battleRewards: { exp: 0, gold: raidedGold, items: [], bossKilled: false, levelUp: false, newLevel: 0 }
-          })
-          ui.toast.success(`抢夺成功！获得 ${raidedGold} 金币`)
-          return
-        }
-        // ===== 攻城模式：占领城堡 =====
-        const updatedCastle = {
-          ...castle,
-          garrison: { slots: [] },
-          wallHp: newWallHp,
-          owner: 'player' as const,
-          factionId: 'player'
-        }
-        const updatedHeroes = state.heroes.map(baseHeroUpdate)
-        AudioManager.play('castleCapture')
-        set({
-          castles: state.castles.map(c => c.id === castleId ? updatedCastle : c),
-          heroes: updatedHeroes,
-          gamePhase: 'map',
-          currentBattleCastleId: null,
-          castleBattleMode: null,
-          battleRewards: null
-        })
-        ui.toast.success(`你成功占领了城堡「${castle.name}」！`)
-        get().checkTasks()
-        return
-      } else if (result === 'defeat') {
-        // 攻城失败：英雄阵亡流程（同野战 defeat 分支：幸存部队转移至最近城堡）
-        const heroId = state.selectedHero
-        AudioManager.play('defeat')
-        const hero = state.heroes.find(h => h.id === heroId)
-        const px = hero?.position.x ?? 0
-        const py = hero?.position.y ?? 0
-        const nearestCastle = state.castles
-          .filter(c => c.owner === 'player')
-          .sort((a, b) =>
-            (Math.abs(a.position.x - px) + Math.abs(a.position.y - py)) -
-            (Math.abs(b.position.x - px) + Math.abs(b.position.y - py))
-          )[0]
-        const surviving = battleUnits.filter(u => u.side === 'player' && !u.isHero && u.count > 0)
-        let updatedCastles = state.castles.map(c =>
-          c.id === castleId
-            ? { ...c, garrison: { slots: survivingDefenders.map(u => ({ unitType: u.unitType, count: u.count, followingHero: false })) }, wallHp: newWallHp }
-            : c
-        )
-        if (nearestCastle) {
-          const merged = [...nearestCastle.garrison.slots]
-          surviving.forEach(u => {
-            const idx = merged.findIndex(s => s.unitType === u.unitType)
-            if (idx >= 0) merged[idx] = { ...merged[idx], count: merged[idx].count + u.count }
-            else merged.push({ unitType: u.unitType, count: u.count, followingHero: false })
-          })
-          updatedCastles = updatedCastles.map(c =>
-            c.id === nearestCastle.id ? { ...c, garrison: { ...c.garrison, slots: merged } } : c
-          )
-        }
-        if (hero && nearestCastle) set({ showHeroDeathAnimation: true })
-        const remainingHeroes = state.heroes.filter(h => h.id !== heroId)
-        const nextHero = remainingHeroes.find(h => h.factionId === 'player' && h.hp > 0)
-        set({
-          gamePhase: 'map',
-          currentBattleCastleId: null,
-          castleBattleMode: null,
-          battleRewards: null,
-          castles: updatedCastles,
-          heroes: remainingHeroes,
-          selectedHero: nextHero ? nextHero.id : null,
-        })
-        return
-      } else if (result === 'retreat') {
-        // 撤退：英雄存活但受损，部队随机损失 20%-50%，城堡保留守军与城墙 HP
-        const heroId = state.selectedHero
-        AudioManager.play('defeat')
-        const retreatSurvivingSlots = battleUnits
-          .filter(u => u.side === 'player' && !u.isHero && u.count > 0)
-          .reduce<Record<string, number>>((acc, u) => {
-            const lossRate = 0.2 + Math.random() * 0.3
-            const remaining = Math.floor(u.count * (1 - lossRate))
-            acc[u.unitType] = (acc[u.unitType] || 0) + remaining
-            return acc
-          }, {})
-        const retreatHeroUnit = battleUnits.find(u => u.side === 'player' && u.isHero)
-        const updatedHeroes = state.heroes.map(h => {
-          if (h.id !== heroId) return h
-          const newSlots = h.army.slots
-            .map(slot => {
-              if (!slot.followingHero) return slot
-              const remaining = retreatSurvivingSlots[slot.unitType] || 0
-              if (remaining > 0) { delete retreatSurvivingSlots[slot.unitType]; return { ...slot, count: remaining } }
-              return null
-            })
-            .filter((s): s is NonNullable<typeof s> => s !== null)
-          let newHp = h.hp
-          if (retreatHeroUnit) {
-            const hpLossRate = 0.2 + Math.random() * 0.2
-            newHp = Math.max(1, Math.floor(h.hp * (1 - hpLossRate)))
-          }
-          return { ...h, hp: newHp, army: { slots: newSlots } }
-        })
-        const updatedCastle = {
-          ...castle,
-          garrison: { slots: survivingDefenders.map(u => ({ unitType: u.unitType, count: u.count, followingHero: false })) },
-          wallHp: newWallHp
-        }
-        set({
-          castles: state.castles.map(c => c.id === castleId ? updatedCastle : c),
-          heroes: updatedHeroes,
-          gamePhase: 'map',
-          currentBattleCastleId: null,
-          castleBattleMode: null,
-          battleRewards: null
-        })
-        return
-      } else {
-        // 和局：城堡守军/城墙 HP 同步，英雄部队回写
-        const updatedHeroes = state.heroes.map(baseHeroUpdate)
-        const updatedCastle = {
-          ...castle,
-          garrison: { slots: survivingDefenders.map(u => ({ unitType: u.unitType, count: u.count, followingHero: false })) },
-          wallHp: newWallHp
-        }
-        set({
-          castles: state.castles.map(c => c.id === castleId ? updatedCastle : c),
-          heroes: updatedHeroes,
-          gamePhase: 'map',
-          currentBattleCastleId: null,
-          castleBattleMode: null,
-          battleRewards: null
-        })
-        return
-      }
-    }
-    // ===== 以下保留原有野战结算逻辑（entityId 分支） =====
-
-    const entityId = state.currentBattleEntityId
-    const inDungeon = state.currentLayer === 'dungeon' && state.currentDungeonId
-
-    if (result === 'victory' && entityId) {
-      // 胜利：移除怪物实体，给英雄加经验 + 金币 + 可能掉落装备
-      let entity: MapEntity | undefined
-      if (inDungeon) {
-        const dung = state.dungeons.find(d => d.id === state.currentDungeonId)
-        entity = dung?.entities.find(e => e.id === entityId)
-      } else {
-        entity = state.mapEntities.find(e => e.id === entityId)
-      }
-      const monsterCount = entity
-        ? (entity.type === 'neutral_tribe'
-            ? (entity.data.originalArmy || []).reduce((s: number, slot: { count: number }) => s + slot.count, 0)
-            : (entity.data.count || 10))
-        : 10
-
-      // ===== 战力对比（用于金币/掉落/经验的碾压判定） =====
-      const playerHero = state.heroes.find(h => h.id === state.selectedHero)
-      const playerPower = playerHero ? calculateHeroPower(playerHero) : 1000
-      const monsterPowerVal = entity ? calculateMonsterPower(entity.data.unitType, monsterCount) : 100
-      const powerRatio = monsterPowerVal / Math.max(1, playerPower)
-      // 碾压判定：玩家战力 >= 怪物战力 × 5
-      const isCrush = playerPower >= monsterPowerVal * 5
-
-      // ===== 经验奖励 =====
-      // 碾压时经验减半（用户要求"金币为 0，其他奖励也减半"）
-      const baseExp = entity ? Math.max(100, monsterCount * 10) : 100
-      const expGain = isCrush ? Math.floor(baseExp / 2) : baseExp
-
-      // ===== 金币奖励 =====
-      // 碾压时金币为 0；否则金币 = 怪物战力/10 + 怪物数量 × 随机(5~15)（战力越高的怪金币越多）
-      let goldGain: number
-      if (isCrush) {
-        goldGain = 0
-      } else {
-        goldGain = entity ? Math.floor(monsterPowerVal / 10 + monsterCount * (5 + Math.random() * 10)) : 50
-      }
-
-      // 检查是否击杀 Boss（中立部落不算 Boss）
-      const unitConfig = entity && entity.type === 'monster' ? UNIT_CONFIGS[entity.data.unitType] : null
-      const isBossKill = unitConfig?.isBoss === true && !state.killedBosses.includes(unitConfig.id)
-      let newKilledBosses = state.killedBosses
-      let newHasEmperorSword = state.hasEmperorSword
-      if (isBossKill) {
-        newKilledBosses = [...state.killedBosses, unitConfig.id]
-        AudioManager.play('victory')
-if (newKilledBosses.length >= 3 && !newHasEmperorSword) {
-newHasEmperorSword = true
-ui.toast.success(`恭喜！你击败了所有终极Boss，获得地图唯一神器「帝王之剑」！`)
-}
-      } else {
-        AudioManager.play('victory')
-      }
-
-      // ===== 掉落装备 =====
-      // 碾压时掉率减半（30% → 15%），其他奖励减半；非碾压时正常掉落
-      const droppedItems: { name: string; icon: string }[] = []
-      let droppedItem: Item | null = null
-      if (isCrush) {
-        // 碾压：掉率减半，且不掉落 Boss 装备
-        if (!isBossKill && Math.random() < 0.15) {
-          droppedItem = rollRandomDrop(false, powerRatio)
-        }
-      } else {
-        droppedItem = rollRandomDrop(isBossKill, powerRatio)
-      }
-      let newInventoryItem: Item | null = null
-      if (droppedItem) {
-        newInventoryItem = droppedItem
-        const itemIcon = droppedItem.type === 'weapon' ? '⚔️' : droppedItem.type === 'armor' ? '🛡️' : '💍'
-        droppedItems.push({ name: droppedItem.name, icon: itemIcon })
-      }
-
-      // 计算升级
-      const currentHero = state.heroes.find(h => h.id === state.selectedHero)
-      const oldLevel = currentHero?.level || 1
-      const oldExp = currentHero?.exp || 0
-      const newExp = oldExp + expGain
-      let newLevel = oldLevel
-      while (newExp >= EXP_FOR_LEVEL(newLevel)) {
-        newLevel++
-      }
-      const levelUp = newLevel > oldLevel
-
-      const rewards = {
-        exp: expGain,
-        gold: goldGain,
-        items: droppedItems,
-        bossKilled: isBossKill,
-        levelUp,
-        newLevel
-      }
-
-      // 从 battleStore 读取玩家方存活单位，按 unitType 合并 count 写回英雄军队
-      // 战斗中损失的兵力真实损失，不会自动恢复
-      // 注意：排除 isHero 英雄单位，英雄作为独立单位参战，不写回军队 slots
-      const battleUnits = useBattleStore.getState().units
-      const survivingSlots = battleUnits
-        .filter(u => u.side === 'player' && !u.isHero && u.count > 0)
-        .reduce<Record<string, number>>((acc, u) => {
-          acc[u.unitType] = (acc[u.unitType] || 0) + u.count
-          return acc
-        }, {})
-
-      // 同步英雄战斗剩余血量到地图（英雄在战斗中受到的真实伤害）
-      const battleHeroUnit = battleUnits.find(u => u.side === 'player' && u.isHero)
-      const heroSurvivedHp = battleHeroUnit ? battleHeroUnit.currentHp : 0
-
-      const updatedHeroes = state.heroes.map(h => {
-        if (h.id === state.selectedHero) {
-          // 只回写跟随英雄参战的 slot；非参战 slot（如驻军）保持原样
-          const newSlots = h.army.slots.map(slot => {
-            if (!slot.followingHero) return slot
-            const remaining = survivingSlots[slot.unitType] || 0
-            if (remaining > 0) {
-              delete survivingSlots[slot.unitType]
-              return { ...slot, count: remaining }
-            }
-            // 该类型在战斗中已全灭 → 从军队移除
-            return null
-          }).filter((s): s is NonNullable<typeof s> => s !== null)
-
-          // battleStore 中残留的、原 hero.army 没有的 unitType（理论上不会出现，兜底处理）
-          Object.entries(survivingSlots).forEach(([unitType, count]) => {
-            if (count > 0) {
-              newSlots.push({ unitType, count, followingHero: true })
-            }
-          })
-
-          const updated = {
-            ...h,
-            exp: newExp,
-            level: newLevel,
-            maxHp: levelUp ? h.maxHp + (newLevel - oldLevel) * 20 : h.maxHp,
-            hp: levelUp
-              ? Math.min(h.maxHp + (newLevel - oldLevel) * 20, heroSurvivedHp > 0 ? heroSurvivedHp + (newLevel - oldLevel) * 20 : h.hp)
-              : (heroSurvivedHp > 0 ? heroSurvivedHp : h.hp),
-            army: { slots: newSlots }
-          }
-          if (newInventoryItem) {
-            updated.inventory = [...(updated.inventory || []), newInventoryItem]
-          }
-          return updated
-        }
-        return h
-      })
-
-      const newResources = { ...state.resources, gold: state.resources.gold + goldGain }
-
-      // 中立部落战斗胜利：部落成为玩家附属地（不删除实体，转交所有权）
-      const isNeutralTribe = entity?.type === 'neutral_tribe'
-      if (isNeutralTribe && !inDungeon) {
-        const newMapEntities = state.mapEntities.map(e => {
-          if (e.id !== entityId) return e
-          return {
-            ...e,
-            data: {
-              ...e.data,
-              ownerFactionId: 'player',
-              originalArmy: [],          // 原始部队被消灭
-              favor: 100                 // 归顺
-            }
-          }
-        })
-        set({
-          mapEntities: newMapEntities,
-          heroes: updatedHeroes,
-          resources: newResources,
-          gamePhase: 'map',
-          currentBattleEntityId: null,
-          killedBosses: newKilledBosses,
-          hasEmperorSword: newHasEmperorSword,
-          battleRewards: {
-            ...rewards,
-            bossKilled: false  // 部落归顺不算 Boss 击杀
-          }
-        })
-        ui.toast.success(`🎉 ${entity?.data.name} 已被攻陷，归顺成为你的附属地！每回合将朝贡资源。`)
-        get().checkTasks()
-        return
-      }
-
-      if (inDungeon) {
-        const newDungeons = state.dungeons.map(d =>
-          d.id === state.currentDungeonId
-            ? { ...d, entities: d.entities.filter(e => e.id !== entityId) }
-            : d
-        )
-        set({
-          dungeons: newDungeons,
-          heroes: updatedHeroes,
-          resources: newResources,
-          gamePhase: 'map',
-          currentBattleEntityId: null,
-          killedBosses: newKilledBosses,
-          hasEmperorSword: newHasEmperorSword,
-          monstersKilled: state.monstersKilled + 1,
-          battleRewards: rewards
-        })
-      } else {
-        set({
-          mapEntities: state.mapEntities.filter(e => e.id !== entityId),
-          heroes: updatedHeroes,
-          resources: newResources,
-          gamePhase: 'map',
-          currentBattleEntityId: null,
-          killedBosses: newKilledBosses,
-          hasEmperorSword: newHasEmperorSword,
-          monstersKilled: state.monstersKilled + 1,
-          battleRewards: rewards
-        })
-      }
-      get().checkTasks()
-    } else if (result === 'defeat') {
-      // 英雄阵亡导致失败：移除英雄，幸存部队转移至最近城堡（同 checkHeroDeath 逻辑）
-      const heroId = state.selectedHero
-      AudioManager.play('defeat')
-      const hero = state.heroes.find(h => h.id === heroId)
-      const px = hero?.position.x ?? 0
-      const py = hero?.position.y ?? 0
-      const nearestCastle = state.castles
-        .filter(c => c.owner === 'player')
-        .sort((a, b) =>
-          (Math.abs(a.position.x - px) + Math.abs(a.position.y - py)) -
-          (Math.abs(b.position.x - px) + Math.abs(b.position.y - py))
-        )[0]
-      // 战斗中幸存的玩家非英雄单位全部转移至最近城堡驻军
-      const battleUnits = useBattleStore.getState().units
-      const surviving = battleUnits.filter(u => u.side === 'player' && !u.isHero && u.count > 0)
-      let updatedCastles = state.castles
-      if (nearestCastle) {
-        const merged = [...nearestCastle.garrison.slots]
-        surviving.forEach(u => {
-          const idx = merged.findIndex(s => s.unitType === u.unitType)
-          if (idx >= 0) merged[idx] = { ...merged[idx], count: merged[idx].count + u.count }
-          else merged.push({ unitType: u.unitType, count: u.count, followingHero: false })
-        })
-        updatedCastles = state.castles.map(c =>
-          c.id === nearestCastle.id ? { ...c, garrison: { ...c.garrison, slots: merged } } : c
-        )
-      }
-      // 触发英雄阵亡动画
-      if (hero && nearestCastle) {
-        set({ showHeroDeathAnimation: true })
-      }
-      // 从地图移除英雄，自动选择下一个玩家英雄
-      const remainingHeroes = state.heroes.filter(h => h.id !== heroId)
-      const nextHero = remainingHeroes.find(h => h.factionId === 'player' && h.hp > 0)
-      // 从地图移除英雄
-      set({
-        gamePhase: 'map',
-        currentBattleEntityId: null,
-        battleRewards: null,
-        castles: updatedCastles,
-        heroes: remainingHeroes,
-        selectedHero: nextHero ? nextHero.id : null,
-      })
-    } else if (result === 'retreat') {
-      // 撤退：英雄存活但受损，随机损失一部分士兵和英雄血量，不溃退城堡
-      const heroId = state.selectedHero
-      AudioManager.play('defeat')
-      const battleUnits = useBattleStore.getState().units
-      // 战斗中幸存的玩家非英雄单位（撤退时随机损失 20%-50%）
-      const survivingSlots = battleUnits
-        .filter(u => u.side === 'player' && !u.isHero && u.count > 0)
-        .reduce<Record<string, number>>((acc, u) => {
-          // 每种兵种随机损失 20%-50%
-          const lossRate = 0.2 + Math.random() * 0.3
-          const remaining = Math.floor(u.count * (1 - lossRate))
-          acc[u.unitType] = (acc[u.unitType] || 0) + remaining
-          return acc
-        }, {})
-      // 英雄血量随机损失 20%-40%（不低于 1）
-      const retreatHeroUnit = battleUnits.find(u => u.side === 'player' && u.isHero)
-      const updatedHeroes = state.heroes.map(h => {
-        if (h.id !== heroId) return h
-        const newSlots = h.army.slots
-          .map(slot => {
-            if (!slot.followingHero) return slot
-            const remaining = survivingSlots[slot.unitType] || 0
-            if (remaining > 0) {
-              delete survivingSlots[slot.unitType]
-              return { ...slot, count: remaining }
-            }
-            return null
-          })
-          .filter((s): s is NonNullable<typeof s> => s !== null)
-        // 英雄血量受损
-        let newHp = h.hp
-        if (retreatHeroUnit) {
-          const hpLossRate = 0.2 + Math.random() * 0.2
-          newHp = Math.max(1, Math.floor(h.hp * (1 - hpLossRate)))
-        }
-        return { ...h, hp: newHp, army: { slots: newSlots } }
-      })
-      set({ gamePhase: 'map', currentBattleEntityId: null, battleRewards: null, heroes: updatedHeroes })
-    } else if (result === 'victory' && !entityId) {
-      // 胜利但 entityId 已为 null（重复调用/无目标实体）：仅切回地图，不重复处理
-      set({ gamePhase: 'map', currentBattleEntityId: null })
-    } else {
-      // 和局：怪物保留，英雄返回；部队按战斗剩余兵力回写
-      const heroIdDraw = state.selectedHero
-      const battleUnitsDraw = useBattleStore.getState().units
-      // 排除 isHero 英雄单位，避免英雄被写回军队 slots
-      const survivingSlotsDraw = battleUnitsDraw
-        .filter(u => u.side === 'player' && !u.isHero && u.count > 0)
-        .reduce<Record<string, number>>((acc, u) => {
-          acc[u.unitType] = (acc[u.unitType] || 0) + u.count
-          return acc
-        }, {})
-      // 同步英雄战斗剩余血量
-      const drawHeroUnit = battleUnitsDraw.find(u => u.side === 'player' && u.isHero)
-      const drawHeroHp = drawHeroUnit ? drawHeroUnit.currentHp : 0
-      const updatedHeroesDraw = state.heroes.map(h => {
-        if (h.id !== heroIdDraw) return h
-        const newSlots = h.army.slots
-          .map(slot => {
-            if (!slot.followingHero) return slot
-            const remaining = survivingSlotsDraw[slot.unitType] || 0
-            if (remaining > 0) {
-              delete survivingSlotsDraw[slot.unitType]
-              return { ...slot, count: remaining }
-            }
-            return null
-          })
-          .filter((s): s is NonNullable<typeof s> => s !== null)
-        return { ...h, hp: drawHeroHp > 0 ? drawHeroHp : h.hp, army: { slots: newSlots } }
-      })
-      set({ gamePhase: 'map', currentBattleEntityId: null, battleRewards: null, heroes: updatedHeroesDraw })
-    }
-  },
+  finishBattle: (result) => finishBattleAction(get, set, result),
 
   // 清除战斗奖励（关闭结算弹窗时调用）
   clearBattleRewards: () => set({ battleRewards: null }),
 
-  // 判断英雄是否在城堡附近（同格或相邻一格）
-  isHeroNearCastle: (heroId) => {
-    const state = get()
-    const hero = state.heroes.find(h => h.id === heroId)
-    if (!hero) return false
-    return state.castles.some(c => {
-      const dx = Math.abs(c.position.x - hero.position.x)
-      const dy = Math.abs(c.position.y - hero.position.y)
-      return (c.owner === 'player' || c.factionId === 'player') && dx <= 1 && dy <= 1
-    })
-  },
-
-  // 收取城堡金库（英雄到达城堡周围时自动/手动触发）
-  collectCastleGold: (heroId) => {
-    const state = get()
-    const hero = state.heroes.find(h => h.id === heroId)
-    if (!hero || hero.factionId !== 'player') return
-    // 查找英雄相邻或同格的玩家城堡
-    const adjacentCastles = state.castles.filter(c =>
-      (c.owner === 'player' || c.factionId === 'player') &&
-      Math.abs(c.position.x - hero.position.x) <= 1 &&
-      Math.abs(c.position.y - hero.position.y) <= 1
-    )
-    let totalCollected = 0
-    const updatedCastles = state.castles.map(c => {
-      if (adjacentCastles.find(ac => ac.id === c.id) && c.gold > 0) {
-        totalCollected += c.gold
-        return { ...c, gold: 0 }
-      }
-      return c
-    })
-    if (totalCollected > 0) {
-      set({
-        castles: updatedCastles,
-        resources: { ...state.resources, gold: state.resources.gold + totalCollected }
-      })
-      ui.toast.success(`收取税收 +${totalCollected} 金币`)
-    }
-  },
-
-  // 设置城堡税率（0~0.5）
-  setTaxRate: (castleId, rate) => {
-    const clampedRate = Math.max(0, Math.min(0.5, rate))
-    const state = get()
-    // ★ 必须建造税收所才能调整税率（无税收所则无税收体系可言）
-    const castle = state.castles.find(c => c.id === castleId)
-    if (castle && !castle.buildings.find(b => b.type === 'tax_office')) {
-      ui.toast.error('需先建造税收所才能调整税率')
-      return
-    }
-    set({
-      castles: state.castles.map(c =>
-        c.id === castleId ? { ...c, taxRate: clampedRate } : c
-      )
-    })
-  },
-
-  // 添加待报告活动日志
-  addPendingActivity: (msg) => {
-    const state = get()
-    set({ pendingActivityLog: [...state.pendingActivityLog, msg] })
-  },
-
-  // 设置城堡战斗选择提示
-  setCastleBattlePrompt: (prompt) => {
-    // 取消选择时同时清除 currentBattleCastleId，避免残留导致下次打怪物错误进入攻城战
-    if (prompt === null) {
-      set({ castleBattlePrompt: null, currentBattleCastleId: null })
-    } else {
-      set({ castleBattlePrompt: prompt })
-    }
-  },
-
-  // 确定城堡战斗模式（抢夺/攻城），进入战斗
-  resolveCastleBattle: (mode) => {
-    const state = get()
-    const prompt = state.castleBattlePrompt
-    if (!prompt) return
-    const castle = state.castles.find(c => c.id === prompt.castleId)
-
-    // ★ 驻军为空时直接结算，不进入战斗（避免打无意义的空战斗）
-    const hasGarrison = castle && castle.garrison.slots.some(s => s.count > 0)
-    if (castle && !hasGarrison) {
-      if (mode === 'raid') {
-        // 抢夺空驻军城堡：直接获得金库金币
-        const raidedGold = castle.gold
-        set({
-          castles: state.castles.map(c => c.id === castle.id ? { ...c, garrison: { slots: [] } } : c),
-          resources: { ...state.resources, gold: state.resources.gold + raidedGold },
-          castleBattlePrompt: null,
-          castleBattleMode: null,
-          currentBattleCastleId: null
-        })
-        ui.toast.success(`城堡已无驻军，抢夺成功！获得 ${raidedGold} 金币`)
-      } else {
-        // 攻城空驻军城堡：直接占领
-        get().occupyCastle(castle.id, 'player')
-        set({
-          castleBattlePrompt: null,
-          castleBattleMode: null,
-          currentBattleCastleId: null
-        })
-        ui.toast.success(`城堡已无驻军，你直接占领了「${castle.name}」！`)
-      }
-      return
-    }
-
-    set({
-      castleBattleMode: mode,
-      castleBattlePrompt: null,
-      currentBattleCastleId: prompt.castleId,
-      currentBattleEntityId: null,
-      gamePhase: 'battle'
-    })
-  },
-
-  // 部队调度：在英雄与城堡之间转移兵力
-  transferUnits: (heroId, castleId, unitType, count, direction) => {
-    if (count <= 0) return
-    const state = get()
-    const hero = state.heroes.find(h => h.id === heroId)
-    const castle = state.castles.find(c => c.id === castleId)
-    if (!hero || !castle) return
-
-    if (direction === 'toCastle') {
-      // 英雄 -> 城堡
-      const heroSlot = hero.army.slots.find(s => s.unitType === unitType)
-      if (!heroSlot || heroSlot.count < count) return
-
-      const newHeroSlots = hero.army.slots
-        .map(s => s.unitType === unitType ? { ...s, count: s.count - count } : s)
-        .filter(s => s.count > 0)
-
-      const castleSlot = castle.garrison.slots.find(s => s.unitType === unitType)
-      const newCastleSlots = castleSlot
-        ? castle.garrison.slots.map(s => s.unitType === unitType ? { ...s, count: s.count + count } : s)
-        : [...castle.garrison.slots, { unitType, count, followingHero: false }]
-
-      set({
-        heroes: state.heroes.map(h => h.id === heroId ? { ...h, army: { slots: newHeroSlots } } : h),
-        castles: state.castles.map(c => c.id === castleId ? { ...c, garrison: { slots: newCastleSlots } } : c)
-      })
-    } else {
-      // 城堡 -> 英雄
-      const castleSlot = castle.garrison.slots.find(s => s.unitType === unitType)
-      if (!castleSlot || castleSlot.count < count) return
-
-      const newCastleSlots = castle.garrison.slots
-        .map(s => s.unitType === unitType ? { ...s, count: s.count - count } : s)
-        .filter(s => s.count > 0)
-
-      const heroSlot = hero.army.slots.find(s => s.unitType === unitType)
-      const newHeroSlots = heroSlot
-        ? hero.army.slots.map(s => s.unitType === unitType ? { ...s, count: s.count + count } : s)
-        : [...hero.army.slots, { unitType, count, followingHero: true }]
-
-      set({
-        heroes: state.heroes.map(h => h.id === heroId ? { ...h, army: { slots: newHeroSlots } } : h),
-        castles: state.castles.map(c => c.id === castleId ? { ...c, garrison: { slots: newCastleSlots } } : c)
-      })
-    }
-  },
-
-  // 训练场：升级城堡驻军中的士兵
-  // fromUnitType → toUnitType，消耗资源，不同级别兵种自动分槽（unitType 不同）
-  upgradeUnit: (castleId, fromUnitType, toUnitType, count) => {
-    if (count <= 0) return
-    const state = get()
-    const castle = state.castles.find(c => c.id === castleId)
-    if (!castle || castle.owner !== 'player') return
-
-    // 检查训练场等级
-    const trainingGround = castle.buildings.find(b => b.type === 'training_ground')
-    if (!trainingGround) {
-      ui.toast.error('需要建造训练场才能升级士兵')
-      return
-    }
-
-    // 检查目标兵种配置
-    const targetConfig = UNIT_CONFIGS[toUnitType]
-    if (!targetConfig || !targetConfig.upgradeFrom || targetConfig.upgradeFrom !== fromUnitType) {
-      ui.toast.error('无效的升级路径')
-      return
-    }
-
-    // 检查训练场等级是否足够
-    if (targetConfig.trainingGroundLevel && trainingGround.level < targetConfig.trainingGroundLevel) {
-      ui.toast.error(`训练场等级不足，需要 Lv.${targetConfig.trainingGroundLevel}`)
-      return
-    }
-
-    // 检查驻军中是否有足够的源兵种
-    const sourceSlot = castle.garrison.slots.find(s => s.unitType === fromUnitType)
-    if (!sourceSlot || sourceSlot.count < count) {
-      ui.toast.error(`驻军中 ${UNIT_CONFIGS[fromUnitType]?.name || fromUnitType} 数量不足`)
-      return
-    }
-
-    // 计算升级消耗
-    const upgradeCost = targetConfig.upgradeCost
-    if (!upgradeCost) {
-      ui.toast.error('该兵种无法升级')
-      return
-    }
-    const totalCost: Partial<Resources> = {
-      gold: (upgradeCost.gold || 0) * count,
-      ore: (upgradeCost.ore || 0) * count,
-      gems: (upgradeCost.gems || 0) * count,
-    }
-    // 训练场 Lv3 减少消耗 20%（已达到 maxLevel=2，此处保留扩展）
-    if (trainingGround.level >= 3) {
-      totalCost.gold = Math.floor((totalCost.gold || 0) * 0.8)
-      totalCost.ore = Math.floor((totalCost.ore || 0) * 0.8)
-      totalCost.gems = Math.floor((totalCost.gems || 0) * 0.8)
-    }
-
-    // 检查资源
-    const fullCost: Resources = {
-      gold: totalCost.gold || 0, wood: 0, ore: totalCost.ore || 0,
-      gems: totalCost.gems || 0, sulfur: 0, mercury: 0, food: 0
-    }
-    if (state.resources.gold < fullCost.gold || state.resources.ore < fullCost.ore || state.resources.gems < fullCost.gems) {
-      ui.toast.error('资源不足，无法升级士兵')
-      return
-    }
-
-    // 扣除资源
-    const newResources: Resources = {
-      ...state.resources,
-      gold: state.resources.gold - fullCost.gold,
-      ore: state.resources.ore - fullCost.ore,
-      gems: state.resources.gems - fullCost.gems,
-    }
-
-    // 更新驻军：减少源兵种，增加目标兵种（不同 unitType 自动分槽）
-    const newGarrisonSlots = castle.garrison.slots
-      .map(s => {
-        if (s.unitType === fromUnitType) {
-          return { ...s, count: s.count - count }
-        }
-        return s
-      })
-      .filter(s => s.count > 0)
-
-    // 添加升级后的兵种
-    const existingTargetSlot = newGarrisonSlots.find(s => s.unitType === toUnitType)
-    if (existingTargetSlot) {
-      const idx = newGarrisonSlots.findIndex(s => s.unitType === toUnitType)
-      newGarrisonSlots[idx] = { ...newGarrisonSlots[idx], count: newGarrisonSlots[idx].count + count }
-    } else {
-      newGarrisonSlots.push({ unitType: toUnitType, count, followingHero: false })
-    }
-
-    set({
-      resources: newResources,
-      castles: state.castles.map(c =>
-        c.id === castleId ? { ...c, garrison: { slots: newGarrisonSlots } } : c
-      )
-    })
-
-    AudioManager.play('recruit')
-    ui.toast.success(`${UNIT_CONFIGS[fromUnitType]?.name || fromUnitType} ×${count} 升级为 ${targetConfig.name}！`)
-    // 写入待报告活动日志，下一回合报告中通告
-    get().addPendingActivity(`🏫 训练完成：${count} 个 ${UNIT_CONFIGS[fromUnitType]?.name || fromUnitType} 升级为 ${targetConfig.name}`)
-  },
+  ...createCastleActions(set, get),
 
   // 添加回合通知
   addTurnNotification: (type, message) => {
@@ -2760,6 +1415,12 @@ ui.toast.success(`恭喜！你击败了所有终极Boss，获得地图唯一神�
     const hero = state.heroes.find(h => h.id === prompt.heroId)
     if (!hero) {
       set({ recruitPrompt: null })
+      return
+    }
+    const capacity = getHeroArmyCapacity(hero)
+    if (getHeroArmyCount(hero) + prompt.count > capacity) {
+      set({ recruitPrompt: null })
+      ui.toast.error(`无法收编：带兵上限 ${capacity}，当前已有 ${getHeroArmyCount(hero)} 人`)
       return
     }
 
@@ -2929,7 +1590,20 @@ ui.toast.success(`恭喜！你击败了所有终极Boss，获得地图唯一神�
         }
       }
     })
-    set({ mapEntities: newEntities })
+    const previousOwnerId = entity.data.ownerFactionId as string | null
+    const offendedFactionId = newOwnerFactionId === 'player' && previousOwnerId && previousOwnerId !== 'player'
+      ? previousOwnerId
+      : previousOwnerId === 'player' && newOwnerFactionId !== 'player'
+        ? newOwnerFactionId
+        : null
+    set({
+      mapEntities: newEntities,
+      factions: offendedFactionId
+        ? state.factions.map(faction => faction.id === offendedFactionId
+          ? { ...faction, relation: Math.max(-100, faction.relation - 20) }
+          : faction)
+        : state.factions
+    })
   },
 
   // 怪物定期刷新：每 10 回合在地图上随机生成一批新怪物（不同级别不同战力）
@@ -2988,11 +1662,15 @@ ui.toast.success(`恭喜！你击败了所有终极Boss，获得地图唯一神�
       const tier = pickTier()
       const unitType = tier.types[Math.floor(Math.random() * tier.types.length)]
       const count = tier.countRange[0] + Math.floor(Math.random() * (tier.countRange[1] - tier.countRange[0] + 1))
+      const tierIndex = tierPool.indexOf(tier)
+      const supportTypes = [...tier.types, ...tierPool[Math.max(0, tierIndex - 1)].types]
+      const army = createMixedMonsterArmy(unitType, supportTypes, calculateMonsterPower(unitType, count))
+      const primary = army[0]
       newEntities.push({
         id: `monster_refresh_${state.turn}_${i}_${Math.random().toString(36).slice(2, 6)}`,
         type: 'monster',
         position: pos,
-        data: { unitType, count }
+        data: { unitType: primary.unitType, count: primary.count, army }
       })
       occupiedKeys.add(`${pos.x},${pos.y}`)
     }
@@ -3026,179 +1704,35 @@ ui.toast.success(`恭喜！你击败了所有终极Boss，获得地图唯一神�
   },
 
   // 升级英雄
-  levelUpHero: (heroId, attributeChoice) => {
+  recycleUnits: (source, sourceId, unitType, count) => {
+    if (count <= 0) return
     const state = get()
-    const hero = state.heroes.find(h => h.id === heroId)
-    if (!hero) return
-
-    const expNeeded = EXP_FOR_LEVEL(hero.level)
-    if (hero.exp < expNeeded) return
-
-    const updatedHero = { ...hero }
-    updatedHero.level += 1
-    updatedHero.exp -= expNeeded
-
-    // 根据选择提升属性
-    switch (attributeChoice) {
-      case 'attack':
-        updatedHero.attributes.attack += 1
-        break
-      case 'defense':
-        updatedHero.attributes.defense += 1
-        break
-      case 'mana':
-        updatedHero.attributes.mana += 1
-        updatedHero.maxMana += 5
-        updatedHero.mana = updatedHero.maxMana
-        break
-      case 'knowledge':
-        updatedHero.attributes.knowledge += 1
-        break
-    }
-
-    // 提升生命值和行动力
-    updatedHero.maxHp += 10
-    updatedHero.hp = updatedHero.maxHp
-    updatedHero.maxActionPoints += 1
-    updatedHero.actionPoints = updatedHero.maxActionPoints
-    // 每次升级获得 1 技能点（用于学习/升级技能）
-    updatedHero.skillPoints = (updatedHero.skillPoints || 0) + 1
-
-    set({
-      heroes: state.heroes.map(h => h.id === heroId ? updatedHero : h)
-    })
-  },
-
-  // 学习技能（消耗 1 技能点）
-  learnSkill: (heroId, skillId) => {
-    const state = get()
-    const hero = state.heroes.find(h => h.id === heroId)
-    if (!hero) return
-
-    const skillConfig = SKILL_CONFIGS[skillId]
-    if (!skillConfig) return
-
-    // ★ 技能点检查：学习/升级技能均需消耗 1 技能点，不足则拒绝
-    if ((hero.skillPoints || 0) <= 0) {
-      ui.toast.error('技能点不足，升级后可获得新的技能点')
-      return
-    }
-
-    const existingSkill = hero.skills.find(s => s.id === skillId)
-
-    // 如果技能已存在，检查是否可以升级
-    if (existingSkill) {
-      if (existingSkill.level >= skillConfig.maxLevel) return
-      const updatedHero = {
-        ...hero,
-        skillPoints: hero.skillPoints - 1,
-        skills: hero.skills.map(s =>
-          s.id === skillId ? { ...s, level: s.level + 1 } : s
-        )
+    const config = UNIT_CONFIGS[unitType]
+    if (!config) return
+    if (source === 'hero') {
+      const hero = state.heroes.find(h => h.id === sourceId)
+      const slot = hero?.army.slots.find(s => s.unitType === unitType)
+      if (!hero || !slot || slot.count < count || !get().isHeroNearCastle(hero.id)) {
+        ui.toast.error('英雄部队回收需要英雄在己方城堡附近且数量充足')
+        return
       }
-      set({ heroes: state.heroes.map(h => h.id === heroId ? updatedHero : h) })
-      ui.toast.success(`${skillConfig.name} 升级至 ${existingSkill.level + 1} 级`)
     } else {
-      // 学习新技能
-      const updatedHero = {
-        ...hero,
-        skillPoints: hero.skillPoints - 1,
-        skills: [...hero.skills, { id: skillId, level: 1 }]
-      }
-      set({ heroes: state.heroes.map(h => h.id === heroId ? updatedHero : h) })
-      ui.toast.success(`学习了新技能：${skillConfig.name}`)
+      const castle = state.castles.find(c => c.id === sourceId)
+      const slot = castle?.garrison.slots.find(s => s.unitType === unitType)
+      if (!castle || !slot || slot.count < count) return
     }
-  },
-
-  // 请求同盟协战
-  requestAllianceWar: (fromFactionId, targetFactionId, targetType, targetId) => {
-    const state = get()
-    const fromFaction = state.factions.find(f => f.id === fromFactionId)
-    const targetFaction = state.factions.find(f => f.id === targetFactionId)
-    if (!fromFaction || !targetFaction) return
-
-    // 检查是否是同盟关系
-    if (fromFaction.diplomacyStatus[targetFactionId] !== 'alliance') return
-
-    const request: AllianceWarRequest = {
-      id: `req_${Date.now()}`,
-      fromFactionId,
-      toFactionId: targetFactionId,
-      targetFactionId,
-      targetType,
-      targetId,
-      accepted: null,
-      turn: state.turn
-    }
-
+    const gold = Math.floor(config.cost.gold * count * 0.5)
+    const gems = Math.floor((config.cost.resources?.gems || (config.upgradeLevel && config.upgradeLevel >= 3 ? 1 : 0)) * count * 0.5)
+    const ore = Math.floor((config.cost.resources?.ore || 0) * count * 0.5)
     set({
-      allianceRequests: [...state.allianceRequests, request]
+      resources: { ...state.resources, gold: state.resources.gold + gold, gems: state.resources.gems + gems, ore: state.resources.ore + ore },
+      heroes: source === 'hero' ? state.heroes.map(h => h.id === sourceId ? { ...h, army: { slots: h.army.slots.map(s => s.unitType === unitType ? { ...s, count: s.count - count } : s).filter(s => s.count > 0) } } : h) : state.heroes,
+      castles: source === 'castle' ? state.castles.map(c => c.id === sourceId ? { ...c, garrison: { slots: c.garrison.slots.map(s => s.unitType === unitType ? { ...s, count: s.count - count } : s).filter(s => s.count > 0) } } : c) : state.castles
     })
+    ui.toast.success(`回收 ${config.name} ×${count}：金币 +${gold}${ore ? `，矿石 +${ore}` : ''}${gems ? `，宝石 +${gems}` : ''}`)
   },
 
-  // 响应同盟协战请求
-  respondAllianceWar: (requestId, accept) => {
-    const state = get()
-    const request = state.allianceRequests.find(r => r.id === requestId)
-    if (!request) return
-
-    const updatedRequests = state.allianceRequests.map(r =>
-      r.id === requestId ? { ...r, accepted: accept } : r
-    )
-
-    let updatedFactions = state.factions
-
-    if (!accept) {
-      // 拒绝协战，降低友好度
-      updatedFactions = state.factions.map(f => {
-        if (f.id === request.toFactionId) {
-          return {
-            ...f,
-            relation: f.relation - 20,
-            diplomacyStatus: {
-              ...f.diplomacyStatus,
-              [request.fromFactionId]: 'peace'
-            }
-          }
-        }
-        return f
-      })
-    } else {
-      // 接受协战，派遣军队攻击目标
-      // 这里简化处理：直接对目标造成伤害
-      const targetFaction = state.factions.find(f => f.id === request.targetFactionId)
-      if (targetFaction) {
-        if (request.targetType === 'hero') {
-          const targetHero = state.heroes.find(h => h.id === request.targetId)
-          if (targetHero) {
-            const damage = 30
-            const updatedHeroes = state.heroes.map(h =>
-              h.id === request.targetId
-                ? { ...h, hp: Math.max(0, h.hp - damage) }
-                : h
-            )
-            set({ heroes: updatedHeroes })
-          }
-        } else if (request.targetType === 'castle') {
-          const targetCastle = state.castles.find(c => c.id === request.targetId)
-          if (targetCastle) {
-            const damage = 50
-            const updatedCastles = state.castles.map(c =>
-              c.id === request.targetId
-                ? { ...c, wallHp: Math.max(0, c.wallHp - damage) }
-                : c
-            )
-            set({ castles: updatedCastles })
-          }
-        }
-      }
-    }
-
-    set({
-      allianceRequests: updatedRequests,
-      factions: updatedFactions
-    })
-  },
+  ...createDiplomacyActions(set, get),
 
   // 占领城堡
   occupyCastle: (castleId, newOwnerId) => {
@@ -3217,8 +1751,21 @@ ui.toast.success(`恭喜！你击败了所有终极Boss，获得地图唯一神�
     }
 
     AudioManager.play('castleCapture')
+    const castles = state.castles.map(c => c.id === castleId ? updatedCastle : c)
+    const previousOwnerId = castle.factionId || (castle.owner === 'player' ? 'player' : null)
+    const offendedFactionId = newOwnerId === 'player' && previousOwnerId && previousOwnerId !== 'player'
+      ? previousOwnerId
+      : previousOwnerId === 'player' && newOwnerId !== 'player'
+        ? newOwnerId
+        : null
+    const synchronizedFactions = synchronizeFactionMembers(state.factions, state.heroes, castles)
     set({
-      castles: state.castles.map(c => c.id === castleId ? updatedCastle : c)
+      castles,
+      factions: offendedFactionId
+        ? synchronizedFactions.map(faction => faction.id === offendedFactionId
+          ? { ...faction, relation: Math.max(-100, faction.relation - 25) }
+          : faction)
+        : synchronizedFactions
     })
 
     if (newOwnerId === 'player') {
@@ -3254,8 +1801,18 @@ ui.toast.success(`恭喜！你击败了所有终极Boss，获得地图唯一神�
     const castle = state.castles.find(c => c.id === castleId)
     if (!castle) return
 
-    const hasWorkshop = castle.buildings.some(b => b.type === 'workshop')
-    if (!hasWorkshop) return
+    const workshop = castle.buildings.find(b => b.type === 'workshop')
+    if (!workshop) {
+      ui.toast.error('必须先建造工坊才能生产攻城器械')
+      return
+    }
+
+    const requiredLevels: Record<string, number> = { catapult: 1, ballista: 2, siegeTower: 3 }
+    const requiredLevel = requiredLevels[equipmentType]
+    if (!requiredLevel || workshop.level < requiredLevel) {
+      ui.toast.error(`生产该攻城器械需要工坊 Lv.${requiredLevel || 1}`)
+      return
+    }
 
     const costs: Record<string, { gold: number; wood: number; ore: number }> = {
       catapult: { gold: 1000, wood: 10, ore: 5 },
@@ -3268,7 +1825,10 @@ ui.toast.success(`恭喜！你击败了所有终极Boss，获得地图唯一神�
 
     if (state.resources.gold < cost.gold ||
         state.resources.wood < cost.wood ||
-        state.resources.ore < cost.ore) return
+        state.resources.ore < cost.ore) {
+      ui.toast.error('生产攻城器械所需资源不足')
+      return
+    }
 
     // 映射 equipmentType → 单位 unitType（与 units.ts 配置一致）
     const unitTypeMap: Record<string, string> = {
@@ -3316,112 +1876,9 @@ ui.toast.success(`恭喜！你击败了所有终极Boss，获得地图唯一神�
     }
     const equipName = equipNameMap[equipmentType] || equipmentType
     get().addPendingActivity(`⚙️ 生产完成：1 台 ${equipName} 已加入驻军`)
+    ui.toast.success(`${equipName} 已生产并加入城堡驻军`)
   },
 
-  // 宣战
-  declareWar: (factionId1, factionId2) => {
-    const state = get()
-    const faction1 = state.factions.find(f => f.id === factionId1)
-    const faction2 = state.factions.find(f => f.id === factionId2)
-    if (!faction1 || !faction2) return
-
-    // 检查是否在停战期
-    if (faction1.peaceTurns[factionId2] && faction1.peaceTurns[factionId2] > 0) return
-
-    const updatedFactions = state.factions.map(f => {
-      if (f.id === factionId1) {
-        return {
-          ...f,
-          diplomacyStatus: { ...f.diplomacyStatus, [factionId2]: 'war' as const },
-          relation: -100
-        }
-      }
-      if (f.id === factionId2) {
-        return {
-          ...f,
-          diplomacyStatus: { ...f.diplomacyStatus, [factionId1]: 'war' as const },
-          relation: -100
-        }
-      }
-      return f
-    })
-
-    set({ factions: updatedFactions })
-  },
-
-  // 求和
-  makePeace: (factionId1, factionId2) => {
-    const state = get()
-    const faction1 = state.factions.find(f => f.id === factionId1)
-    const faction2 = state.factions.find(f => f.id === factionId2)
-    if (!faction1 || !faction2) return
-
-    // 战力差异越大，求和成功率越高
-    const powerDiff = faction1.power - faction2.power
-    const successRate = Math.min(0.9, Math.max(0.1, powerDiff / 200 + 0.5))
-
-    if (Math.random() < successRate) {
-      const updatedFactions = state.factions.map(f => {
-        if (f.id === factionId1) {
-          return {
-            ...f,
-            diplomacyStatus: { ...f.diplomacyStatus, [factionId2]: 'peace' as const },
-            peaceTurns: { ...f.peaceTurns, [factionId2]: 30 },
-            relation: Math.min(0, f.relation + 30)
-          }
-        }
-        if (f.id === factionId2) {
-          return {
-            ...f,
-            diplomacyStatus: { ...f.diplomacyStatus, [factionId1]: 'peace' as const },
-            peaceTurns: { ...f.peaceTurns, [factionId1]: 30 },
-            relation: Math.min(0, f.relation + 30)
-          }
-        }
-        return f
-      })
-
-      set({ factions: updatedFactions })
-      get().checkTasks()
-      return true
-    }
-
-    return false
-  },
-
-  // 结盟
-  formAlliance: (factionId1, factionId2) => {
-    const state = get()
-    const faction1 = state.factions.find(f => f.id === factionId1)
-    const faction2 = state.factions.find(f => f.id === factionId2)
-    if (!faction1 || !faction2) return
-
-    // 结盟条件：战力达到一定条件且友好值达到
-    const powerCondition = faction1.power >= faction2.power * 0.8
-    const relationCondition = faction2.relation >= 50
-
-    if (!powerCondition || !relationCondition) return
-
-    const updatedFactions = state.factions.map(f => {
-      if (f.id === factionId1) {
-        return {
-          ...f,
-          diplomacyStatus: { ...f.diplomacyStatus, [factionId2]: 'alliance' as const },
-          relation: 100
-        }
-      }
-      if (f.id === factionId2) {
-        return {
-          ...f,
-          diplomacyStatus: { ...f.diplomacyStatus, [factionId1]: 'alliance' as const },
-          relation: 100
-        }
-      }
-      return f
-    })
-
-    set({ factions: updatedFactions })
-  },
 
   // 进入地下城：将英雄传送到地下城入口，切换地图层
   enterDungeon: (dungeonId, heroId) => {
@@ -3435,14 +1892,22 @@ ui.toast.success(`恭喜！你击败了所有终极Boss，获得地图唯一神�
     AudioManager.play('click')
 
     // 生成地下城地形（洞穴风格），并保证入口可通行
-    const dungTerrain = generateTerrain(dungeon.size, true, dungeonId) as unknown as string[][]
+    const dungTerrain = dungeon.terrain?.length
+      ? dungeon.terrain.map(row => [...row])
+      : generateTerrain(dungeon.size, true, dungeonId) as unknown as string[][]
     if (dungTerrain[dungeon.entryPosition.y]?.[dungeon.entryPosition.x]) {
       dungTerrain[dungeon.entryPosition.y][dungeon.entryPosition.x] = 'cave'
     }
 
+    const occupied = new Set(dungeon.entities.map(e => `${e.position.x}-${e.position.y}`))
+    const arrival = findNearestPassable(dungTerrain as any, dungeon.entryPosition, 8, occupied)
+    if (!arrival) {
+      ui.toast.error('地下城入口附近没有可用落点')
+      return
+    }
     const updatedHeroes = state.heroes.map(h =>
       h.id === heroId
-        ? { ...h, position: { ...dungeon.entryPosition } }
+        ? { ...h, position: arrival }
         : h
     )
     // 更新地下城层的战争迷雾，并持久化地下城地形
@@ -3480,9 +1945,17 @@ ui.toast.success(`恭喜！你击败了所有终极Boss，获得地图唯一神�
     const hasMonsters = dungeon.entities.some(e => e.type === 'monster')
     const cleared = !hasMonsters
 
+    const occupied = new Set(state.mapEntities.map(e => `${e.position.x}-${e.position.y}`))
+    state.castles.forEach(c => occupied.add(`${c.position.x}-${c.position.y}`))
+    state.heroes.filter(h => h.id !== heroId).forEach(h => occupied.add(`${h.position.x}-${h.position.y}`))
+    const arrival = findNearestPassable(state.terrain as any, dungeon.returnPosition, 8, occupied)
+    if (!arrival) {
+      ui.toast.error('传送点附近没有可用落点')
+      return
+    }
     const updatedHeroes = state.heroes.map(h =>
       h.id === heroId
-        ? { ...h, position: { ...dungeon.returnPosition } }
+        ? { ...h, position: arrival }
         : h
     )
     // 更新主地图层的战争迷雾
@@ -3574,7 +2047,16 @@ ui.toast.success(`恭喜！你击败了所有终极Boss，获得地图唯一神�
         h.id === state.selectedHero && expGain > 0
           ? { ...h, exp: h.exp + expGain }
           : h
-      )
+      ),
+      narrativeScene: {
+        id: `story_task_${taskId}`,
+        title: `任务完成：${task.title}`,
+        speaker: '王国书记官',
+        portrait: task.type === 'boss' ? '🏆' : '📜',
+        text: `${createTaskStoryText(task, state)} 奖励已经发放，任务进度、地图变化与相关势力状态均已写入王国战史。`,
+        mandatory: true,
+        choices: [{ id: 'mission_continue', label: '继续远征', description: task.reward || '推进主线。' }]
+      }
     })
 
     AudioManager.play('levelUp')

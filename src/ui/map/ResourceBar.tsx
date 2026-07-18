@@ -5,6 +5,14 @@ import { RESOURCE_ICONS } from '../../game/config/resources'
 import { Save, LogOut } from 'lucide-react'
 import { SaveLoadPanel } from '../feedback/SaveLoadPanel'
 
+const VISIBLE_RESOURCES = [
+  { key: 'gold', label: '金币' },
+  { key: 'food', label: '食物' },
+  { key: 'wood', label: '木材' },
+  { key: 'ore', label: '矿石' },
+  { key: 'gems', label: '钻石' }
+] as const
+
 export function ResourceBar() {
   // 细粒度 selector：只订阅 turn/resources，避免英雄移动时重渲染
   const turn = useGameStore(s => s.turn)
@@ -26,14 +34,15 @@ export function ResourceBar() {
 
         {/* Resources - 紧凑，只显示图标+数值，防止换行 */}
         <div className="flex items-center gap-3 flex-1 min-w-0 overflow-hidden">
-          {Object.entries(resources).map(([key, value]) => (
+          {VISIBLE_RESOURCES.map(({ key, label }) => (
             <div
               key={key}
               className="flex items-center gap-1 flex-shrink-0 whitespace-nowrap"
-              title={key}
+              title={label}
             >
               <span className="text-base leading-none">{RESOURCE_ICONS[key]}</span>
-              <span className="text-medieval-parchment font-bold text-sm leading-none">{value}</span>
+              <span className="hidden text-[10px] text-medieval-parchment/55 xl:inline">{label}</span>
+              <span className="text-medieval-parchment font-bold text-sm leading-none">{resources[key]}</span>
             </div>
           ))}
         </div>

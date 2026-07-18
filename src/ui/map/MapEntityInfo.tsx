@@ -1,4 +1,4 @@
-import { useGameStore, calculateHeroPower, calculateMonsterPower } from '../../stores/gameStore'
+import { useGameStore, calculateHeroPower, calculateMonsterPower, calculateMapEntityPower } from '../../stores/gameStore'
 import { UNIT_CONFIGS } from '../../game/config/units'
 import { RESOURCE_ICONS, RESOURCE_NAMES } from '../../game/config/resources'
 import { X, Swords, Package, MapPin } from 'lucide-react'
@@ -59,8 +59,9 @@ export function MapEntityInfo({ entity, entityType, heroId, onConfirm, onClose }
     const cfg = UNIT_CONFIGS[e.data.unitType]
     title = cfg?.name || '怪物'
     icon = cfg?.icon || '👹'
-    enemyPower = calculateMonsterPower(e.data.unitType, e.data.count)
-    description = `${cfg?.description || ''}\n数量: ${e.data.count}  攻 ${cfg?.attack || 0} / 防 ${cfg?.defense || 0} / HP ${cfg?.hp || 0}`
+    enemyPower = calculateMapEntityPower(e)
+    const army = e.data.army || [{ unitType: e.data.unitType, count: e.data.count }]
+    description = `${cfg?.description || ''}\n编队: ${army.map((slot: { unitType: string; count: number }) => `${UNIT_CONFIGS[slot.unitType]?.name || slot.unitType}×${slot.count}`).join('、')}`
     confirmText = '前去攻击'
     confirmIcon = <Swords className="w-4 h-4" />
     isCombat = true

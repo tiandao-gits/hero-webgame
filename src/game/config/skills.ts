@@ -6,6 +6,8 @@ export interface SkillConfig {
   description: string
   icon: string
   maxLevel: 3 // 基础、高级、专家
+  /** 学习或升级一级所需技能点 */
+  skillPointCost: number
   /** 技能类型：被动（默认）/ 主动 */
   type?: 'passive' | 'active'
   /** 主动技能：法力消耗（学习等级越高消耗不变） */
@@ -29,6 +31,7 @@ export const SKILL_CONFIGS: Record<string, SkillConfig> = {
     description: '增加部队攻击力',
     icon: '⚔️',
     maxLevel: 3,
+    skillPointCost: 1,
     type: 'passive',
     effect: (level) => `攻击力 +${level * 10}%`
   },
@@ -38,6 +41,7 @@ export const SKILL_CONFIGS: Record<string, SkillConfig> = {
     description: '增加部队防御力',
     icon: '🛡️',
     maxLevel: 3,
+    skillPointCost: 1,
     type: 'passive',
     effect: (level) => `防御力 +${level * 10}%`
   },
@@ -47,26 +51,29 @@ export const SKILL_CONFIGS: Record<string, SkillConfig> = {
     description: '战斗开始时增加行动力',
     icon: '📋',
     maxLevel: 3,
+    skillPointCost: 1,
     type: 'passive',
     effect: (level) => `初始行动力 +${level * 2}`
   },
   leadership: {
     id: 'leadership',
     name: '领导术',
-    description: '增加部队士气',
+    description: '决定英雄可带领的士兵总数，每级容量翻倍',
     icon: '👑',
     maxLevel: 3,
+    skillPointCost: 1,
     type: 'passive',
-    effect: (level) => `士气 +${level}`
+    effect: (level) => `带兵上限 ${180 * Math.pow(2, level)}`
   },
   luck: {
     id: 'luck',
     name: '幸运术',
-    description: '增加部队幸运',
+    description: '提高战争、宝箱与资源包的随机奖励',
     icon: '🍀',
     maxLevel: 3,
+    skillPointCost: 1,
     type: 'passive',
-    effect: (level) => `幸运 +${level}`
+    effect: (level) => `随机奖励 +${level * 20}%`
   },
   diplomacy: {
     id: 'diplomacy',
@@ -74,6 +81,7 @@ export const SKILL_CONFIGS: Record<string, SkillConfig> = {
     description: '可以招募中立生物',
     icon: '🤝',
     maxLevel: 3,
+    skillPointCost: 1,
     type: 'passive',
     effect: (level) => `招募费用 -${level * 20}%`
   },
@@ -83,6 +91,7 @@ export const SKILL_CONFIGS: Record<string, SkillConfig> = {
     description: '减少地形移动惩罚',
     icon: '🗺️',
     maxLevel: 3,
+    skillPointCost: 1,
     type: 'passive',
     effect: (level) => `地形消耗 -${level * 25}%`
   },
@@ -92,6 +101,7 @@ export const SKILL_CONFIGS: Record<string, SkillConfig> = {
     description: '增加视野范围',
     icon: '👁️',
     maxLevel: 3,
+    skillPointCost: 1,
     type: 'passive',
     effect: (level) => `视野 +${level * 2}`
   },
@@ -101,6 +111,7 @@ export const SKILL_CONFIGS: Record<string, SkillConfig> = {
     description: '增加行动力',
     icon: '🎒',
     maxLevel: 3,
+    skillPointCost: 1,
     type: 'passive',
     effect: (level) => `行动力 +${level}`
   },
@@ -110,6 +121,7 @@ export const SKILL_CONFIGS: Record<string, SkillConfig> = {
     description: '增加法力值',
     icon: '📚',
     maxLevel: 3,
+    skillPointCost: 1,
     type: 'passive',
     effect: (level) => `法力值 +${level * 10}`
   },
@@ -119,74 +131,80 @@ export const SKILL_CONFIGS: Record<string, SkillConfig> = {
     description: '加快法力恢复',
     icon: '✨',
     maxLevel: 3,
+    skillPointCost: 1,
     type: 'passive',
     effect: (level) => `法力恢复 +${level}`
   },
   eagleeye: {
     id: 'eagleeye',
     name: '鹰眼术',
-    description: '增加远程攻击伤害',
+    description: '增加大地图格子的可视与可操作范围',
     icon: '🎯',
     maxLevel: 3,
+    skillPointCost: 1,
     type: 'passive',
-    effect: (level) => `远程伤害 +${level * 10}%`
+    effect: (level) => `地图视野与操作范围 +${level * 2} 格`
   },
 
   // ===== 主动技能（战斗中手动释放，消耗法力 + CD） =====
   fireball: {
     id: 'fireball',
-    name: '火球术',
-    description: '对单体敌方单位造成火焰伤害',
+    name: '陨星术',
+    description: '以极低消耗重创单个高价值目标',
     icon: '🔥',
     maxLevel: 3,
+    skillPointCost: 1,
     type: 'active',
-    manaCost: 4,
-    cd: 2,
+    manaCost: 3,
+    cd: 1,
     targetType: 'enemy',
     castRange: 5,
     castType: 'single',
-    effect: (level) => `对单体造成 ${Math.floor(1.5 + level * 0.3)}× 攻击力的火焰伤害`
+    effect: (level) => `对单体造成 ${(1.8 + level * 0.45).toFixed(2)}× 攻击力的陨星伤害`
   },
   frost_nova: {
     id: 'frost_nova',
-    name: '冰霜新星',
-    description: '对目标及相邻敌人造成冰霜伤害',
+    name: '寒潮领域',
+    description: '打击目标与相邻敌军，适合瓦解密集阵型',
     icon: '❄️',
     maxLevel: 3,
+    skillPointCost: 1,
     type: 'active',
-    manaCost: 8,
+    manaCost: 7,
     cd: 3,
     targetType: 'enemy',
     castRange: 4,
     castType: 'aoe',
-    effect: (level) => `对目标及相邻敌人造成 ${Math.floor(1.2 + level * 0.2)}× 攻击力的冰霜伤害`
+    effect: (level) => `对目标及相邻敌人造成 ${(1.3 + level * 0.3).toFixed(1)}× 攻击力的寒潮伤害`
   },
   heal: {
     id: 'heal',
     name: '治疗术',
-    description: '恢复友方单位生命值',
+    description: '大幅恢复友方单位生命值，挽救残血军团',
     icon: '💚',
     maxLevel: 3,
+    skillPointCost: 1,
     type: 'active',
     manaCost: 6,
     cd: 2,
     targetType: 'ally',
     castRange: 3,
     castType: 'heal',
-    effect: (level) => `恢复 ${(1 + level * 0.3).toFixed(1)}× 最大法力值的生命`
+    effect: (level) => `恢复 ${(1.5 + level * 0.5).toFixed(1)}× 最大法力值的生命`
   },
   lightning: {
     id: 'lightning',
-    name: '闪电链',
-    description: '闪电在多个敌人间跳跃，伤害递减',
+    name: '雷神裁决',
+    description: '闪电在多个敌人间跳跃，快速清理多支残军',
     icon: '⚡',
     maxLevel: 3,
+    skillPointCost: 1,
     type: 'active',
-    manaCost: 10,
+    manaCost: 9,
     cd: 3,
     targetType: 'enemy',
     castRange: 5,
     castType: 'chain',
-    effect: (level) => `连锁 ${2 + level} 个敌人，每跳造成 1.3× 攻击力伤害（递减 30%）`
+    effect: (level) => `连锁 ${3 + level} 个敌人，每跳造成 1.5× 攻击力伤害（递减 20%）`
   }
 }

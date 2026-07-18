@@ -8,9 +8,11 @@ interface HeroPanelProps {
   onDiplomacyClick: () => void
   mapData?: any
   onCenterMap?: (x: number, y: number) => void
+  onCastleOpen?: (castleId: string) => void
+  onHeroOpen?: (heroId: string) => void
 }
 
-export function HeroPanel({ onTaskClick, onDiplomacyClick, mapData, onCenterMap }: HeroPanelProps) {
+export function HeroPanel({ onTaskClick, onDiplomacyClick, mapData, onCenterMap, onCastleOpen, onHeroOpen }: HeroPanelProps) {
   // 用细粒度 selector，避免无关字段（resources/logs 等）变化触发本组件重渲染
   const heroes = useGameStore(s => s.heroes)
   const selectedHero = useGameStore(s => s.selectedHero)
@@ -76,11 +78,18 @@ const aiTurnActive = useGameStore(s => s.aiTurnActive)
               return (
                 <div
                   key={castle.id}
-                  onClick={() => jumpTo(castle.position.x, castle.position.y)}
+                  onClick={() => onCastleOpen?.(castle.id)}
                   className="group flex items-center gap-2 p-1.5 rounded cursor-pointer bg-stone-800/40 hover:bg-medieval-gold/15 border border-stone-700 hover:border-medieval-gold/50 transition-all"
-                  title={`点击跳到 ${castle.name}`}
+                  title={`打开 ${castle.name} 详情`}
                 >
-                  <div className="w-8 h-8 flex-shrink-0 rounded bg-gradient-to-br from-stone-600 to-stone-800 border border-medieval-gold/40 flex items-center justify-center group-hover:scale-105 transition-transform">
+                  <div
+                    className="w-8 h-8 flex-shrink-0 rounded bg-gradient-to-br from-stone-600 to-stone-800 border border-medieval-gold/40 flex items-center justify-center group-hover:scale-105 transition-transform"
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      jumpTo(castle.position.x, castle.position.y)
+                    }}
+                    title={`定位到 ${castle.name}`}
+                  >
                     <Castle className="w-4 h-4 text-medieval-gold" />
                   </div>
                   <div className="flex-1 min-w-0">
@@ -144,7 +153,7 @@ const aiTurnActive = useGameStore(s => s.aiTurnActive)
                 className="p-3 cursor-pointer flex items-center gap-3"
                 onClick={() => {
                   selectHero(hero.id)
-                  setExpandedHero(isExpanded ? null : hero.id)
+                  onHeroOpen?.(hero.id)
                 }}
               >
                 {/* Hero avatar - 单独点击跳到英雄地图位置 */}
@@ -170,11 +179,21 @@ const aiTurnActive = useGameStore(s => s.aiTurnActive)
                 </div>
 
                 {/* Expand icon */}
-                {isExpanded ? (
-                  <ChevronUp className="w-5 h-5 text-medieval-gold" />
-                ) : (
-                  <ChevronDown className="w-5 h-5 text-medieval-gold" />
-                )}
+                <button
+                  type="button"
+                  className="p-1 rounded hover:bg-medieval-gold/15"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    setExpandedHero(isExpanded ? null : hero.id)
+                  }}
+                  aria-label={isExpanded ? '收起英雄状态' : '展开英雄状态'}
+                >
+                  {isExpanded ? (
+                    <ChevronUp className="w-5 h-5 text-medieval-gold" />
+                  ) : (
+                    <ChevronDown className="w-5 h-5 text-medieval-gold" />
+                  )}
+                </button>
               </div>
 
               {/* Expanded details */}

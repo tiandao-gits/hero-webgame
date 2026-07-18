@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "validate:ai:p2": "node scripts/validate-ai-p2.mjs",
+    "validate:ai:remaining": "node scripts/validate-ai-remaining.mjs",
+    "calibrate:ai:p3": "node scripts/ai-p3-simulation.mjs",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "preview": "vite preview"
   },

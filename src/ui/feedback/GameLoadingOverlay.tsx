@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 
-const LOADING_STEPS = [
+const NEW_GAME_STEPS = [
   '正在生成大陆地形…',
   '正在部署各方势力…',
   '正在探索战争迷雾…',
@@ -9,15 +9,25 @@ const LOADING_STEPS = [
   '即将进入战场…'
 ]
 
+const RETURN_MAP_STEPS = [
+  '正在保存战斗结果…',
+  '正在整理英雄与部队…',
+  '正在恢复战略地图…',
+  '正在定位英雄位置…',
+  '即将返回大地图…'
+]
+
 interface GameLoadingOverlayProps {
   /** 是否显示 */
   visible: boolean
+  variant?: 'newGame' | 'returnMap'
 }
 
-export function GameLoadingOverlay({ visible }: GameLoadingOverlayProps) {
+export function GameLoadingOverlay({ visible, variant = 'newGame' }: GameLoadingOverlayProps) {
   const [progress, setProgress] = useState(0)
   const [stepIndex, setStepIndex] = useState(0)
   const [fading, setFading] = useState(false)
+  const loadingSteps = variant === 'returnMap' ? RETURN_MAP_STEPS : NEW_GAME_STEPS
 
   // 进度条动画：从 0 推进到 90%，留 10% 等待 onReady 信号
   useEffect(() => {
@@ -28,32 +38,32 @@ export function GameLoadingOverlay({ visible }: GameLoadingOverlayProps) {
 
     const stepTimer = setInterval(() => {
       setStepIndex(prev => {
-        if (prev < LOADING_STEPS.length - 1) return prev + 1
+        if (prev < loadingSteps.length - 1) return prev + 1
         return prev
       })
-    }, 400)
+    }, 180)
 
     const progressTimer = setInterval(() => {
       setProgress(prev => {
         if (prev >= 90) return prev
         // 越接近 90 越慢
-        const increment = prev < 40 ? 8 : prev < 70 ? 4 : 2
+        const increment = prev < 40 ? 10 : prev < 70 ? 6 : 3
         return Math.min(90, prev + increment)
       })
-    }, 150)
+    }, 80)
 
     return () => {
       clearInterval(stepTimer)
       clearInterval(progressTimer)
     }
-  }, [visible])
+  }, [loadingSteps, visible])
 
   // 当 visible 变为 false 时，先冲到 100% 再淡出
   useEffect(() => {
     if (!visible) {
       setProgress(100)
       setFading(true)
-      const timer = setTimeout(() => setFading(false), 500)
+      const timer = setTimeout(() => setFading(false), 260)
       return () => clearTimeout(timer)
     }
   }, [visible])
@@ -67,7 +77,7 @@ export function GameLoadingOverlay({ visible }: GameLoadingOverlayProps) {
         initial={{ opacity: 1 }}
         animate={{ opacity: visible ? 1 : 0 }}
         exit={{ opacity: 0 }}
-        transition={{ duration: 0.5, ease: 'easeOut' }}
+        transition={{ duration: 0.24, ease: 'easeOut' }}
       >
         {/* 背景纹理 */}
         <div className="absolute inset-0 opacity-5" style={{
@@ -107,7 +117,7 @@ export function GameLoadingOverlay({ visible }: GameLoadingOverlayProps) {
             </div>
             <div className="flex justify-between mt-1.5">
               <span className="text-[11px] text-medieval-parchment/70 font-medieval">
-                {LOADING_STEPS[stepIndex]}
+                {loadingSteps[stepIndex]}
               </span>
               <span className="text-[11px] text-medieval-gold font-bold">
                 {progress}%

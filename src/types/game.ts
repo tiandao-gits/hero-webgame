@@ -27,7 +27,7 @@ export interface HeroSkill {
   level: number // 0=未学习, 1=基础, 2=高级, 3=专家
 }
 
-export type ItemRarity = 'common' | 'rare' | 'epic' | 'legendary'
+export type ItemRarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'
 
 export interface Item {
   id: string
@@ -47,7 +47,7 @@ export interface Item {
 }
 
 // 药水类型
-export type PotionType = 'heal_hp' | 'heal_mana' | 'buff_attack' | 'buff_defense' | 'temp_action'
+export type PotionType = 'heal_hp' | 'heal_mana' | 'buff_attack' | 'buff_defense' | 'weaken_enemy' | 'town_portal' | 'temp_action'
 
 export interface Potion {
   id: string
@@ -106,7 +106,7 @@ export interface Army {
   slots: ArmySlot[]
 }
 
-export type BuildingType = 'farm' | 'mine' | 'sawmill' | 'tavern' | 'barracks' | 'smithy' | 'market' | 'wall' | 'workshop' | 'training_ground' | 'chamber_of_commerce' | 'tax_office'
+export type BuildingType = 'farm' | 'mine' | 'sawmill' | 'tavern' | 'barracks' | 'smithy' | 'market' | 'shop' | 'wall' | 'workshop' | 'training_ground' | 'chamber_of_commerce' | 'tax_office'
 
 export interface Building {
   id: string
@@ -156,6 +156,24 @@ export interface MapEntity {
   type: 'resource' | 'monster' | 'neutral_city' | 'neutral_tribe' | 'artifact' | 'chest' | 'teleport'
   position: Position
   data: any
+}
+
+export interface NarrativeChoice {
+  id: string
+  label: string
+  description: string
+}
+
+export interface NarrativeScene {
+  id: string
+  title: string
+  speaker: string
+  text: string
+  portrait: string
+  choices: NarrativeChoice[]
+  mandatory?: boolean
+  mode?: 'choice' | 'dialogue'
+  continueLabel?: string
 }
 
 // 中立部落数据结构（MapEntity.data，当 type === 'neutral_tribe' 时使用）
@@ -235,7 +253,7 @@ export interface SiegeStructure {
   defense: number
 }
 
-// 野战装饰障碍物（不阻挡移动，仅视觉）
+// 野战障碍物（占据一个战斗格，单位必须绕行）
 export interface BattleObstacle {
   position: Position
   kind: 'rock' | 'tree' | 'bush' | 'stump' | 'log'
@@ -266,6 +284,66 @@ export interface Task {
 // 外交状态
 export type DiplomacyStatus = 'war' | 'peace' | 'alliance'
 
+export type FactionAIStrategy = 'aggressive' | 'defensive' | 'balanced' | 'economic'
+export type FactionEconomyMode = 'normal' | 'saving'
+export type WarOperationStage = 'assemble' | 'march' | 'attack' | 'resupply' | 'retreat' | 'complete'
+
+export interface AIBuildOrder {
+  castleId: string
+  buildingType: BuildingType
+  targetLevel: number
+}
+
+export interface AIRecruitOrder {
+  castleId: string
+  unitType: string
+  count: number
+}
+
+export interface WarOperation {
+  id: string
+  factionId: string
+  targetFactionId: string
+  targetType: 'hero' | 'castle'
+  targetId: string
+  targetPosition: Position
+  sourceCastleId: string
+  assignedHeroId: string | null
+  stage: WarOperationStage
+  requiredPower: number
+  createdTurn: number
+  lastProgressTurn: number
+  failedAttacks: number
+  /** 远征军实际经过的地图格，用于玩家查看行军轨迹。 */
+  path: Position[]
+}
+
+export interface AIIntelReport {
+  id: string
+  factionId: string
+  targetFactionId: string
+  targetType: 'hero' | 'castle'
+  targetId: string
+  position: Position
+  powerMin: number
+  powerMax: number
+  lastSeenTurn: number
+}
+
+export interface FactionAIState {
+  resources: Resources
+  incomeForecast: number[]
+  strategy: FactionAIStrategy
+  economyMode: FactionEconomyMode
+  knownTiles: string[]
+  intelReports: AIIntelReport[]
+  defenseReserve: Record<string, number>
+  buildQueue: AIBuildOrder[]
+  recruitQueue: AIRecruitOrder[]
+  operations: WarOperation[]
+  lastHeroRecruitTurn: number
+}
+
 // 协战请求
 export interface AllianceWarRequest {
   id: string
@@ -290,6 +368,8 @@ export interface Faction {
   peaceTurns: Record<string, number> // 停战剩余回合（求和后30回合不能宣战）
   // 玩家派对对外交任务的进度：key=目标势力id，value=已完成任务数（也即可进行的下一个任务索引）
   missionProgress?: Record<string, number>
+  /** 非玩家势力的真实经济、建设、招募和持久战争状态。旧存档允许缺省并在 AI 回合补齐。 */
+  ai?: FactionAIState
 }
 
 export interface GameState {

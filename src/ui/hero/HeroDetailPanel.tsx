@@ -1,10 +1,11 @@
-import { Hero, Item } from '../../types/game'
+import { Hero, Item, Potion } from '../../types/game'
 import { X, Sword, Shield, Sparkles, BookOpen, Backpack, ArrowUp, Users, FlaskRound, Heart, Zap } from 'lucide-react'
 import { useState } from 'react'
 import { SKILL_CONFIGS } from '../../game/config/skills'
 import { UNIT_CONFIGS, getUnitUpgradeLevel } from '../../game/config/units'
 import { RARITY_COLORS, RARITY_LABELS, calculateEquipmentBonuses } from '../../game/config/items'
 import { useGameStore, EXP_FOR_LEVEL } from '../../stores/gameStore'
+import { getHeroArmyCapacity, getHeroArmyCount } from '../../game/utils/gameRules'
 import { ui } from '../../stores/uiStore'
 
 interface HeroDetailPanelProps {
@@ -24,14 +25,47 @@ const ITEM_ICON: Record<string, string> = {
   accessory: '💍'
 }
 
+type PotionStack = { key: string; sample: Potion; items: Potion[] }
+type ItemStack = { key: string; sample: Item; items: Item[] }
+
+function groupPotions(potions: Potion[]): PotionStack[] {
+  const stacks = new Map<string, PotionStack>()
+  potions.forEach(potion => {
+    const key = [potion.type, potion.name, potion.value, potion.duration || 0].join('|')
+    const stack = stacks.get(key)
+    if (stack) stack.items.push(potion)
+    else stacks.set(key, { key, sample: potion, items: [potion] })
+  })
+  return [...stacks.values()]
+}
+
+function groupItems(items: Item[]): ItemStack[] {
+  const stacks = new Map<string, ItemStack>()
+  items.forEach(item => {
+    const key = [
+      item.name, item.type, item.rarity, item.levelRequired,
+      item.attack || 0, item.defense || 0, item.hp || 0,
+      item.speed || 0, item.mana || 0, item.critRate || 0,
+      item.critDamage || 0, item.special || ''
+    ].join('|')
+    const stack = stacks.get(key)
+    if (stack) stack.items.push(item)
+    else stacks.set(key, { key, sample: item, items: [item] })
+  })
+  return [...stacks.values()]
+}
+
 export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
   const [selectedTab, setSelectedTab] = useState<'stats' | 'skills' | 'inventory'>('stats')
+  const [transferTargetId, setTransferTargetId] = useState('')
   // 细粒度 selector（这些 action 引用稳定，不会触发重渲染）
   const usePotion = useGameStore(s => s.usePotion)
   const levelUpHero = useGameStore(s => s.levelUpHero)
   const learnSkill = useGameStore(s => s.learnSkill)
   const equipItem = useGameStore(s => s.equipItem)
   const unequipItem = useGameStore(s => s.unequipItem)
+  const allHeroes = useGameStore(s => s.heroes)
+  const transferPotion = useGameStore(s => s.transferPotion)
 
   // 计算英雄带领部队的整体战力值
   const armyPower = hero.army.slots.reduce((sum, slot) => {
@@ -40,8 +74,12 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
     const unitPower = config.hp + config.attack * 2 + config.defense * 2 + config.speed
     return sum + unitPower * slot.count
   }, 0)
+  const armyCount = getHeroArmyCount(hero)
+  const armyCapacity = getHeroArmyCapacity(hero)
 
   const inventory = hero.inventory || []
+  const potionStacks = groupPotions(hero.potions)
+  const inventoryStacks = groupItems(inventory)
   const atkBuff = hero.buffs.filter(b => b.type === 'attack').reduce((s, b) => s + b.value, 0)
   const defBuff = hero.buffs.filter(b => b.type === 'defense').reduce((s, b) => s + b.value, 0)
   const actBuff = hero.buffs.filter(b => b.type === 'action').reduce((s, b) => s + b.value, 0)
@@ -64,8 +102,8 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
 
   const handleUsePotion = (potionId: string) => {
     usePotion(hero.id, potionId)
-    ui.toast.success('已使用药水')
   }
+  const nearbyHeroes = allHeroes.filter(other => other.id !== hero.id && other.factionId === 'player' && Math.abs(other.position.x - hero.position.x) + Math.abs(other.position.y - hero.position.y) <= 1)
 
   // 属性卡片配置（统一渲染）
   // ★ value=基础属性，equip=装备加成，buff=临时buff；展示为「基础 + 装备 (+buff)」
@@ -115,9 +153,9 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
             >
               <tab.icon className="w-3.5 h-3.5" />
               {tab.label}
-              {tab.id === 'inventory' && (inventory.length + hero.potions.length) > 0 && (
+              {tab.id === 'inventory' && (inventoryStacks.length + potionStacks.length) > 0 && (
                 <span className="ml-0.5 text-[10px] bg-medieval-gold/30 text-medieval-gold rounded-full px-1.5">
-                  {inventory.length + hero.potions.length}
+                  {inventoryStacks.length + potionStacks.length}
                 </span>
               )}
               {/* ★ 技能 tab 右侧显示可分配技能点数（绿色，区别于背包 tab 的金色） */}
@@ -141,9 +179,10 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
                     <Users className="w-3.5 h-3.5 text-medieval-gold" />
                     <h3 className="text-medieval-gold font-bold text-xs">带领部队</h3>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] text-medieval-parchment/70">总战力</span>
-                    <span className="text-xs text-yellow-400 font-bold">{armyPower}</span>
+                  <div className="flex items-center gap-2 text-[10px] text-medieval-parchment/70">
+                    <span>部队数量 <b className="text-blue-200 text-xs">{armyCount}/{armyCapacity}</b></span>
+                    <span className="text-medieval-gold/35">|</span>
+                    <span>总战力 <b className="text-yellow-400 text-xs">{armyPower}</b></span>
                   </div>
                 </div>
                 {hero.army.slots.length === 0 ? (
@@ -163,6 +202,11 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
                           <div className="flex-1 min-w-0">
                             <div className={`font-bold text-[11px] truncate ${levelColor}`}>
                               {config?.name || slot.unitType}
+                            </div>
+                            <div className="flex items-center gap-1.5 text-[9px] leading-tight text-medieval-parchment/65 whitespace-nowrap">
+                              <span>HP <b className="text-emerald-300">{config?.hp ?? 0}</b></span>
+                              <span>攻击 <b className="text-red-300">{config?.attack ?? 0}</b></span>
+                              <span>防御 <b className="text-blue-300">{config?.defense ?? 0}</b></span>
                             </div>
                           </div>
                           <div className="text-[10px] text-medieval-parchment/60">×{slot.count}</div>
@@ -389,11 +433,12 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
                       if (!config) return null
                       const isActive = config.type === 'active'
                       return (
-                        <div key={skill.id} className={`flex items-center gap-2 rounded px-2 py-1 ${
+                        <div key={skill.id} className={`rounded px-2 py-1.5 ${
                           isActive ? 'bg-purple-900/30 border border-purple-500/30' : 'bg-stone-800/50'
                         }`}>
-                          <span className="text-sm flex-shrink-0">{config.icon}</span>
-                          <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm flex-shrink-0">{config.icon}</span>
+                            <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-1">
                               <span className="text-medieval-parchment font-bold text-[11px]">{config.name}</span>
                               <span className={`text-[9px] px-1 rounded ${
@@ -410,9 +455,13 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
                                 <span className="ml-1.5 text-blue-300">· 💧{config.manaCost} · CD{config.cd}</span>
                               )}
                             </div>
+                            </div>
+                            <span className="rounded bg-amber-950/50 px-1.5 py-0.5 text-[9px] text-amber-200">升级需 {config.skillPointCost} 点</span>
                           </div>
-                          <div className="text-[10px] text-medieval-parchment/70 text-right max-w-[140px]">
-                            {config.effect(skill.level)}
+                          <div className="mt-1 grid gap-0.5 text-[10px] leading-4 text-medieval-parchment/65">
+                            <div><span className="text-medieval-parchment/40">作用：</span>{config.description}</div>
+                            <div><span className="text-medieval-parchment/40">当前效果：</span><span className="text-emerald-300">{config.effect(skill.level)}</span></div>
+                            <div><span className="text-medieval-parchment/40">使用：</span>{isActive ? `战斗中选择${config.targetType === 'ally' ? '友方' : config.targetType === 'self' ? '自身' : '敌方'}目标施放，范围 ${config.castRange} 格` : '学习后持续自动生效，无需手动施放'}</div>
                           </div>
                         </div>
                       )
@@ -438,28 +487,30 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
                       const currentSkill = hero.skills.find(s => s.id === skillId)
                       const currentLevel = currentSkill?.level || 0
                       if (currentLevel >= 3) return null
-                      const canLearn = (hero.skillPoints || 0) > 0
+                      const canLearn = (hero.skillPoints || 0) >= config.skillPointCost
                       return (
                         <button
                           key={skillId}
                           onClick={() => canLearn && learnSkill(hero.id, skillId)}
                           disabled={!canLearn}
-                          className={`rounded border p-1.5 transition-colors text-left flex items-center gap-1.5 ${
+                          className={`rounded border p-2 transition-colors text-left ${
                             canLearn
                               ? 'bg-purple-900/30 border-purple-500/40 hover:border-purple-400'
                               : 'bg-stone-900/40 border-stone-700/40 opacity-50 cursor-not-allowed'
                           }`}
-                          title={`${config.description}\n${config.effect(currentLevel + 1)}`}
                         >
-                          <span className="text-sm flex-shrink-0">{config.icon}</span>
-                          <div className="flex-1 min-w-0">
-                            <div className="text-purple-100 font-bold text-[11px] truncate">{config.name}</div>
-                            <div className="text-[10px] text-purple-300/70">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-sm flex-shrink-0">{config.icon}</span>
+                            <div className="min-w-0 flex-1 text-purple-100 font-bold text-[11px] truncate">{config.name}</div>
+                            <span className="rounded bg-amber-950/60 px-1 py-0.5 text-[9px] text-amber-200">{config.skillPointCost} 技能点</span>
+                          </div>
+                          <div className="mt-1 text-[10px] leading-4 text-purple-100/70">{config.description}</div>
+                          <div className="text-[10px] leading-4 text-emerald-300/90">效果：{config.effect(currentLevel + 1)}</div>
+                          <div className="text-[10px] leading-4 text-blue-300/80">使用：战斗中选择{config.targetType === 'ally' ? '友方' : config.targetType === 'self' ? '自身' : '敌方'}目标 · 范围{config.castRange}格 · 💧{config.manaCost} · CD{config.cd}</div>
+                          <div className="mt-1 text-[10px] text-purple-300/70">
                               {currentLevel === 0 && '学习→基础'}
                               {currentLevel === 1 && '升级→高级'}
                               {currentLevel === 2 && '升级→专家'}
-                              <span className="ml-1">💧{config.manaCost} · CD{config.cd}</span>
-                            </div>
                           </div>
                         </button>
                       )
@@ -479,26 +530,30 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
                       const currentSkill = hero.skills.find(s => s.id === skillId)
                       const currentLevel = currentSkill?.level || 0
                       if (currentLevel >= 3) return null
-                      const canLearn = (hero.skillPoints || 0) > 0
+                      const canLearn = (hero.skillPoints || 0) >= config.skillPointCost
                       return (
                         <button
                           key={skillId}
                           onClick={() => canLearn && learnSkill(hero.id, skillId)}
                           disabled={!canLearn}
-                          className={`rounded border p-1.5 transition-colors text-left flex items-center gap-1.5 ${
+                          className={`rounded border p-2 transition-colors text-left ${
                             canLearn
                               ? 'bg-stone-800/50 border-medieval-gold/30 hover:border-medieval-gold'
                               : 'bg-stone-900/40 border-stone-700/40 opacity-50 cursor-not-allowed'
                           }`}
                         >
-                          <span className="text-sm flex-shrink-0">{config.icon}</span>
-                          <div className="flex-1 min-w-0">
-                            <div className="text-medieval-parchment font-bold text-[11px] truncate">{config.name}</div>
-                            <div className="text-[10px] text-medieval-parchment/60">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-sm flex-shrink-0">{config.icon}</span>
+                            <div className="min-w-0 flex-1 text-medieval-parchment font-bold text-[11px] truncate">{config.name}</div>
+                            <span className="rounded bg-amber-950/60 px-1 py-0.5 text-[9px] text-amber-200">{config.skillPointCost} 技能点</span>
+                          </div>
+                          <div className="mt-1 text-[10px] leading-4 text-medieval-parchment/65">{config.description}</div>
+                          <div className="text-[10px] leading-4 text-emerald-300/90">效果：{config.effect(currentLevel + 1)}</div>
+                          <div className="text-[10px] leading-4 text-blue-200/65">使用：学习后持续自动生效，无需战斗中操作</div>
+                          <div className="mt-1 text-[10px] text-medieval-parchment/60">
                               {currentLevel === 0 && '学习→基础'}
                               {currentLevel === 1 && '升级→高级'}
                               {currentLevel === 2 && '升级→专家'}
-                            </div>
                           </div>
                         </button>
                       )
@@ -519,29 +574,39 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
               <div className="bg-stone-900/50 rounded-lg border border-medieval-gold/30 p-2">
                 <div className="flex items-center gap-1.5 mb-1.5">
                   <FlaskRound className="w-3.5 h-3.5 text-medieval-gold" />
-                  <h3 className="text-medieval-gold font-bold text-xs">药水 ({hero.potions.length})</h3>
+                  <h3 className="text-medieval-gold font-bold text-xs">药水 ({hero.potions.length}件 · {potionStacks.length}格)</h3>
+                  {nearbyHeroes.length > 0 && (
+                    <select value={transferTargetId} onChange={e => setTransferTargetId(e.target.value)} className="ml-auto bg-stone-950 border border-medieval-gold/30 rounded px-1 py-0.5 text-[10px] text-medieval-parchment">
+                      <option value="">选择转让英雄</option>
+                      {nearbyHeroes.map(other => <option key={other.id} value={other.id}>{other.name}</option>)}
+                    </select>
+                  )}
                 </div>
                 {hero.potions.length === 0 ? (
                   <div className="text-center text-medieval-parchment/50 py-2 text-[11px]">没有药水</div>
                 ) : (
                   <div className="grid grid-cols-2 gap-1">
-                    {hero.potions.map(potion => (
-                      <div key={potion.id} className="bg-stone-800/50 rounded border border-medieval-gold/30 p-1.5">
-                        <div className="flex items-center gap-1.5 mb-1">
-                          <span className="text-sm flex-shrink-0">{potion.icon}</span>
-                          <div className="flex-1 min-w-0">
-                            <div className="text-medieval-parchment font-bold text-[11px] truncate">{potion.name}</div>
-                            <div className="text-[9px] text-medieval-parchment/60 truncate">{potion.description}</div>
+                    {potionStacks.map(stack => {
+                      const potion = stack.sample
+                      return (
+                        <div key={stack.key} className="relative bg-stone-800/50 rounded border border-medieval-gold/30 p-1.5">
+                          {stack.items.length > 1 && (
+                            <span className="absolute right-1.5 top-1.5 rounded-full bg-amber-500 px-1.5 py-0.5 text-[9px] font-bold leading-none text-stone-950">×{stack.items.length}</span>
+                          )}
+                          <div className="flex items-center gap-1.5 mb-1">
+                            <span className="text-sm flex-shrink-0">{potion.icon}</span>
+                            <div className="flex-1 min-w-0 pr-7">
+                              <div className="text-medieval-parchment font-bold text-[11px] truncate">{potion.name}</div>
+                              <div className="text-[9px] text-medieval-parchment/60 truncate">{potion.description}</div>
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-2 gap-1">
+                            <button onClick={() => handleUsePotion(potion.id)} className="medieval-button py-0.5 text-[10px]">使用</button>
+                            <button disabled={!transferTargetId} onClick={() => transferPotion(hero.id, transferTargetId, potion.id)} className="medieval-button py-0.5 text-[10px] disabled:opacity-35">转让</button>
                           </div>
                         </div>
-                        <button
-                          onClick={() => handleUsePotion(potion.id)}
-                          className="medieval-button w-full py-0.5 text-[10px]"
-                        >
-                          使用
-                        </button>
-                      </div>
-                    ))}
+                      )
+                    })}
                   </div>
                 )}
               </div>
@@ -550,7 +615,7 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
               <div className="bg-stone-900/50 rounded-lg border border-medieval-gold/30 p-2">
                 <div className="flex items-center gap-1.5 mb-1.5">
                   <Backpack className="w-3.5 h-3.5 text-medieval-gold" />
-                  <h3 className="text-medieval-gold font-bold text-xs">装备背包 ({inventory.length})</h3>
+                  <h3 className="text-medieval-gold font-bold text-xs">装备背包 ({inventory.length}件 · {inventoryStacks.length}格)</h3>
                 </div>
                 {inventory.length === 0 ? (
                   <div className="text-center text-medieval-parchment/50 py-2 text-[11px]">
@@ -558,13 +623,17 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
                   </div>
                 ) : (
                   <div className="grid grid-cols-2 gap-1">
-                    {inventory.map(item => {
+                    {inventoryStacks.map(stack => {
+                      const item = stack.sample
                       const canEquip = hero.level >= item.levelRequired
                       return (
-                        <div key={item.id} className="bg-stone-800/50 rounded border border-medieval-gold/30 p-1.5">
+                        <div key={stack.key} className="relative bg-stone-800/50 rounded border border-medieval-gold/30 p-1.5">
+                          {stack.items.length > 1 && (
+                            <span className="absolute right-1.5 top-1.5 rounded-full bg-amber-500 px-1.5 py-0.5 text-[9px] font-bold leading-none text-stone-950">×{stack.items.length}</span>
+                          )}
                           <div className="flex items-center gap-1.5 mb-1">
                             <span className="text-sm flex-shrink-0">{ITEM_ICON[item.type] || '📦'}</span>
-                            <div className="flex-1 min-w-0">
+                            <div className="flex-1 min-w-0 pr-7">
                               <div className="text-medieval-parchment font-bold text-[11px] truncate">{item.name}</div>
                               <div className="text-[9px] text-medieval-parchment/60">
                                 {ITEM_TYPE_LABEL[item.type] || item.type}

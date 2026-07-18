@@ -7,6 +7,7 @@ import { Item, ItemRarity } from '../../types/game'
 // 品质颜色（用于UI显示）
 export const RARITY_COLORS: Record<ItemRarity, string> = {
   common: 'text-gray-300',
+  uncommon: 'text-green-300',
   rare: 'text-blue-300',
   epic: 'text-purple-300',
   legendary: 'text-orange-300'
@@ -14,13 +15,15 @@ export const RARITY_COLORS: Record<ItemRarity, string> = {
 
 export const RARITY_LABELS: Record<ItemRarity, string> = {
   common: '普通',
-  rare: '稀有',
-  epic: '史诗',
-  legendary: '传说'
+  uncommon: '优良',
+  rare: '极品',
+  epic: '圣器',
+  legendary: '神器'
 }
 
 export const RARITY_BORDER_COLORS: Record<ItemRarity, string> = {
   common: 'border-gray-500/40',
+  uncommon: 'border-green-500/50',
   rare: 'border-blue-500/50',
   epic: 'border-purple-500/50',
   legendary: 'border-orange-500/60'
@@ -145,12 +148,13 @@ export function rollRandomDrop(isBossKill: boolean, powerRatio: number = 1): Ite
   // 品质权重：Boss 偏向高品质，普通怪偏向低品质
   let rarityWeights: Record<ItemRarity, number>
   if (isBossKill) {
-    rarityWeights = { common: 0, rare: 30, epic: 45, legendary: 25 }
+    rarityWeights = { common: 0, uncommon: 10, rare: 25, epic: 40, legendary: 25 }
   } else {
     // 普通怪：强敌掉落更好
     const bonus = Math.min(1, powerRatio)
     rarityWeights = {
-      common: Math.max(10, 50 - bonus * 30),
+      common: Math.max(10, 45 - bonus * 25),
+      uncommon: 20,
       rare: 30 + bonus * 10,
       epic: 10 + bonus * 15,
       legendary: bonus * 10

@@ -1,6 +1,6 @@
 import { useGameStore } from '../stores/gameStore'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { HeroPanel } from '../ui/map/HeroPanel'
 import { ResourceBar } from '../ui/map/ResourceBar'
 import { GameMap } from '../ui/map/GameMap'
@@ -15,13 +15,17 @@ import { AITurnOverlay } from '../ui/feedback/AITurnOverlay'
 import { RecruitPrompt } from '../ui/feedback/RecruitPrompt'
 import { CastleBattlePrompt } from '../ui/map/CastleBattlePrompt'
 import { GameLoadingOverlay } from '../ui/feedback/GameLoadingOverlay'
+import { NarrativeDialog } from '../ui/story/NarrativeDialog'
 
 export default function GamePage() {
   // 细粒度 selector
   const gamePhase = useGameStore(s => s.gamePhase)
+  const startNewGame = useGameStore(s => s.startNewGame)
   const selectedHero = useGameStore(s => s.selectedHero)
   const heroes = useGameStore(s => s.heroes)
+  const selectHero = useGameStore(s => s.selectHero)
   const [showCastle, setShowCastle] = useState(false)
+  const [selectedCastleId, setSelectedCastleId] = useState<string | null>(null)
   const [showHeroDetail, setShowHeroDetail] = useState(false)
   const [showTask, setShowTask] = useState(false)
   const [showDiplomacy, setShowDiplomacy] = useState(false)
@@ -31,15 +35,51 @@ export default function GamePage() {
   const [centerTarget, setCenterTarget] = useState<{ x: number; y: number } | null>(null)
   // 加载遮罩：从菜单进入游戏时显示，地图定位英雄后隐藏
   const location = useLocation()
-  const [loading, setLoading] = useState(() => location.state?.fromMenu === true)
+  const isNewGameRequest = location.state?.newGame === true
+  const [initializingNewGame, setInitializingNewGame] = useState(isNewGameRequest)
+  const [loading, setLoading] = useState(() => location.state?.fromMenu === true || location.state?.fromBattle === true)
+  const loadingStartedAtRef = useRef(Date.now())
   const navigate = useNavigate()
+
+  // 保证进度层至少可见一小段时间，避免地图很快时只闪一下、玩家误以为按钮没反应。
+  const finishLoading = useCallback(() => {
+    const minimumVisibleMs = 280
+    const remaining = Math.max(0, minimumVisibleMs - (Date.now() - loadingStartedAtRef.current))
+    window.setTimeout(() => setLoading(false), remaining)
+  }, [])
+
+  // 新游戏初始化必须放到进度层完成首帧绘制之后执行。双 rAF 确保浏览器已经显示加载界面。
+  useEffect(() => {
+    if (!isNewGameRequest) return
+    let secondFrame = 0
+    const firstFrame = window.requestAnimationFrame(() => {
+      secondFrame = window.requestAnimationFrame(() => {
+        startNewGame()
+        setInitializingNewGame(false)
+        // 清除 newGame 标记，防止刷新页面时再次重建存档。
+        navigate('/game', { replace: true, state: { fromMenu: true } })
+      })
+    })
+    return () => {
+      window.cancelAnimationFrame(firstFrame)
+      if (secondFrame) window.cancelAnimationFrame(secondFrame)
+    }
+  }, [isNewGameRequest, navigate, startNewGame])
 
   // Check if we should go to battle
   useEffect(() => {
-    if (gamePhase === 'battle') {
+    if (!initializingNewGame && gamePhase === 'battle') {
       navigate('/battle')
     }
-  }, [gamePhase, navigate])
+  }, [gamePhase, initializingNewGame, navigate])
+
+  // 英雄阵亡且没有下一位英雄时，地图无法发出“定位英雄完成”信号；
+  // 战斗返回使用短兜底，保证加载层绝不会永久卡住。
+  useEffect(() => {
+    if (!loading || location.state?.fromBattle !== true) return
+    const timer = window.setTimeout(finishLoading, 360)
+    return () => window.clearTimeout(timer)
+  }, [finishLoading, loading, location.state])
 
   const selectedHeroData = heroes.find(h => h.id === selectedHero)
 
@@ -58,13 +98,21 @@ export default function GamePage() {
       <div className="flex-1 flex overflow-hidden">
         {/* Map area */}
         <div className="flex-1 relative overflow-hidden">
-          <GameMap
-            onCastleClick={() => setShowCastle(true)}
-            onHeroClick={() => setShowHeroDetail(true)}
-            onMapData={setMapData}
-            centerTarget={centerTarget}
-            onReady={() => setLoading(false)}
-          />
+          {!initializingNewGame && (
+            <GameMap
+              onCastleClick={(castleId) => {
+                setSelectedCastleId(castleId)
+                setShowCastle(true)
+              }}
+              onHeroClick={(heroId) => {
+                selectHero(heroId)
+                setShowHeroDetail(true)
+              }}
+              onMapData={setMapData}
+              centerTarget={centerTarget}
+              onReady={finishLoading}
+            />
+          )}
         </div>
 
         {/* Right hero panel */}
@@ -73,12 +121,21 @@ export default function GamePage() {
           onDiplomacyClick={() => setShowDiplomacy(true)}
           mapData={mapData}
           onCenterMap={(x, y) => setCenterTarget({ x, y })}
+          onCastleOpen={(castleId) => {
+            setSelectedCastleId(castleId)
+            setShowCastle(true)
+          }}
+          onHeroOpen={(heroId) => {
+            selectHero(heroId)
+            setShowHeroDetail(true)
+          }}
         />
       </div>
 
       {/* Castle panel overlay */}
       {showCastle && (
         <CastlePanel
+          castleId={selectedCastleId}
           onClose={() => setShowCastle(false)}
           onOpenTransfer={(heroId, castleId) => {
             setTransferTarget({ heroId, castleId })
@@ -124,7 +181,10 @@ export default function GamePage() {
       <CastleBattlePrompt />
 
       {/* 加载遮罩（从菜单进入时显示，地图就绪后淡出） */}
-      <GameLoadingOverlay visible={loading} />
+      <GameLoadingOverlay visible={loading} variant={location.state?.fromBattle === true ? 'returnMap' : 'newGame'} />
+
+      {/* 主线、宣战与随机事件共用的不可跳过剧情交互层 */}
+      <NarrativeDialog />
     </div>
   )
 }

@@ -144,7 +144,7 @@ export const UNIT_CONFIGS: Record<string, UnitConfig> = {
     description: '玩家势力传说生物',
     category: 'faction',
     faction: 'player',
-    barracksLevel: 6
+    barracksLevel: 5
   },
 
   // ========== 敌方势力1（暗影王国）特殊高级兵种 ==========
@@ -174,7 +174,7 @@ export const UNIT_CONFIGS: Record<string, UnitConfig> = {
     description: '暗影王国亡灵法师',
     category: 'faction',
     faction: 'enemy_1',
-    barracksLevel: 6
+    barracksLevel: 5
   },
 
   // ========== 敌方势力2（亡灵军团）特殊高级兵种 ==========
@@ -186,7 +186,7 @@ export const UNIT_CONFIGS: Record<string, UnitConfig> = {
     defense: 22,
     speed: 6,
     cost: { gold: 1100 },
-    icon: '💀',
+    icon: '🏇',
     description: '亡灵军团不死骑士',
     category: 'faction',
     faction: 'enemy_2',
@@ -200,11 +200,11 @@ export const UNIT_CONFIGS: Record<string, UnitConfig> = {
     defense: 20,
     speed: 6,
     cost: { gold: 1200, resources: { gems: 3 } },
-    icon: '💀',
+    icon: '🧙',
     description: '亡灵军团强大亡灵法师',
     category: 'faction',
     faction: 'enemy_2',
-    barracksLevel: 6
+    barracksLevel: 5
   },
 
   // ========== 训练场升级兵种（不同级别为不同单位，不可混编） ==========
@@ -244,7 +244,7 @@ export const UNIT_CONFIGS: Record<string, UnitConfig> = {
     upgradeFrom: 'pikeman_2',
     upgradeLevel: 3,
     upgradeCost: { gold: 220, ore: 5 },
-    trainingGroundLevel: 2
+    trainingGroundLevel: 3
   },
   // 弓箭手精锐（Lv2）
   archer_2: {
@@ -282,7 +282,7 @@ export const UNIT_CONFIGS: Record<string, UnitConfig> = {
     upgradeFrom: 'archer_2',
     upgradeLevel: 3,
     upgradeCost: { gold: 180, ore: 5, gems: 1 },
-    trainingGroundLevel: 2
+    trainingGroundLevel: 3
   },
   // 剑士精锐（Lv2）
   Swordsman_2: {
@@ -320,7 +320,7 @@ export const UNIT_CONFIGS: Record<string, UnitConfig> = {
     upgradeFrom: 'Swordsman_2',
     upgradeLevel: 3,
     upgradeCost: { gold: 500, ore: 10, gems: 2 },
-    trainingGroundLevel: 2
+    trainingGroundLevel: 3
   },
   // 狮鹫精锐（Lv2）
   Griffin_2: {
@@ -358,7 +358,7 @@ export const UNIT_CONFIGS: Record<string, UnitConfig> = {
     upgradeFrom: 'Griffin_2',
     upgradeLevel: 3,
     upgradeCost: { gold: 350, ore: 6, gems: 2 },
-    trainingGroundLevel: 2
+    trainingGroundLevel: 3
   },
 
   // ========== 怪物（不可招募，野外中立） ==========
@@ -418,7 +418,7 @@ export const UNIT_CONFIGS: Record<string, UnitConfig> = {
     defense: 2,
     speed: 4,
     cost: { gold: 40 },
-    icon: '💀',
+    icon: '🦴',
     description: '亡灵战士',
     category: 'monster'
   },
@@ -466,7 +466,7 @@ export const UNIT_CONFIGS: Record<string, UnitConfig> = {
     defense: 15,
     speed: 6,
     cost: { gold: 500 },
-    icon: '😈',
+    icon: '👿',
     description: '来自地狱的恶魔',
     category: 'monster'
   },
@@ -538,7 +538,7 @@ export const UNIT_CONFIGS: Record<string, UnitConfig> = {
     defense: 8,
     speed: 7,
     cost: { gold: 280 },
-    icon: '🐺',
+    icon: '🐾',
     description: '月圆之夜的恐怖生物',
     category: 'monster'
   },
@@ -575,7 +575,7 @@ export const UNIT_CONFIGS: Record<string, UnitConfig> = {
     defense: 14,
     speed: 8,
     cost: { gold: 700 },
-    icon: '🦎',
+    icon: '🪽',
     description: '毒性飞龙，速度极快',
     category: 'monster'
   },
@@ -599,7 +599,7 @@ export const UNIT_CONFIGS: Record<string, UnitConfig> = {
     defense: 18,
     speed: 5,
     cost: { gold: 1500 },
-    icon: '🐍',
+    icon: '🐙',
     description: '砍掉一个头会长出两个',
     category: 'monster'
   },
@@ -659,7 +659,7 @@ export const UNIT_CONFIGS: Record<string, UnitConfig> = {
     defense: 12,
     speed: 6,
     cost: { gold: 700 },
-    icon: '🐍',
+    icon: '🪬',
     description: '蛇发女妖，凝视石化',
     category: 'monster'
   },
@@ -671,7 +671,7 @@ export const UNIT_CONFIGS: Record<string, UnitConfig> = {
     defense: 45,
     speed: 10,
     cost: { gold: 3000 },
-    icon: '🐉',
+    icon: '🐲',
     description: '强大的龙',
     category: 'monster'
   },
@@ -688,7 +688,7 @@ export const UNIT_CONFIGS: Record<string, UnitConfig> = {
     icon: '🪨',
     description: '攻城机器，远程攻击城墙/城门，对结构体伤害×2',
     category: 'faction',
-    basic: true,
+    basic: false,
     barracksLevel: 1
   },
   siege_ballista: {
@@ -699,10 +699,10 @@ export const UNIT_CONFIGS: Record<string, UnitConfig> = {
     defense: 8,
     speed: 4,
     cost: { gold: 1500, resources: { wood: 8, ore: 8 } },
-    icon: '🏹',
+    icon: '🎯',
     description: '攻城机器，远程攻击，射速较快',
     category: 'faction',
-    basic: true,
+    basic: false,
     barracksLevel: 1
   },
   siege_siegeTower: {
@@ -716,7 +716,7 @@ export const UNIT_CONFIGS: Record<string, UnitConfig> = {
     icon: '🏰',
     description: '攻城机器，高血量近战，可掩护部队靠近城墙',
     category: 'faction',
-    basic: true,
+    basic: false,
     barracksLevel: 1
   },
 
@@ -742,7 +742,7 @@ export const UNIT_CONFIGS: Record<string, UnitConfig> = {
     defense: 90,
     speed: 8,
     cost: { gold: 9000 },
-    icon: '💀',
+    icon: '👑',
     description: '统御亡灵的终极Boss，掌握死亡法则',
     category: 'monster',
     isBoss: true
@@ -783,26 +783,28 @@ export function getBossUnits(): UnitConfig[] {
 }
 
 // ========== 攻击范围规则 ==========
-// 近战 1 格 / 英雄类 2 格 / 弓箭 3 格 / 攻城 5 格 / 法师 6 格
+// 近战 1 格 / 冲锋与大型怪 2 格 / 弓弩 3 格 / 法师 4 格 / 攻城器械 5 格
 export const ATTACK_RANGES: Record<string, number> = {
   // 近战 1 格
   pikeman: 1, pikeman_2: 1, pikeman_3: 1,
   Swordsman: 1, Swordsman_2: 1, Swordsman_3: 1,
   Goblin: 1, Orc: 1, Wolf: 1, Skeleton: 1, Zombie: 1,
   Vampire: 1, Bandit: 1, Bear: 1, Spider: 1, Minotaur: 1, Werewolf: 1, Troll: 1,
-  Hydra: 1, Basilisk: 1, Ogre: 1, Cerberus: 1,
+  Hydra: 2, Basilisk: 1, Ogre: 1, Cerberus: 1,
   // 英雄类（骑兵/飞行/冲锋）2 格
   Griffin: 2, Griffin_2: 2, Griffin_3: 2,
   Cavalier: 2, Angel: 2, ShadowKnight: 2, DeathKnight: 2,
   Phoenix: 2, Chimera: 2, Wyvern: 2, Dragon: 2, BossRedDragon: 2, BossDemonLord: 2,
   // 弓箭 3 格
-  archer: 3, archer_2: 3, archer_3: 3, Medusa: 3,
+  archer: 3, archer_2: 3, archer_3: 4, Ghost: 3,
+  // 法师与特殊远程 4 格
+  Priest: 4, Necromancer: 4, Lich: 4, Witch: 4, Medusa: 4, Cyclops: 4, BossLichKing: 4,
   // 攻城 5 格
-  Golem: 5, Cyclops: 5,
+  Golem: 1,
   // 攻城机器（投石车/弩车远程 5 格，攻城塔近战 1 格）
   siege_catapult: 5, siege_ballista: 5, siege_siegeTower: 1,
-  // 法师 6 格
-  Priest: 6, Necromancer: 6, Lich: 6, Witch: 6, Demon: 6, Ghost: 6, BossLichKing: 6
+  // 恶魔以中距离火焰攻击
+  Demon: 3
 }
 
 // 获取兵种攻击范围（格数），未配置默认为近战 1 格
@@ -813,8 +815,8 @@ export function getAttackRange(unitType: string): number {
 // 获取兵种攻击范围类别
 export function getAttackRangeClass(unitType: string): 'melee' | 'hero' | 'archer' | 'siege' | 'mage' {
   const r = ATTACK_RANGES[unitType]
-  if (r === 6) return 'mage'
   if (r === 5) return 'siege'
+  if (r === 4) return 'mage'
   if (r === 3) return 'archer'
   if (r === 2) return 'hero'
   return 'melee'

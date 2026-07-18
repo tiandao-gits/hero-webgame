@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useMemo } from 'react'
 import { useBattleStore, GRID_WIDTH, GRID_HEIGHT } from '../../stores/battleStore'
-import { UNIT_CONFIGS, getAttackRange, getAttackRangeClass } from '../../game/config/units'
+import { UNIT_CONFIGS, getAttackRange, getAttackRangeClass, getUnitUpgradeLevel } from '../../game/config/units'
 
 const CELL_SIZE = 56
 const DRAG_THRESHOLD = 4
@@ -373,11 +373,11 @@ export function BattleGrid() {
           })
         )}
 
-        {/* 野战障碍物（纯视觉，不阻挡移动） */}
+        {/* 野战障碍物（真实占位，移动范围会自动绕行） */}
         {obstacles.map((obs, i) => (
           <div
             key={`obs-${i}`}
-            className="absolute flex items-center justify-center pointer-events-none"
+            className="absolute flex items-center justify-center pointer-events-none bg-black/10 ring-1 ring-stone-700/30 rounded-sm"
             style={{
               left: obs.position.x * CELL_SIZE,
               top: obs.position.y * CELL_SIZE,
@@ -435,6 +435,7 @@ export function BattleGrid() {
           const isAttackable = attackableSet.has(unit.id)
           const hpPercent = (unit.currentHp / unit.maxHp) * 100
           const isPlayer = unit.side === 'player'
+          const upgradeLevel = unit.isHero ? 1 : getUnitUpgradeLevel(unit.unitType)
 
           return (
             <div
@@ -477,6 +478,11 @@ export function BattleGrid() {
                     ? 'drop-shadow-[0_0_6px_rgba(59,130,246,0.9)]'
                     : 'drop-shadow-[0_0_6px_rgba(239,68,68,0.9)]'
                 }`}
+                style={upgradeLevel >= 3
+                  ? { filter: 'sepia(1) saturate(3) hue-rotate(330deg) drop-shadow(0 0 5px #fb923c)' }
+                  : upgradeLevel === 2
+                    ? { filter: 'sepia(1) saturate(3) hue-rotate(215deg) drop-shadow(0 0 4px #c084fc)' }
+                    : undefined}
               >
                 {unit.isHero ? '🦸' : (config?.icon || '👹')}
               </div>

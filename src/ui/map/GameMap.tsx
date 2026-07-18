@@ -6,10 +6,11 @@ import { generateTerrain, isPassable } from '../../game/utils/terrainUtils'
 import { MapEntityInfo } from './MapEntityInfo'
 import { NeutralTribePanel } from './NeutralTribePanel'
 import type { MapEntity, Hero } from '../../types/game'
+import { getHeroVisionRange } from '../../game/utils/gameRules'
 
 interface GameMapProps {
-  onCastleClick: () => void
-  onHeroClick: () => void
+  onCastleClick: (castleId: string) => void
+  onHeroClick: (heroId: string) => void
   onMapData?: (data: { terrainMap: any; fogOfWar: Set<string>; offset: { x: number; y: number }; containerSize: { width: number; height: number }; mapSize: number }) => void
   centerTarget?: { x: number; y: number } | null
   /** 首次英雄定位完成后回调（游戏数据+DOM已就绪） */
@@ -56,6 +57,7 @@ export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget, o
   // 细粒度 selector：每个字段独立订阅，避免无关 state 变化（如 resources/logs）触发整图重渲染
   const heroes = useGameStore(s => s.heroes)
   const castles = useGameStore(s => s.castles)
+  const factions = useGameStore(s => s.factions)
   const mapEntities = useGameStore(s => s.mapEntities)
   const selectedHero = useGameStore(s => s.selectedHero)
   const moveHero = useGameStore(s => s.moveHero)
@@ -185,13 +187,13 @@ export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget, o
   // 用玩家英雄位置签名做缓存 key，避免 heroes 数组引用变化时重算视野
   const heroPosKey = heroes
     .filter(h => h.factionId === 'player')
-    .map(h => `${h.position.x},${h.position.y}`)
+    .map(h => `${h.position.x},${h.position.y},${getHeroVisionRange(h)}`)
     .join('|')
   const { visibleSet, exploredSet } = useMemo(() => {
     const visible = new Set<string>()
-    const viewRange = 8
-    const viewRangeSq = viewRange * viewRange
     heroes.filter(h => h.factionId === 'player').forEach(hero => {
+      const viewRange = getHeroVisionRange(hero)
+      const viewRangeSq = viewRange * viewRange
       for (let dy = -viewRange; dy <= viewRange; dy++) {
         for (let dx = -viewRange; dx <= viewRange; dx++) {
           // 平方距离比较，避免 Math.sqrt
@@ -217,7 +219,9 @@ export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget, o
   // 计算视口范围（只渲染可见地块）
   const visibleRange = useMemo(() => {
     if (containerSize.width === 0 || containerSize.height === 0) {
-      return { minX: 0, maxX: activeMapSize, minY: 0, maxY: activeMapSize }
+      // 首帧尚未测得容器尺寸时不要渲染完整 80×80 地图；
+      // ResizeObserver 下一帧会给出真实视口，再只渲染可见范围。
+      return { minX: 0, maxX: 0, minY: 0, maxY: 0 }
     }
     const padding = 8
     const minX = Math.max(0, Math.floor(-offset.x / TILE_SIZE) - padding)
@@ -425,7 +429,7 @@ export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget, o
     const castle = castles.find(c => c.position.x === x && c.position.y === y)
     if (castle) {
       if (castle.owner === 'player' || castle.factionId === 'player') {
-        onCastleClick()
+        onCastleClick(castle.id)
         return
       }
       // 敌方城堡：弹出攻城说明框（必须在可移动范围内才允许攻城）
@@ -441,7 +445,7 @@ export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget, o
     const hero = heroes.find(h => h.position.x === x && h.position.y === y)
     if (hero) {
       if (hero.id === selectedHero) {
-        onHeroClick()
+        onHeroClick(hero.id)
       } else if (hero.factionId === 'player') {
         useGameStore.getState().selectHero(hero.id)
       } else if (movableRange.has(`${x}-${y}`) && selectedHero) {
@@ -550,6 +554,42 @@ export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget, o
           })
         })}
 
+        {/* 玩家当前视野内的 AI 行军轨迹；未侦察到的路径不会泄露。 */}
+        {currentLayer === 'main' && factions
+          .filter(faction => !faction.isPlayer)
+          .flatMap(faction => (faction.ai?.operations || [])
+            .filter(operation => operation.stage !== 'complete')
+            .flatMap(operation => {
+              const path = (operation.path || []).slice(-12)
+              return path.map((position, index) => ({
+                id: `${operation.id}_${index}_${position.x}_${position.y}`,
+                factionId: faction.id,
+                position,
+                isLatest: index === path.length - 1,
+                stage: operation.stage
+              }))
+            }))
+          .filter(point => visibleSet.has(`${point.position.x}-${point.position.y}`))
+          .map(point => (
+            <div
+              key={point.id}
+              className={`absolute z-[6] flex items-center justify-center pointer-events-none ${
+                point.factionId === 'enemy_1' ? 'text-red-300' : 'text-purple-300'
+              }`}
+              style={{
+                left: point.position.x * TILE_SIZE,
+                top: point.position.y * TILE_SIZE,
+                width: TILE_SIZE,
+                height: TILE_SIZE
+              }}
+              title={`AI ${point.stage}`}
+            >
+              <span className={`${point.isLatest ? 'text-lg animate-pulse' : 'text-base opacity-60'} drop-shadow-md`}>
+                {point.isLatest ? '➤' : '•'}
+              </span>
+            </div>
+          ))}
+
         {/* Castles - 玩家自己的城堡始终可见；敌方城堡仅在当前视野内显示 */}
         {currentLayer === 'main' && castles.map(castle => {
           const isPlayerCastle = castle.owner === 'player' || castle.factionId === 'player'
@@ -608,9 +648,6 @@ export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget, o
                   : 'bg-gradient-to-br from-blue-400 to-blue-600'
               }`}>
                 <span className="text-2xl">👤</span>
-              </div>
-              <div className="absolute -bottom-1 -right-1 bg-black/70 rounded-full px-1 text-xs text-yellow-400 font-bold">
-                {hero.actionPoints}
               </div>
             </div>
           )

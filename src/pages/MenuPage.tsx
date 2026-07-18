@@ -1,13 +1,11 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useGameStore } from '../stores/gameStore'
 import { useSaveStore } from '../stores/saveStore'
 import { Sword, Shield, Crown, FolderOpen } from 'lucide-react'
 import { SaveLoadPanel } from '../ui/feedback/SaveLoadPanel'
 
 export default function MenuPage() {
   const navigate = useNavigate()
-  const startNewGame = useGameStore(s => s.startNewGame)
   const slots = useSaveStore(s => s.slots)
   const [showLoad, setShowLoad] = useState(false)
 
@@ -15,8 +13,8 @@ export default function MenuPage() {
   const hasAnySave = slots.some(s => s.occupied)
 
   const handleStart = () => {
-    startNewGame()
-    navigate('/game', { state: { fromMenu: true } })
+    // 先进入带全屏进度层的游戏路由，再开始同步地图生成，避免按钮点击后长时间无反馈。
+    navigate('/game', { state: { fromMenu: true, newGame: true } })
   }
 
   const handleLoaded = () => {

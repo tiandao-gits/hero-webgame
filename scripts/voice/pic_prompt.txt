@@ -1,0 +1,785 @@
+================================================================================
+  英雄无敌式战棋游戏 · 剧情资源图片生成提示词（SDXL）
+  数据来源：docs/quest-design-report.md §2-§5
+  生成后保存路径：src/assets/images/{scenes,portraits,endings}/
+  生成工具：任意 SDXL 兼容工具（Stable Diffusion / Midjourney / 阿里通义万相 / 即梦）
+================================================================================
+
+# 通用风格说明（适用于所有图片）
+
+## 全局风格
+- 风格：中世纪奇幻 + 暗黑史诗 + 油画质感
+- 参考艺术家：Greg Rutkowski、Frank Frazetta、Boris Vallejo、Larry Elmore
+- 色调：深红、深蓝、深金为主，带戏剧性光影（伦勃朗光、火光、月光）
+- 构图：电影级广角、低视角、戏剧性构图
+- 细节：高细节、纹理丰富、史诗感
+- 比例：背景图 16:9（landscape_16_9），肖像 3:4（portrait_4_3），结局图 16:9
+
+## 通用负面提示词（所有图片共用）
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face,
+extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style,
+oversaturated, flat lighting, boring composition, empty background, simple background
+
+================================================================================
+# 第一部分：剧情场景背景图（17 张，路径 src/assets/images/scenes/）
+================================================================================
+
+--------------------------------------------------------------------------------
+[01] prologue.png — SC-0 序章「狮鹫的黎明」
+路径：src/assets/images/scenes/prologue.png
+尺寸：landscape_16_9
+用途：新游戏开始时的序章背景，加冕之夜
+--------------------------------------------------------------------------------
+Prompt:
+A grand medieval castle hall at night, a young prince being crowned, golden crown
+descending onto his head, an old regent in royal robes standing beside him, the throne
+room decorated with griffin banners and ancient heraldry, moonlight streaming through
+stained glass windows, candlelight casting dramatic shadows, the young prince's eyes
+glowing with faint starlight, epic fantasy atmosphere, oil painting style, Greg Rutkowski,
+cinematic wide shot, dramatic lighting, deep red and gold color palette, intricate details,
+high fantasy, royal ceremony, sense of destiny, atmospheric, moody
+
+中文：中世纪奇幻城堡大厅夜晚，年轻王子加冕仪式，金色王冠落下，苍老的摄政官站在身旁，
+王座大厅装饰着狮鹫旗帜和古老纹章，月光透过彩绘玻璃窗洒下，烛光投射出戏剧性阴影，
+王子眼中带微弱星辉，史诗奇幻氛围，油画风格，电影级广角镜头，戏剧性光影，深红与金色色调，
+高细节，宿命感
+
+--------------------------------------------------------------------------------
+[02] act1.png — SC-1 Act I 开启「外交奠基」
+路径：src/assets/images/scenes/act1.png
+尺寸：landscape_16_9
+用途：Act I 开启，战略地图与决议场景
+--------------------------------------------------------------------------------
+Prompt:
+A war room in a medieval castle, a large ancient map spread on a wooden table, an old
+regent pointing at the map with weathered hands, a knight commander in armor entering
+through the door with frost on his shoulders, candlelight flickering, banners of four
+factions hanging on the walls, scrolls and quills scattered, dim warm lighting, serious
+atmosphere, epic fantasy concept art, oil painting, Greg Rutkowski, cinematic composition,
+deep shadows, rich textures, medieval strategy, tense moment, anticipation
+
+中文：中世纪城堡的作战室，木桌上铺着古老地图，苍老摄政官用手指出地图位置，
+骑士团长推门进来铠甲上带着霜，烛光跳动，墙上挂着四方旗帜，桌上有卷轴和羽毛笔，
+温暖昏暗灯光，严肃氛围，史诗奇幻概念艺术，油画风格，电影级构图，深阴影，丰富纹理，
+中世纪战略，紧张期待感
+
+--------------------------------------------------------------------------------
+[03] transition_1.png — SC-T1 过渡「剑选之夜」
+路径：src/assets/images/scenes/transition_1.png
+尺寸：landscape_16_9
+用途：Act I 到 Act II 过渡，月夜阳台内心独白
+--------------------------------------------------------------------------------
+Prompt:
+A castle balcony at night, a young king in royal robe standing alone looking at the
+crescent moon, an old regent approaching with a cup of warm wine, distant fire glow
+on the eastern horizon, starry sky, deep blue and silver color palette, melancholic
+mood, cinematic wide shot, oil painting style, Greg Rutkowski, atmospheric, contemplative,
+sense of inner turmoil, moonlit fantasy, introspective moment, dramatic shadows
+
+中文：夜晚城堡阳台，年轻国王独自披着王家披风看着新月，苍老摄政官端着温酒走来，
+东方地平线有远处火光，星空，深蓝与银色色调，忧郁氛围，电影级广角镜头，油画风格，
+内省时刻，内心挣扎感，月夜奇幻，戏剧性阴影
+
+--------------------------------------------------------------------------------
+[04] transition_2.png — SC-T2 过渡「焰中往事」
+路径：src/assets/images/scenes/transition_2.png
+尺寸：landscape_16_9
+用途：碎片 ≥1 后过渡，烛火书房
+--------------------------------------------------------------------------------
+Prompt:
+A castle study room at night, an old regent staring at a glowing crystal shard on the
+table, a knight commander pushing open the door with urgent news, candles flickering,
+ancient books and scrolls on shelves, the shard emitting a faint blue glow, warm amber
+lighting mixed with cool crystal light, tense atmosphere, oil painting style, Greg Rutkowski,
+cinematic composition, dramatic contrast lighting, fantasy mystery, anticipation, intimate
+moment
+
+中文：夜晚城堡书房，苍老摄政官盯着桌上发光的水晶碎片，骑士团长推门带来紧急消息，
+烛光跳动，书架上古老书籍和卷轴，碎片发出微弱蓝光，温暖琥珀色与冰冷水晶光交织，
+紧张氛围，油画风格，电影级构图，戏剧性对比光照，奇幻悬疑，期待感，亲密时刻
+
+--------------------------------------------------------------------------------
+[05] transition_3.png — SC-T3 过渡「剑坯将成」
+路径：src/assets/images/scenes/transition_3.png
+尺寸：landscape_16_9
+用途：SC-4 完成后过渡，铸剑炉前
+--------------------------------------------------------------------------------
+Prompt:
+A grand forge inside a castle, three glowing crystal shards floating above an anvil,
+a soul light orb hovering between them, a young king standing before the forge with
+determination, an old regent and knight commander behind him, orange and red fire glow,
+sparks flying, epic fantasy atmosphere, oil painting style, Greg Rutkowski, cinematic
+wide shot, dramatic lighting, magical glow, sense of destiny, forging scene, molten
+metal light
+
+中文：城堡内的宏大师匠铺，三个发光水晶碎片漂浮在铁砧上方，中间有一个魂魄光球，
+年轻国王坚定地站在铸剑炉前，摄政官和骑士团长在他身后，橙红色火光，火花飞溅，
+史诗奇幻氛围，油画风格，电影级广角镜头，戏剧性光影，魔法光芒，宿命感，锻造场景，
+熔金属光芒
+
+--------------------------------------------------------------------------------
+[06] pre_lich.png — SC-P1 Boss 前传「沙下智者」
+路径：src/assets/images/scenes/pre_lich.png
+尺寸：landscape_16_9
+用途：巫妖前传，沙漠绿洲残塔
+--------------------------------------------------------------------------------
+Prompt:
+A desert oasis at dusk, a ruined stone tower in the background, a death knight in dark
+armor standing still staring at the tower entrance, an old desert merchant with weathered
+face pushing open a wooden door, sand dunes stretching to the horizon, warm orange sunset
+light, long shadows, melancholic atmosphere, oil painting style, Greg Rutkowski, cinematic
+wide shot, ancient ruins, sense of loss and memory, fantasy, dramatic golden hour lighting
+
+中文：黄昏沙漠绿洲，背景是残破石塔，黑暗铠甲的死亡骑士静静站着盯着塔门，
+苍老的沙漠商人推开木门，沙丘延伸至地平线，温暖橙色日落光，长长阴影，忧郁氛围，
+油画风格，电影级广角镜头，古老废墟，失落与记忆感，奇幻，戏剧性黄金时刻光照
+
+--------------------------------------------------------------------------------
+[07] pre_dragon.png — SC-P2 Boss 前传「焰主守火」
+路径：src/assets/images/scenes/pre_ddragon.png
+尺寸：landscape_16_9
+用途：龙皇前传，火山口祭坛
+--------------------------------------------------------------------------------
+Prompt:
+A volcanic crater at night, lava glowing red in the background, a hooded female envoy
+whispering to a young king, an old priest in ceremonial robes standing nearby, obsidian
+rock formations, smoke and embers rising, intense red and orange lighting, dramatic
+contrast between fire glow and dark night sky, epic fantasy atmosphere, oil painting
+style, Greg Rutkowski, cinematic composition, ancient ritual, sense of hidden truth,
+volcanic fantasy
+
+中文：夜晚火山口，背景熔岩红光，戴兜帽的女使者向年轻国王低语，老祭司穿着仪式长袍站在一旁，
+黑曜岩柱，烟雾和火星升腾，强烈红橙光照，火光与夜空戏剧性对比，史诗奇幻氛围，
+油画风格，电影级构图，古老仪式，隐藏真相感，火山奇幻
+
+--------------------------------------------------------------------------------
+[08] pre_demon.png — SC-P3 Boss 前传「辉光下的暗影」
+路径：src/assets/images/scenes/pre_demon.png
+尺寸：landscape_16_9
+用途：魔王前传，南方海雾裂隙
+--------------------------------------------------------------------------------
+Prompt:
+A misty coastal cliff at the edge of a glowing rift, a blind priest in dark robes facing
+the sea, a fisherman kneeling on the ground, ethereal whispers visualized as faint glowing
+particles in the mist, a massive dark rift crack in the ground emitting purple glow,
+mysterious atmosphere, oil painting style, Greg Rutkowski, cinematic wide shot, deep
+blue and purple color palette, otherworldly, sense of cosmic dread, fantasy mystery,
+eldritch
+
+中文：迷雾海岸悬崖在发光裂隙边缘，盲眼祭司穿黑袍面向大海，渔夫跪在地上，
+迷雾中可视化的低语如发光粒子，地面有巨大的黑暗裂缝发出紫色光芒，神秘氛围，
+油画风格，电影级广角镜头，深蓝与紫色调，异世界感，宇宙恐惧感，奇幻悬疑，
+克苏鲁式
+
+--------------------------------------------------------------------------------
+[09] boss_lich.png — SC-B1 巫妖战前
+路径：src/assets/images/scenes/boss_lich.png
+尺寸：landscape_16_9
+用途：巫妖之王战前对峙
+--------------------------------------------------------------------------------
+Prompt:
+An ancient lich king floating above a frozen throne, glowing blue eyes in a skeletal
+face, tattered dark robes flowing like smoke, holding a staff with a glowing blue crystal,
+icy mist surrounding him, frozen warriors embedded in the walls, blue and purple magical
+aura, cold and deathly atmosphere, oil painting style, Greg Rutkowski, cinematic dramatic
+low angle, epic boss encounter, undead fantasy, terrifying, regal
+
+中文：古老的巫妖之王漂浮在冰封王座之上，骷髅脸中发出蓝色双眼，破碎的黑色长袍如烟雾飘动，
+手持发光蓝色水晶法杖，周围是冰冷雾气，墙中嵌入冰封战士，蓝紫色魔法光环，
+冰冷死亡氛围，油画风格，电影级低视角戏剧性构图，史诗 Boss 战，亡灵奇幻，恐怖威严
+
+--------------------------------------------------------------------------------
+[10] boss_dragon.png — SC-B2 龙皇战前
+路径：src/assets/images/scenes/boss_dragon.png
+尺寸：landscape_16_9
+用途：赤焰龙皇战前对峙
+--------------------------------------------------------------------------------
+Prompt:
+A massive ancient red dragon perched on a volcanic throne, scales glowing like molten
+lava, eyes burning with fire, smoke billowing from nostrils, wings partially spread
+revealing glowing veins, a young warrior king standing small in the foreground holding
+a glowing sword, intense orange and red lighting, sparks and embers floating, epic
+fantasy atmosphere, oil painting style, Greg Rutkowski, cinematic extreme wide shot,
+epic boss encounter, dragon fantasy, overwhelming power
+
+中文：一头巨大的古老红龙盘踞在火山王座上，鳞片如熔岩般发光，眼睛燃烧着火焰，
+鼻孔喷出烟雾，翅膀半展露出发光血管，前景中一位年轻的战士国王持发光长剑显得渺小，
+强烈橙红色光照，火花余烬飘浮，史诗奇幻氛围，油画风格，电影级超广角镜头，
+史诗 Boss 战，巨龙奇幻，压倒性力量感
+
+--------------------------------------------------------------------------------
+[11] boss_demon.png — SC-B3 魔王战前
+路径：src/assets/images/scenes/boss_demon.png
+尺寸：landscape_16_9
+用途：深渊魔王战前对峙
+--------------------------------------------------------------------------------
+Prompt:
+A massive demonic lord emerging from a glowing purple rift, shadowy form with glowing
+eyes, demonic horns and twisted limbs, a rift crack in reality revealing a dark otherworldly
+void, a young king standing defiant with sword drawn, purple and black magical energy
+swirling, ominous atmosphere, oil painting style, Greg Rutkowski, cinematic low angle,
+epic boss encounter, demonic fantasy, lovecraftian horror, overwhelming dread
+
+中文：从发光紫色裂隙中浮现的巨大恶魔领主，影子形态带发光双眼，恶魔角和扭曲肢体，
+现实裂痕中显露出黑暗异界虚空，年轻国王持剑不屈服地站着，紫黑色魔法能量盘旋，
+不祥氛围，油画风格，电影级低视角，史诗 Boss 战，恶魔奇幻，克苏鲁恐怖，压倒性恐惧感
+
+--------------------------------------------------------------------------------
+[12] soul_abyss.png — SC-2 魂渊之门
+路径：src/assets/images/scenes/soul_abyss.png
+尺寸：landscape_16_9
+用途：地下城魂渊入口，盲眼先知
+--------------------------------------------------------------------------------
+Prompt:
+A blind prophet in tattered robes standing before a massive ancient door carved into
+the deepest underground cavern, runes glowing faintly on the door, three crystal shards
+floating around the prophet emitting cold blue light, vast underground space with stalactites
+and underground lake, mysterious atmosphere, oil painting style, Greg Rutkowski, cinematic
+wide shot, deep blue and dark tones, sense of ancient mystery, underground fantasy,
+prophecy
+
+中文：盲眼先知穿破烂长袍站在地下最深处的巨大古老门前，门上有微弱发光的符文，
+三个水晶碎片围绕先知发出冰冷蓝光，广阔的地下空间有钟乳石和地下湖，神秘氛围，
+油画风格，电影级广角镜头，深蓝与暗色调，古老神秘感，地下奇幻，预言
+
+--------------------------------------------------------------------------------
+[13] boss_emperor.png — SC-3 帝王魂魄战
+路径：src/assets/images/scenes/boss_emperor.png
+尺寸：landscape_16_9
+用途：帝王魂魄 Boss 战前
+--------------------------------------------------------------------------------
+Prompt:
+A glowing spectral king floating in an abyss of pure light, an ancient crown hovering
+above his translucent head, a massive ethereal sword manifesting from his chest, the
+soul abyss with no walls only infinite light, a young king standing below looking up,
+the old regent appearing unexpectedly at the side, golden and white pure light, transcendent
+atmosphere, oil painting style, Greg Rutkowski, cinematic dramatic composition, divine
+fantasy, revelation moment, overwhelming presence
+
+中文：在纯净光辉深渊中漂浮的发光幽灵国王，古老王冠悬在半透明头顶上方，
+巨大的虚幻剑从胸前显形，魂渊无壁只有无尽光辉，年轻国王站在下方仰望，
+摄政官意外出现在一旁，金白色纯净光辉，超越感氛围，油画风格，电影级戏剧性构图，
+神圣奇幻，启示时刻，压倒性存在感
+
+--------------------------------------------------------------------------------
+[14] regent_truth.png — SC-3.5 反转「侍从千年」
+路径：src/assets/images/scenes/regent_truth.png
+尺寸：landscape_16_9
+用途：摄政官揭露身份
+--------------------------------------------------------------------------------
+Prompt:
+An old regent kneeling before a young king in a candlelit chamber, the regent removing
+his signet ring to reveal ancient scars on his hands, tears in his eyes, the young king
+with hand on the regent's shoulder, warm candlelight, soft golden glow, emotional and
+intimate moment, oil painting style, Greg Rutkowski, cinematic close-up composition,
+revelation scene, themes of loyalty and devotion, emotional depth, sense of centuries
+of service
+
+中文：苍老摄政官在烛光房间向年轻国王跪下，摄政官取下印章戒指露出手上古老疤痕，
+眼中含泪，年轻国王把手放在摄政官肩上，温暖烛光，柔和金色光芒，情感亲密时刻，
+油画风格，电影级特写构图，揭密场景，忠诚与奉献主题，情感深度，千年侍从感
+
+--------------------------------------------------------------------------------
+[15] sword_reforge.png — SC-5 重铸仪式
+路径：src/assets/images/scenes/sword_reforge.png
+尺寸：landscape_16_9
+用途：帝王之剑重铸
+--------------------------------------------------------------------------------
+Prompt:
+A legendary sword being reforged on a magical anvil, three crystal shards merging into
+the blade, a soul light orb descending into the sword, sparks and magical energy exploding
+outward, a young king holding the hammer, an old regent reading from an ancient scroll,
+golden and white magical light, epic moment of creation, oil painting style, Greg Rutkowski,
+cinematic dramatic composition, reforging fantasy, moment of destiny, overwhelming power
+
+中文：传奇长剑在魔法铁砧上重铸，三块水晶碎片融入剑身，魂魄光球降入剑中，
+火花和魔法能量向外爆发，年轻国王持锤，苍老摄政官朗读古老卷轴，金白色魔法光芒，
+史诗创造时刻，油画风格，电影级戏剧性构图，重铸奇幻，宿命时刻，压倒性力量
+
+--------------------------------------------------------------------------------
+[16] unify.png — SC-7a 统一大陆
+路径：src/assets/images/scenes/unify.png
+尺寸：landscape_16_9
+用途：统一大陆主线开启
+--------------------------------------------------------------------------------
+Prompt:
+A young king on horseback at the head of a vast army, banners of multiple factions flying
+behind him, a sweeping view of a continent with castles and forests stretching to the
+horizon, dramatic clouds parting to reveal sunlight, sense of conquest and unity, epic
+fantasy atmosphere, oil painting style, Greg Rutkowski, cinematic extreme wide shot,
+golden hour lighting, triumphant mood, military campaign, epic scale
+
+中文：年轻国王骑马站在庞大军队前列，身后飘扬多方旗帜，俯瞰大陆城堡森林延伸至地平线，
+戏剧性云层裂开露出阳光，征服与统一感，史诗奇幻氛围，油画风格，电影级超广角镜头，
+黄金时刻光照，胜利氛围，军事远征，史诗规模
+
+--------------------------------------------------------------------------------
+[17] uprising.png — SC-7b 异军突起
+路径：src/assets/images/scenes/uprising.png
+尺寸：landscape_16_9
+用途：异界军团南下
+--------------------------------------------------------------------------------
+Prompt:
+A massive foreign invasion fleet emerging from sea mist onto a southern coast, strange
+warships with unknown heraldry, an exotic commander in foreign armor standing on the
+lead ship, mist swirling around the fleet, a young king on the cliff watching in horror,
+purple and grey color palette, ominous atmosphere, oil painting style, Greg Rutkowski,
+cinematic wide shot, sense of overwhelming threat, foreign invasion fantasy, dread
+
+中文：庞大的外来入侵舰队从海雾中浮现出现在南方海岸，奇异战船带着未知纹章，
+异国统帅穿外来铠甲站在领头船上，迷雾环绕舰队，年轻国王在悬崖上惊恐地观望，
+紫灰色调，不祥氛围，油画风格，电影级广角镜头，压倒性威胁感，外族入侵奇幻，
+恐惧感
+
+================================================================================
+# 第二部分：角色肖像（15 张，路径 src/assets/images/portraits/）
+================================================================================
+
+通用肖像风格：
+- 半身像，3:4 比例
+- 头肩构图，留出对话框空间
+- 表情生动，符合角色性格
+- 暗色背景突出主体
+- 油画质感，高细节面部
+- 角色独特视觉元素必须明确（如皇冠、法袍、龙鳞等）
+
+--------------------------------------------------------------------------------
+[18] roland.png — 罗兰（主角）
+路径：src/assets/images/portraits/roland.png
+尺寸：portrait_4_3
+--------------------------------------------------------------------------------
+Prompt:
+Portrait of a young medieval king, around 25 years old, determined expression with a
+hint of introspection, short dark blonde hair, blue eyes with faint starlight glow,
+wearing a silver crown and royal blue cape with griffin emblem, silver armor underneath,
+oil painting style, Greg Rutkowski, dramatic lighting from the side, dark background,
+noble and resolute, fantasy character portrait, detailed face, regal
+
+中文：年轻中世纪国王肖像，约 25 岁，坚定表情带一丝自省，深金色短发，
+蓝色眼睛带微弱星辉，戴银色王冠，皇家蓝披风上有狮鹫纹章，内穿银色铠甲，
+油画风格，戏剧性侧光，暗色背景，高贵坚毅，奇幻角色肖像，面部细节丰富，王者气度
+
+--------------------------------------------------------------------------------
+[19] adrian.png — 阿德里安（摄政官）
+路径：src/assets/images/portraits/adrian.png
+尺寸：portrait_4_3
+--------------------------------------------------------------------------------
+Prompt:
+Portrait of an elderly royal regent, around 70 years old, weathered face with deep
+wrinkles, long white beard, kind but tired eyes, wearing dark purple and gold ceremonial
+robes, an ancient signet ring on his finger, holding a worn leather-bound book, oil
+painting style, Greg Rutkowski, dramatic candlelight, dark background, sense of wisdom
+and centuries of service, fantasy character portrait, detailed face, dignified
+
+中文：年迈的皇家摄政官肖像，约 70 岁，风霜脸庞带深皱纹，长白胡须，
+慈祥但疲惫的眼睛，穿深紫金色仪式长袍，手指上有古老印章戒指，手持破旧皮装书，
+油画风格，戏剧性烛光，暗色背景，智慧与千年侍从感，奇幻角色肖像，面部细节丰富，庄重
+
+--------------------------------------------------------------------------------
+[20] ezl.png — 伊泽尔（骑士团长）
+路径：src/assets/images/portraits/ezl.png
+尺寸：portrait_4_3
+--------------------------------------------------------------------------------
+Prompt:
+Portrait of a medieval knight commander, around 35 years old, strong jaw, short brown
+hair, stern and loyal expression, wearing polished silver plate armor with griffin
+crest, a red cape draped over one shoulder, a scar across his cheek from past battles,
+oil painting style, Greg Rutkowski, dramatic side lighting, dark background, sense
+of duty and honor, fantasy character portrait, detailed face, military bearing
+
+中文：中世纪骑士团长肖像，约 35 岁，坚毅下颌，棕色短发，严厉忠诚表情，
+穿抛光银色板甲带狮鹫纹章，红披风搭在一肩，脸颊有昔日战斗疤痕，
+油画风格，戏剧性侧光，暗色背景，责任感与荣誉感，奇幻角色肖像，面部细节丰富，军人气质
+
+--------------------------------------------------------------------------------
+[21] lich_king.png — 巫妖之王
+路径：src/assets/images/portraits/lich_king.png
+尺寸：portrait_4_3
+--------------------------------------------------------------------------------
+Prompt:
+Portrait of an ancient lich king, skeletal face with glowing blue eye sockets, tattered
+dark purple robes flowing like smoke, a glowing blue crystal staff held in bony fingers,
+icy mist surrounding him, crown of frozen bone fragments on his head, oil painting
+style, Greg Rutkowski, eerie blue lighting, dark void background, terrifying and regal,
+fantasy character portrait, undead horror, hollow presence
+
+中文：古老巫妖之王肖像，骷髅脸，蓝色发光眼窝，破碎深紫长袍如烟雾飘动，
+骨指中握发光蓝水晶法杖，周围冰冷雾气，头顶冰封骨头碎片王冠，
+油画风格，诡异蓝色光照，黑暗虚空背景，恐怖威严，奇幻角色肖像，亡灵恐怖，空洞存在感
+
+--------------------------------------------------------------------------------
+[22] karthus.png — 卡尔萨斯（死亡骑士）
+路径：src/assets/images/portraits/karthus.png
+尺寸：portrait_4_3
+--------------------------------------------------------------------------------
+Prompt:
+Portrait of a death knight, once a noble warrior, wearing blackened armor with frost
+patterns, eyes glowing with cold blue light, face pale and gaunt with traces of former
+humanity, a tattered cloak, holding a massive two-handed sword glowing with death energy,
+oil painting style, Greg Rutkowski, cold blue and grey lighting, dark background,
+melancholic and tragic, fantasy character portrait, detailed face, sense of lost memory
+
+中文：死亡骑士肖像，曾是高贵战士，穿带霜纹的黑色铠甲，眼睛发冷蓝光，
+脸色苍白消瘦带有昔日人性痕迹，破碎披风，持双手巨剑带死亡能量光芒，
+油画风格，冷蓝灰色光照，暗色背景，忧郁悲剧感，奇幻角色肖像，面部细节丰富，失落记忆感
+
+--------------------------------------------------------------------------------
+[23] dragon_emperor.png — 赤焰龙皇
+路径：src/assets/images/portraits/dragon_emperor.png
+尺寸：portrait_4_3
+--------------------------------------------------------------------------------
+Prompt:
+Portrait of an ancient red dragon emperor, massive dragon head with glowing molten scales,
+eyes burning like furnaces, smoke curling from nostrils, sharp horns curving backward,
+a hint of sadness behind the arrogance, scales glowing with internal fire, oil painting
+style, Greg Rutkowski, dramatic orange and red lighting from below, dark smoky background,
+majestic and terrifying, fantasy character portrait, dragon lore, epic
+
+中文：古老赤焰龙皇肖像，巨大龙头带发光熔岩鳞片，眼睛如熔炉燃烧，
+鼻孔卷曲烟雾，尖角向后弯曲，傲慢背后隐藏悲伤，鳞片内部火焰发光，
+油画风格，戏剧性橙红色底光，黑暗烟雾背景，威严恐怖，奇幻角色肖像，巨龙设定，史诗感
+
+--------------------------------------------------------------------------------
+[24] vera.png — 薇拉（暗影女王）
+路径：src/assets/images/portraits/vera.png
+尺寸：portrait_4_3
+--------------------------------------------------------------------------------
+Prompt:
+Portrait of a young shadow queen, around 30 years old, long dark hair with silver streaks,
+pale skin, violet eyes filled with hidden sorrow and determination, wearing a black
+and silver gown with dragon scale shoulders, a small dragon emblem pendant, subtle
+makeup, oil painting style, Greg Rutkowski, dramatic side lighting, dark background,
+regal and tragic, fantasy character portrait, detailed face, complex emotions
+
+中文：年轻暗影女王肖像，约 30 岁，深色长发带银色发缕，苍白皮肤，
+紫色眼睛充满隐藏悲伤与决心，穿黑银色长袍带龙鳞肩饰，胸前小龙纹章坠饰，淡妆，
+油画风格，戏剧性侧光，暗色背景，威严悲剧感，奇幻角色肖像，面部细节丰富，复杂情感
+
+--------------------------------------------------------------------------------
+[25] seraphim.png — 赛拉菲姆（大主教）
+路径：src/assets/images/portraits/seraphim.png
+尺寸：portrait_4_3
+--------------------------------------------------------------------------------
+Prompt:
+Portrait of a sinister archbishop, around 50 years old, gaunt face, sharp cheekbones,
+cold calculating eyes, wearing elaborate red and black ceremonial robes with dragon
+cult symbols, a tall mitre, holding a ceremonial dagger hidden in robes, oil painting
+style, Greg Rutkowski, dramatic chiaroscuro lighting, dark background, fanatical and
+dangerous, fantasy character portrait, detailed face, religious authority
+
+中文：阴险大主教肖像，约 50 岁，消瘦脸庞，尖锐颧骨，冷酷算计眼神，
+穿繁复红黑色仪式长袍带龙崇拜符号，高主教冠，长袍下藏着仪式匕首，
+油画风格，戏剧性明暗对比光照，暗色背景，狂热危险感，奇幻角色肖像，面部细节丰富，宗教权威
+
+--------------------------------------------------------------------------------
+[26] abyss_demon.png — 深渊魔王
+路径：src/assets/images/portraits/abyss_demon.png
+尺寸：portrait_4_3
+--------------------------------------------------------------------------------
+Prompt:
+Portrait of a demonic lord, shadowy form with glowing purple eyes, twisted demonic
+horns curving upward, skin like cracked obsidian with glowing lava lines, a sense of
+ancient sorrow behind the menace, swirling purple and black energy around him, oil
+painting style, Greg Rutkowski, dramatic purple lighting, dark void background,
+terrifying yet tragic, fantasy character portrait, demon lord, complex
+
+中文：恶魔领主肖像，影子形态带紫色发光双眼，扭曲恶魔角向上弯曲，
+皮肤如破碎黑曜岩带发光熔岩线，威胁背后有古老悲伤感，周围盘旋紫黑色能量，
+油画风格，戏剧性紫色光照，黑暗虚空背景，恐怖又悲剧感，奇幻角色肖像，恶魔领主，复杂
+
+--------------------------------------------------------------------------------
+[27] ignis.png — 伊格尼斯（大祭司）
+路径：src/assets/images/portraits/ignis.png
+尺寸：portrait_4_3
+--------------------------------------------------------------------------------
+Prompt:
+Portrait of a blind high priest, around 40 years old, eyes scarred shut with ritual
+scars, fanatical expression, wearing deep red ceremonial robes with abyssal cult symbols,
+a ceremonial headdress, holding a staff with a glowing purple orb, oil painting style,
+Greg Rutkowski, dramatic purple and red lighting, dark background, unsettling devotion,
+fantasy character portrait, detailed face, religious fanaticism
+
+中文：盲眼大祭司肖像，约 40 岁，眼睛有仪式疤痕闭合，狂热表情，
+穿深红色仪式长袍带深渊教团符号，仪式头饰，持发光紫色法球法杖，
+油画风格，戏剧性紫红色光照，暗色背景，令人不安的虔诚，奇幻角色肖像，面部细节丰富，
+宗教狂热
+
+--------------------------------------------------------------------------------
+[28] grim.png — 格瑞姆（流亡铸剑师）
+路径：src/assets/images/portraits/grim.png
+尺寸：portrait_4_3
+--------------------------------------------------------------------------------
+Prompt:
+Portrait of a burly exiled blacksmith, around 45 years old, rugged face with burn scars,
+thick beard, sorrowful and regretful eyes, wearing a leather apron over simple clothes,
+holding a blacksmith hammer, soot-stained hands, oil painting style, Greg Rutkowski,
+warm forge lighting, dark background, redemption seeking, fantasy character portrait,
+detailed face, working class hero
+
+中文：粗豪流亡铸剑师肖像，约 45 岁，粗犷脸庞带烧伤疤痕，浓密胡须，
+悲伤悔恨眼神，皮围裙罩在简朴衣服外，手持铁锤，煤灰染黑双手，
+油画风格，温暖锻造炉光照，暗色背景，寻求救赎，奇幻角色肖像，面部细节丰富，
+工人阶级英雄
+
+--------------------------------------------------------------------------------
+[29] emperor_soul.png — 帝王魂魄
+路径：src/assets/images/portraits/emperor_soul.png
+尺寸：portrait_4_3
+--------------------------------------------------------------------------------
+Prompt:
+Portrait of an ancient spectral king, translucent glowing form, ancient crown floating
+above his head, eyes filled with ancient wisdom and compassion, a spectral sword
+manifesting from his chest, golden and white pure light, ethereal and serene, oil
+painting style, Greg Rutkowski, divine lighting, white void background, transcendent
+and majestic, fantasy character portrait, ghost king, ancient
+
+中文：古老幽灵国王肖像，半透明发光形态，古老王冠悬于头顶，眼中充满古老智慧与慈悲，
+胸前显形虚幻长剑，金白色纯净光辉，空灵宁静，油画风格，神圣光照，白色虚空背景，
+超越感与威严，奇幻角色肖像，幽灵国王，古老
+
+--------------------------------------------------------------------------------
+[30] foreign_commander.png — 异界统帅
+路径：src/assets/images/portraits/foreign_commander.png
+尺寸：portrait_4_3
+--------------------------------------------------------------------------------
+Prompt:
+Portrait of a foreign military commander, around 40 years old, exotic features with
+high cheekbones, cold and determined eyes, wearing unfamiliar foreign armor with strange
+heraldry, a peculiar helmet under his arm, a curved foreign sword at his side, oil
+painting style, Greg Rutkowski, dramatic lighting, dark misty background, cold and
+calculating, fantasy character portrait, detailed face, foreign invader
+
+中文：异界军事统帅肖像，约 40 岁，异国特征高颧骨，冷酷坚定眼神，
+穿陌生的外来铠甲带奇异纹章， peculiar 头盔夹在臂下，腰间弯刀，
+油画风格，戏剧性光照，黑暗迷雾背景，冷酷算计感，奇幻角色肖像，面部细节丰富，
+外来入侵者
+
+--------------------------------------------------------------------------------
+[31] blind_prophet.png — 盲眼先知
+路径：src/assets/images/portraits/blind_prophet.png
+尺寸：portrait_4_3
+--------------------------------------------------------------------------------
+Prompt:
+Portrait of an ancient blind prophetess, around 60 years old, weathered face, eyes
+covered with a white blindfold, long grey hair flowing, wearing tattered grey robes
+with mystical symbols, holding a wooden staff with carved runes, mysterious smile, oil
+painting style, Greg Rutkowski, soft mystical lighting, dark background, enigmatic and
+wise, fantasy character portrait, detailed face, oracle
+
+中文：古老盲眼女先知肖像，约 60 岁，风霜脸庞，眼睛覆白色眼带，
+长灰发飘动，穿破烂灰色长袍带神秘符号，持刻符文木杖，神秘微笑，
+油画风格，柔和神秘光照，暗色背景，神秘智慧感，奇幻角色肖像，面部细节丰富，神谕者
+
+--------------------------------------------------------------------------------
+[32] caravan_leader.png — 沙下商队领队
+路径：src/assets/images/portraits/caravan_leader.png
+尺寸：portrait_4_3
+--------------------------------------------------------------------------------
+Prompt:
+Portrait of a desert caravan leader, around 45 years old, weathered tanned face, thick
+black beard, shrewd eyes with crow's feet, wearing a turban and desert merchant robes,
+a leather satchel across his chest, holding a brass compass, oil painting style, Greg
+Rutkowski, warm desert lighting, dark background, shrewd and worldly, fantasy character
+portrait, detailed face, merchant
+
+中文：沙漠商队领队肖像，约 45 岁，风霜黝黑脸庞，浓密黑胡须，
+精明眼睛带鱼尾纹，戴头巾穿沙漠商人长袍，胸前皮质挎包，手持黄铜指南针，
+油画风格，温暖沙漠光照，暗色背景，精明世故，奇幻角色肖像，面部细节丰富，商人
+
+================================================================================
+# 第三部分：结局图（9 张，路径 src/assets/images/endings/）
+================================================================================
+
+--------------------------------------------------------------------------------
+[33] end_monarch.png — 君主专权国家
+路径：src/assets/images/endings/end_monarch.png
+尺寸：landscape_16_9
+用途：独自荡平大陆结局
+--------------------------------------------------------------------------------
+Prompt:
+A solitary king sitting on a grand throne in an empty throne room, the emperor's sword
+across his knees, banners of all conquered factions hanging on the walls, but the room
+is empty of people, candlelight casting long shadows, a hint of melancholy in his
+posture, epic fantasy atmosphere, oil painting style, Greg Rutkowski, cinematic wide
+shot, dramatic lighting, themes of power and loneliness, dark golden tones, regal
+
+中文：孤独的国王坐在空旷王座大厅的宏大王座上，帝王之剑横放膝上，
+墙上挂着所有被征服势力的旗帜，但厅内空无一人，烛光投射长长阴影，
+姿态中带忧郁，史诗奇幻氛围，油画风格，电影级广角镜头，戏剧性光影，
+权力与孤独主题，深金色调，王者气度
+
+--------------------------------------------------------------------------------
+[34] end_republic.png — 共和国联邦
+路径：src/assets/images/endings/end_republic.png
+尺寸：landscape_16_9
+用途：同盟共治结局
+--------------------------------------------------------------------------------
+Prompt:
+A grand council chamber with multiple leaders seated around a circular table, the
+emperor's sword suspended above the table emitting soft light, banners of various
+factions hanging together in harmony, leaders of different races and nations in animated
+discussion, sunlight streaming through high windows, epic fantasy atmosphere, oil painting
+style, Greg Rutkowski, cinematic wide shot, golden hour lighting, themes of unity and
+cooperation, bright and hopeful tones
+
+中文：宏伟的议会大厅，多位领袖围坐圆桌，帝王之剑悬于桌上方发出柔和光芒，
+各方旗帜和谐地共同悬挂，不同种族和国家的领袖热烈讨论，阳光从高窗洒下，
+史诗奇幻氛围，油画风格，电影级广角镜头，黄金时刻光照，团结合作主题，
+明亮希望色调
+
+--------------------------------------------------------------------------------
+[35] end_uprising_monarch.png — 异军·君主专权
+路径：src/assets/images/endings/end_uprising_monarch.png
+尺寸：landscape_16_9
+用途：独力击败异界军团结局
+--------------------------------------------------------------------------------
+Prompt:
+A solitary king standing on a southern cliff watching the sunset over a calm sea, foreign
+warships sinking beneath the waves in the distance, broken foreign swords scattered
+on the shore, mist clearing away, a sense of victory but deep solitude, epic fantasy
+atmosphere, oil painting style, Greg Rutkowski, cinematic wide shot, dramatic golden
+sunset lighting, themes of triumph and isolation, melancholic tones
+
+中文：孤独的国王站在南方悬崖看着日落沉入平静大海，远处异国战船沉没于浪下，
+岸边散落破碎的外来剑，迷雾散去，胜利感但深度孤独，史诗奇幻氛围，
+油画风格，电影级广角镜头，戏剧性黄金日落光照，胜利与孤立主题，忧郁色调
+
+--------------------------------------------------------------------------------
+[36] end_uprising_republic.png — 异军·共和国联邦
+路径：src/assets/images/endings/end_uprising_republic.png
+尺寸：landscape_16_9
+用途：与盟友共御异军结局
+--------------------------------------------------------------------------------
+Prompt:
+Allied armies of multiple factions standing victorious on a southern beach, foreign
+invasion fleet retreating into the mist, allied leaders embracing in the foreground,
+the emperor's sword raised high catching the sunlight, banners of unity flying, mist
+clearing to reveal a bright future, epic fantasy atmosphere, oil painting style, Greg
+Rutkowski, cinematic wide shot, golden hour lighting, themes of unity and triumph,
+bright hopeful tones
+
+中文：多方盟军站在南方海滩胜利，异国入侵舰队退入迷雾，前景盟友领袖拥抱，
+帝王之剑高举捕捉阳光，团结旗帜飘扬，迷雾散去显露光明未来，史诗奇幻氛围，
+油画风格，电影级广角镜头，黄金时刻光照，团结与胜利主题，明亮希望色调
+
+--------------------------------------------------------------------------------
+[37] end_purify_mercy.png — 慈悲净化者
+路径：src/assets/images/endings/end_purify_mercy.png
+尺寸：landscape_16_9
+用途：全善路线结局
+--------------------------------------------------------------------------------
+Prompt:
+A young king holding the reforged emperor's sword with three new emblems etched into
+the blade (frost, fire, abyss), a dragon returning to a volcanic crater in the background,
+a shadow finding its place in a glowing rift, a freed lich soul ascending as light
+particles, harmonious coexistence of light and shadow, epic fantasy atmosphere, oil
+painting style, Greg Rutkowski, cinematic wide shot, soft divine lighting, themes of
+mercy and redemption, transcendent tones
+
+中文：年轻国王手持重铸的帝王之剑，剑身刻有三道新徽记（寒霜、炎核、深渊），
+背景一头龙回归火山口，影子在发光裂隙中找到位置，被释放的巫妖魂魄化为光粒子上升，
+光与影的和谐共存，史诗奇幻氛围，油画风格，电影级广角镜头，柔和神圣光照，
+慈悲与救赎主题，超越色调
+
+--------------------------------------------------------------------------------
+[38] end_refusal.png — 放剑者
+路径：src/assets/images/endings/end_refusal.png
+尺寸：landscape_16_9
+用途：放剑归隐结局
+--------------------------------------------------------------------------------
+Prompt:
+A sword left resting at the bottom of an underground abyss, water droplets falling onto
+the blade, soft moss growing around it, a distant figure walking away into darkness,
+sense of abandonment and peace, the continent healing above, a child silhouette discovering
+the sword in the distance, epic fantasy atmosphere, oil painting style, Greg Rutkowski,
+cinematic wide shot, soft mystical lighting, themes of letting go and passage of time,
+melancholic tones
+
+中文：一把剑静静躺在地下深渊之底，水滴滴落在剑身上，剑周围长出柔软苔藓，
+远处一个身影走入黑暗，放弃与平静感，大陆在上方愈合，远处一个孩子剪影发现剑，
+史诗奇幻氛围，油画风格，电影级广角镜头，柔和神秘光照，放下与时间流逝主题，忧郁色调
+
+--------------------------------------------------------------------------------
+[39] end_regent.png — 千年侍从
+路径：src/assets/images/endings/end_regent.png
+尺寸：landscape_16_9
+用途：传承守护结局
+--------------------------------------------------------------------------------
+Prompt:
+An old regent kneeling before a young king on a throne, the emperor's sword displayed
+on a pedestal beside them with both their names engraved on the hilt, the old regent
+holding the king's hand in fealty, candlelight creating a warm intimate scene, themes
+of loyalty and legacy, epic fantasy atmosphere, oil painting style, Greg Rutkowski,
+cinematic composition, warm candlelight, sense of devotion and centuries of service
+
+中文：苍老摄政官跪在王座上的年轻国王前，帝王之剑展示在旁边的台座上剑柄刻有两人名字，
+摄政官握住国王的手宣誓效忠，烛光营造温暖亲密场景，忠诚与传承主题，
+史诗奇幻氛围，油画风格，电影级构图，温暖烛光，奉献与千年侍从感
+
+--------------------------------------------------------------------------------
+[40] end_lonely.png — 孤王
+路径：src/assets/images/endings/end_lonely.png
+尺寸：landscape_16_9
+用途：冷酷铁王结局
+--------------------------------------------------------------------------------
+Prompt:
+A solitary king standing alone on a barren battlefield surrounded by fallen banners
+of all factions, the emperor's sword stuck in the ground before him, no living soul
+in sight, ravens circling overhead, grey and desolate atmosphere, themes of hollow
+victory, epic fantasy atmosphere, oil painting style, Greg Rutkowski, cinematic wide
+shot, overcast lighting, melancholic and grim tones
+
+中文：孤独的国王独自站在荒凉战场上，周围是所有势力的倒下旗帜，
+帝王之剑插在他面前的地上，视野中没有活人，乌鸦在上空盘旋，灰暗荒凉氛围，
+空洞胜利主题，史诗奇幻氛围，油画风格，电影级广角镜头，阴天光照，忧郁阴沉色调
+
+--------------------------------------------------------------------------------
+[41] end_defeat.png — 王国陷落
+路径：src/assets/images/endings/end_defeat.png
+尺寸：landscape_16_9
+用途：玩家失败结局
+--------------------------------------------------------------------------------
+Prompt:
+A burning castle at dawn, an old regent fallen at the castle gates clutching an unreforged
+sword hilt, enemy banners raised over the walls, smoke billowing into a red sky, sense
+of tragic defeat but the sword hilt glowing faintly with hope, epic fantasy atmosphere,
+oil painting style, Greg Rutkowski, cinematic wide shot, dramatic orange and grey
+lighting, themes of defeat and lingering hope, tragic tones
+
+中文：黎明时燃烧的城堡，苍老摄政官倒在城门下手握未重铸的剑柄，
+敌军旗帜升上城墙，烟雾升入红天，悲剧失败感但剑柄微弱发光带希望，
+史诗奇幻氛围，油画风格，电影级广角镜头，戏剧性橙灰色光照，失败与微弱希望主题，悲剧色调
+
+================================================================================
+# 第四部分：通用资源规格建议
+================================================================================
+
+## 推荐生成参数
+- 采样器：DPM++ 2M Karras 或 Euler a
+- 步数：30-40 步
+- CFG Scale：7-8
+- 尺寸：
+  - 背景图：1344×768 或 1536×640（16:9）
+  - 肖像：768×1024 或 832×1216（3:4）
+  - 结局图：1344×768 或 1536×640（16:9）
+
+## 后处理建议
+- 所有图片生成后，建议在 Photoshop 或 GIMP 中：
+  1. 调整对比度（+10）和饱和度（-5）以匹配暗色调
+  2. 添加轻微 vignette（暗角）增强电影感
+  3. 输出 PNG 格式（无损），保持透明背景仅用于角色肖像
+
+## 命名规范
+- 文件名严格遵循 resource-manifest.json 中的 key，扩展名为 .png
+- 中文文件名禁止使用（避免跨平台兼容问题）
+- 角色肖像文件名与 characterId 一致
+
+================================================================================
+# 文件统计
+================================================================================
+- 剧情场景背景图：17 张
+- 角色肖像：15 张
+- 结局图：9 张
+- 总计：41 张图片
+
+================================================================================

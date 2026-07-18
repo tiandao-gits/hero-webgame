@@ -113,7 +113,8 @@ export function findPath(
   terrain: TerrainType[][],
   from: { x: number; y: number },
   to: { x: number; y: number },
-  maxSteps = 2000
+  maxSteps = 2000,
+  blocked?: ReadonlySet<string>
 ): { x: number; y: number }[] | null {
   const size = terrain.length
   if (to.x < 0 || to.x >= size || to.y < 0 || to.y >= size) return null
@@ -170,6 +171,9 @@ export function findPath(
       if (nx < 0 || nx >= size || ny < 0 || ny >= size) continue
       const k = key(nx, ny)
       if (visited[k]) continue
+      // 英雄、建筑和地图物体都是真实占位。目标格仍允许被探索，
+      // 这样资源拾取/交战等交互可以在路径末端触发，但路径不能穿过它们。
+      if (!(nx === goal.x && ny === goal.y) && blocked?.has(`${nx}-${ny}`)) continue
       // 起点已踩，允许探索；非终点目标格必须可通行
       if (!(nx === goal.x && ny === goal.y) && !isPassable(terrain[ny][nx])) continue
       visited[k] = 1
@@ -234,10 +238,14 @@ export function reachableCount(
 export function findNearestPassable(
   terrain: TerrainType[][],
   center: { x: number; y: number },
-  maxRadius = 15
+  maxRadius = 15,
+  blocked?: ReadonlySet<string>
 ): { x: number; y: number } | null {
   const size = terrain.length
-  if (center.x >= 0 && center.x < size && center.y >= 0 && center.y < size && isPassable(terrain[center.y][center.x])) {
+  const isAvailable = (x: number, y: number) =>
+    x >= 0 && x < size && y >= 0 && y < size &&
+    isPassable(terrain[y][x]) && !blocked?.has(`${x}-${y}`)
+  if (isAvailable(center.x, center.y)) {
     return { x: center.x, y: center.y }
   }
   for (let r = 1; r <= maxRadius; r++) {
@@ -246,7 +254,7 @@ export function findNearestPassable(
         if (Math.abs(dx) !== r && Math.abs(dy) !== r) continue
         const nx = center.x + dx
         const ny = center.y + dy
-        if (nx >= 0 && nx < size && ny >= 0 && ny < size && isPassable(terrain[ny][nx])) {
+        if (isAvailable(nx, ny)) {
           return { x: nx, y: ny }
         }
       }
