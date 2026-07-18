@@ -288,6 +288,8 @@ export interface Faction {
   heroes: string[]
   diplomacyStatus: Record<string, DiplomacyStatus> // 与其他派系的关系
   peaceTurns: Record<string, number> // 停战剩余回合（求和后30回合不能宣战）
+  // 玩家派对对外交任务的进度：key=目标势力id，value=已完成任务数（也即可进行的下一个任务索引）
+  missionProgress?: Record<string, number>
 }
 
 export interface GameState {
