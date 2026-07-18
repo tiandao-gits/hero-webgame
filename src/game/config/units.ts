@@ -676,6 +676,50 @@ export const UNIT_CONFIGS: Record<string, UnitConfig> = {
     category: 'monster'
   },
 
+  // ========== 攻城机器（普通部队单位，可编入英雄队伍参战） ==========
+  siege_catapult: {
+    id: 'siege_catapult',
+    name: '投石车',
+    hp: 40,
+    attack: 50,
+    defense: 10,
+    speed: 3,
+    cost: { gold: 1000, resources: { wood: 10, ore: 5 } },
+    icon: '🪨',
+    description: '攻城机器，远程攻击城墙/城门，对结构体伤害×2',
+    category: 'faction',
+    basic: true,
+    barracksLevel: 1
+  },
+  siege_ballista: {
+    id: 'siege_ballista',
+    name: '弩车',
+    hp: 35,
+    attack: 35,
+    defense: 8,
+    speed: 4,
+    cost: { gold: 1500, resources: { wood: 8, ore: 8 } },
+    icon: '🏹',
+    description: '攻城机器，远程攻击，射速较快',
+    category: 'faction',
+    basic: true,
+    barracksLevel: 1
+  },
+  siege_siegeTower: {
+    id: 'siege_siegeTower',
+    name: '攻城塔',
+    hp: 80,
+    attack: 20,
+    defense: 20,
+    speed: 2,
+    cost: { gold: 2000, resources: { wood: 15, ore: 3 } },
+    icon: '🏰',
+    description: '攻城机器，高血量近战，可掩护部队靠近城墙',
+    category: 'faction',
+    basic: true,
+    barracksLevel: 1
+  },
+
   // ========== 三大终极 Boss ==========
   BossRedDragon: {
     id: 'bossreddragon',
@@ -755,6 +799,8 @@ export const ATTACK_RANGES: Record<string, number> = {
   archer: 3, archer_2: 3, archer_3: 3, Medusa: 3,
   // 攻城 5 格
   Golem: 5, Cyclops: 5,
+  // 攻城机器（投石车/弩车远程 5 格，攻城塔近战 1 格）
+  siege_catapult: 5, siege_ballista: 5, siege_siegeTower: 1,
   // 法师 6 格
   Priest: 6, Necromancer: 6, Lich: 6, Witch: 6, Demon: 6, Ghost: 6, BossLichKing: 6
 }

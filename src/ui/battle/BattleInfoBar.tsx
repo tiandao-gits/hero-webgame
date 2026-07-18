@@ -7,6 +7,8 @@ export function BattleInfoBar() {
   const units = useBattleStore(s => s.units)
   const heroes = useGameStore(s => s.heroes)
   const selectedHero = useGameStore(s => s.selectedHero)
+  const battleType = useBattleStore(s => s.battleType)
+  const siegeStructures = useBattleStore(s => s.siegeStructures)
 
   const playerUnits = units.filter(u => u.side === 'player')
   const enemyUnits = units.filter(u => u.side === 'enemy')
@@ -16,6 +18,15 @@ export function BattleInfoBar() {
     <div className="h-28 bg-gradient-to-t from-medieval-dark to-stone-900 border-b-2 border-medieval-gold flex items-stretch">
       {/* Player units */}
       <div className="flex-1 p-2 border-r border-medieval-gold/30">
+        {battleType === 'siege' ? (
+          <div className="inline-block bg-red-900/60 border border-red-500/50 rounded px-1.5 py-0.5 text-[10px] text-red-200 font-bold mb-1">
+            ⚔️ 攻城战
+          </div>
+        ) : (
+          <div className="inline-block bg-stone-700/60 border border-stone-500/50 rounded px-1.5 py-0.5 text-[10px] text-stone-200 mb-1">
+            野战
+          </div>
+        )}
         <div className="text-medieval-gold font-medieval text-xs mb-1">我方部队</div>
         <div className="flex gap-2 overflow-x-auto">
           {playerUnits.map(unit => {
@@ -80,6 +91,26 @@ export function BattleInfoBar() {
       {/* Enemy units */}
       <div className="flex-1 p-2">
         <div className="text-medieval-gold font-medieval text-xs mb-1">敌方部队</div>
+        {battleType === 'siege' && (() => {
+          const gates = siegeStructures.filter(s => s.type === 'gate')
+          const totalHp = gates.reduce((sum, s) => sum + s.hp, 0)
+          const totalMax = gates.reduce((sum, s) => sum + s.maxHp, 0)
+          const pct = totalMax > 0 ? (totalHp / totalMax) * 100 : 0
+          return (
+            <div className="mb-1">
+              <div className="flex justify-between text-[10px] text-medieval-parchment mb-0.5">
+                <span>🚪 城门 HP</span>
+                <span>{Math.ceil(totalHp)}/{Math.ceil(totalMax)}</span>
+              </div>
+              <div className="h-2 bg-black/50 rounded">
+                <div
+                  className={`h-full rounded ${pct > 50 ? 'bg-stone-400' : pct > 10 ? 'bg-yellow-600' : 'bg-red-600'}`}
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+            </div>
+          )
+        })()}
         <div className="flex gap-2 overflow-x-auto">
           {enemyUnits.map(unit => {
             const config = unit.isHero ? null : UNIT_CONFIGS[unit.unitType]

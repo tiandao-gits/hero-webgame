@@ -9,6 +9,21 @@ const DRAG_THRESHOLD = 4
 const BOARD_W = GRID_WIDTH * CELL_SIZE
 const BOARD_H = GRID_HEIGHT * CELL_SIZE
 
+// 野战区域背景色
+const REGION_BG: Record<string, string> = {
+  grass: 'rgba(40,60,30,0.45)',
+  forest: 'rgba(20,50,20,0.5)',
+  desert: 'rgba(120,90,40,0.4)',
+  mountain: 'rgba(70,60,55,0.5)',
+  snow: 'rgba(200,210,220,0.4)',
+  cave: 'rgba(30,25,35,0.6)',
+  crypt: 'rgba(50,30,60,0.55)'
+}
+// 障碍物图标
+const OBSTACLE_ICON: Record<string, string> = {
+  rock: '🪨', tree: '🌲', bush: '🌿', stump: '🪵', log: '🪵'
+}
+
 export function BattleGrid() {
   // 细粒度 selector，避免无关字段（logs 等）变化触发重渲染
   const units = useBattleStore(s => s.units)
@@ -23,6 +38,15 @@ export function BattleGrid() {
   const attackUnit = useBattleStore(s => s.attackUnit)
   const selectUnit = useBattleStore(s => s.selectUnit)
   const setActionMode = useBattleStore(s => s.setActionMode)
+  const battleType = useBattleStore(s => s.battleType)
+  const region = useBattleStore(s => s.region)
+  const obstacles = useBattleStore(s => s.obstacles)
+  const siegeStructures = useBattleStore(s => s.siegeStructures)
+  const attackableStructureIds = useBattleStore(s => s.attackableStructureIds)
+  const attackSiegeStructure = useBattleStore(s => s.attackSiegeStructure)
+  const pendingActiveSkill = useBattleStore(s => s.pendingActiveSkill)
+  const castActiveSkill = useBattleStore(s => s.castActiveSkill)
+  const cancelActiveSkillTargeting = useBattleStore(s => s.cancelActiveSkillTargeting)
 
   // 拖动相关
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -111,6 +135,17 @@ export function BattleGrid() {
     }
   }, [offset])
 
+  // ESC 键取消主动技能目标选择
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && useBattleStore.getState().pendingActiveSkill) {
+        cancelActiveSkillTargeting()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [cancelActiveSkillTargeting])
+
   const applyOffset = (x: number, y: number) => {
     liveOffsetRef.current = { x, y }
     if (contentRef.current) {
@@ -195,6 +230,18 @@ export function BattleGrid() {
     if (hasDraggedRef.current) return
     if (!isPlayerTurn || !currentUnit) return
 
+    // 0. 主动技能目标选择优先：点击合法目标 → 释放；点击其他位置 → 取消
+    const pending = useBattleStore.getState().pendingActiveSkill
+    if (pending) {
+      const targetUnit = units.find(u => u.position.x === x && u.position.y === y)
+      if (targetUnit && pending.validTargetIds.includes(targetUnit.id)) {
+        castActiveSkill(pending.casterId, pending.skillId, targetUnit.id)
+      } else {
+        cancelActiveSkillTargeting()
+      }
+      return
+    }
+
     const targetUnit = units.find(u => u.position.x === x && u.position.y === y)
 
     // 1. 点到敌方单位且在攻击范围内 → 攻击（必须未攻击过）
@@ -229,6 +276,17 @@ export function BattleGrid() {
           拖动查看战场 · 绿格移动 · 红格攻击
         </div>
       </div>
+
+      {/* 主动技能目标选择提示（悬浮显示） */}
+      {pendingActiveSkill && (
+        <div className="absolute top-12 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
+          <div className="px-3 py-1 rounded bg-cyan-950/80 border-2 border-cyan-500/60 shadow-lg">
+            <span className="text-cyan-200 text-xs font-medieval">
+              点击青色高亮目标释放技能 · ESC 取消
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* 行动模式切换按钮（仅玩家回合显示） */}
       {isPlayerTurn && currentUnit && (!currentUnit.hasMoved || !currentUnit.hasAttacked) && (
@@ -277,7 +335,9 @@ export function BattleGrid() {
               'linear-gradient(rgba(120,80,40,0.08) 1px, transparent 1px),' +
               'linear-gradient(90deg, rgba(120,80,40,0.08) 1px, transparent 1px)',
             backgroundSize: `${CELL_SIZE}px ${CELL_SIZE}px`,
-            backgroundColor: 'rgba(40,30,20,0.4)'
+            backgroundColor: battleType === 'siege'
+              ? 'rgba(50,40,35,0.5)'
+              : (REGION_BG[region] || 'rgba(40,30,20,0.4)')
           }}
         />
 
@@ -313,6 +373,61 @@ export function BattleGrid() {
           })
         )}
 
+        {/* 野战障碍物（纯视觉，不阻挡移动） */}
+        {obstacles.map((obs, i) => (
+          <div
+            key={`obs-${i}`}
+            className="absolute flex items-center justify-center pointer-events-none"
+            style={{
+              left: obs.position.x * CELL_SIZE,
+              top: obs.position.y * CELL_SIZE,
+              width: CELL_SIZE,
+              height: CELL_SIZE
+            }}
+          >
+            <span className="text-2xl opacity-70">{OBSTACLE_ICON[obs.kind] || '🌿'}</span>
+          </div>
+        ))}
+
+        {/* 攻城战结构体：城墙/城门（带 HP 条，可点击攻击） */}
+        {siegeStructures.map(s => {
+          const hpPercent = (s.hp / s.maxHp) * 100
+          const isAttackable = attackableStructureIds.includes(s.id) && isPlayerTurn && currentUnit && !currentUnit.hasAttacked
+          return (
+            <div
+              key={s.id}
+              className={`absolute flex flex-col items-center justify-center ${isAttackable ? 'cursor-crosshair' : 'pointer-events-none'}`}
+              style={{
+                left: s.position.x * CELL_SIZE,
+                top: s.position.y * CELL_SIZE,
+                width: CELL_SIZE,
+                height: CELL_SIZE
+              }}
+              onClick={(e) => {
+                e.stopPropagation()
+                if (isAttackable && currentUnit) {
+                  attackSiegeStructure(currentUnit.id, s.id)
+                }
+              }}
+            >
+              <span className="text-3xl leading-none">
+                {s.destroyed ? '💥' : s.type === 'gate' ? '🚪' : '🧱'}
+              </span>
+              {!s.destroyed && (
+                <div className="absolute bottom-1 left-1 right-1 h-1.5 bg-black/60 rounded">
+                  <div
+                    className={`h-full rounded ${hpPercent > 50 ? 'bg-stone-400' : hpPercent > 25 ? 'bg-yellow-600' : 'bg-red-600'}`}
+                    style={{ width: `${hpPercent}%` }}
+                  />
+                </div>
+              )}
+              {isAttackable && (
+                <div className="absolute inset-1 border-2 border-red-500 rounded animate-pulse pointer-events-none" />
+              )}
+            </div>
+          )
+        })}
+
         {/* 单位 */}
         {units.map(unit => {
           const config = UNIT_CONFIGS[unit.unitType]
@@ -341,11 +456,23 @@ export function BattleGrid() {
               {isAttackable && isPlayerTurn && showAttack && (
                 <div className="absolute inset-1 border-2 border-red-500 rounded animate-pulse pointer-events-none" />
               )}
+              {/* 主动技能合法目标高亮（青色，区别于攻击红框） */}
+              {pendingActiveSkill?.validTargetIds.includes(unit.id) && (
+                <div className="absolute inset-1 border-2 border-cyan-400 bg-cyan-500/20 rounded animate-pulse pointer-events-none" />
+              )}
               {isCurrent && (
                 <div className="absolute inset-0 border-2 border-yellow-300 rounded pointer-events-none" />
               )}
+              {/* ★ 单位图标背景圆：浅色透明色块区分阵营（蓝=玩家 / 红=敌方） */}
               <div
-                className={`text-2xl leading-none ${
+                className={`absolute inset-1.5 rounded-full pointer-events-none ${
+                  isPlayer
+                    ? 'bg-blue-500/30 ring-2 ring-blue-400/50'
+                    : 'bg-red-500/30 ring-2 ring-red-400/50'
+                }`}
+              />
+              <div
+                className={`relative text-2xl leading-none ${
                   isPlayer
                     ? 'drop-shadow-[0_0_6px_rgba(59,130,246,0.9)]'
                     : 'drop-shadow-[0_0_6px_rgba(239,68,68,0.9)]'

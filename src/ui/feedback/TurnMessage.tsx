@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useGameStore } from '../../stores/gameStore'
-import { Coins, Swords, Handshake } from 'lucide-react'
+import { Coins, Swords, Handshake, Hammer } from 'lucide-react'
 
 const AUTO_DISMISS_MS = 5000
 
@@ -51,6 +51,7 @@ export function TurnMessage() {
       case 'resource': return <Coins className="w-4 h-4 text-yellow-400" />
       case 'ai_action': return <Swords className="w-4 h-4 text-red-400" />
       case 'diplomacy': return <Handshake className="w-4 h-4 text-blue-400" />
+      case 'construction': return <Hammer className="w-4 h-4 text-amber-400" />
       default: return null
     }
   }
@@ -60,6 +61,7 @@ export function TurnMessage() {
       case 'resource': return 'border-yellow-500/50 bg-yellow-900/20'
       case 'ai_action': return 'border-red-500/50 bg-red-900/20'
       case 'diplomacy': return 'border-blue-500/50 bg-blue-900/20'
+      case 'construction': return 'border-amber-500/50 bg-amber-900/20'
       default: return 'border-medieval-gold/50 bg-stone-900/50'
     }
   }

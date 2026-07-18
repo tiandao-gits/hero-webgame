@@ -129,7 +129,18 @@ const tributeFood = 8 * tribeLevel * tributeLevel
                   <div className="h-full bg-gradient-to-r from-emerald-500 to-green-400 rounded transition-all"
                     style={{ width: `${favor}%` }} />
                 </div>
-                {favor >= 100 && <div className="text-emerald-400 text-[10px] mt-0.5">好感度已满，可点击贿赂使其归顺</div>}
+                {/* ★ 始终显示成为附属国所需的好感阈值（100），让玩家明确目标 */}
+                <div className="text-stone-400 text-[10px] mt-0.5">
+                  好感度达到 <span className="text-emerald-300 font-bold">100</span> 可成为附属国
+                  {favor < 100 && <span className="text-stone-500">（还差 {100 - favor} 点）</span>}
+                </div>
+                {favor >= 100 && <div className="text-emerald-400 text-[10px] mt-0.5 font-bold">✦ 好感度已满，可点击贿赂使其归顺</div>}
+              </div>
+            )}
+            {/* ★ 已被其他势力附属时也提示玩家可攻打夺占 */}
+            {isOtherOwned && (
+              <div className="text-[10px] text-orange-300 bg-orange-900/30 rounded py-1 px-2">
+                该部落已被其他势力纳为附属国，攻打并获胜可夺占
               </div>
             )}
           </div>

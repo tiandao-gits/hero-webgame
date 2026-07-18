@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { X, Handshake, Gift, Flag, Heart, ScrollText } from 'lucide-react'
-import { useGameStore } from '../../stores/gameStore'
+import { useGameStore, calculateFactionPower } from '../../stores/gameStore'
 import { ui } from '../../stores/uiStore'
 import { CostDisplay, canAfford } from '../feedback/CostDisplay'
 
@@ -77,12 +77,21 @@ function generateMissions(factions: any[], playerFaction: any): DiplomacyMission
 
 export function DiplomacyPanel({ onClose }: DiplomacyPanelProps) {
   const { factions, resources, spendResources, updateFactionRelation, declareWar, makePeace, formAlliance } = useGameStore()
+  // ★ 订阅 heroes / castles：战力实时计算需要，保证外交面板显示的战力随战场变化即时更新
+  const heroes = useGameStore(s => s.heroes)
+  const castles = useGameStore(s => s.castles)
   const [logs, setLogs] = useState<DiplomacyLogEntry[]>([])
   const [cooldowns, setCooldowns] = useState<Record<string, number>>({})
 
   const playerFaction = factions.find(f => f.id === 'player')
   const otherFactions = factions.filter(f => f.id !== 'player')
   const availableMissions = generateMissions(factions, playerFaction)
+
+  // ★ 实时战力计算：基于当前 heroes + castles 计算每个势力的真实战力
+  // 此前直接读 faction.power（仅每回合 endTurn 刷新一次），导致外交面板显示滞后/偏低
+  const computePower = (factionId: string): number => {
+    return calculateFactionPower({ heroes, castles } as any, factionId)
+  }
 
   // 添加一条外交互动记录到日志区
   const addLog = (factionName: string, action: DiplomacyLogEntry['action'], result: DiplomacyLogEntry['result'], message: string) => {
@@ -154,8 +163,9 @@ export function DiplomacyPanel({ onClose }: DiplomacyPanelProps) {
     const faction = factions.find(f => f.id === factionId)
     if (!faction || !playerFaction) return
 
-    const playerPower = playerFaction.power || 0
-    const targetPower = faction.power || 0
+    // ★ 实时计算双方战力（避免使用滞后的 faction.power）
+    const myPower = computePower('player')
+    const targetPower = computePower(factionId)
     const relation = faction.relation || 0
 
     if (playerFaction.diplomacyStatus[factionId] === 'alliance') {
@@ -163,8 +173,8 @@ export function DiplomacyPanel({ onClose }: DiplomacyPanelProps) {
       return
     }
 
-    if (playerPower < targetPower * 0.8) {
-      ui.toast.error(`战力不足（${playerPower} < ${Math.floor(targetPower * 0.8)}），对方不愿结盟`)
+    if (myPower < targetPower * 0.8) {
+      ui.toast.error(`战力不足（${myPower} < ${Math.floor(targetPower * 0.8)}），对方不愿结盟`)
       addLog(faction.name, 'alliance', 'fail', `你派出使者提议结盟，但 ${faction.name} 嗤之以鼻：「你们的战力太弱，不配与我们结盟！」`)
       return
     }
@@ -176,7 +186,7 @@ export function DiplomacyPanel({ onClose }: DiplomacyPanelProps) {
 
     ui.confirm(
       '提议结盟',
-      `将与 ${faction.name} 缔结同盟。\n友好度 ${relation}（≥50）· 战力 ${playerPower}（≥${Math.floor(targetPower * 0.8)}）\n\n结盟后双方互不侵犯，可共同对抗敌人。`,
+      `将与 ${faction.name} 缔结同盟。\n友好度 ${relation}（≥50）· 战力 ${myPower}（≥${Math.floor(targetPower * 0.8)}）\n\n结盟后双方互不侵犯，可共同对抗敌人。`,
       () => {
         formAlliance('player', factionId)
         ui.toast.success(`与 ${faction.name} 正式结盟！`)
@@ -223,18 +233,19 @@ export function DiplomacyPanel({ onClose }: DiplomacyPanelProps) {
       return
     }
 
-    const playerPower = playerFaction.power || 0
-    const targetPower = faction.power || 0
+    // ★ 实时计算双方战力（避免使用滞后的 faction.power）
+    const myPower = computePower('player')
+    const targetPower = computePower(factionId)
 
-    if (playerPower <= targetPower * 1.5) {
-      ui.toast.error(`战力优势不足（${playerPower} 需 > ${Math.floor(targetPower * 1.5)}），对方拒绝求和`)
+    if (myPower <= targetPower * 1.5) {
+      ui.toast.error(`战力优势不足（${myPower} 需 > ${Math.floor(targetPower * 1.5)}），对方拒绝求和`)
       addLog(faction.name, 'peace', 'fail', `你派出使者求和，但 ${faction.name} 嘲笑道：「等你们打不过我们时再求和吧！」`)
       return
     }
 
     ui.confirm(
       '请求停战',
-      `将与 ${faction.name} 协商停战。\n你的战力 ${playerPower} > ${Math.floor(targetPower * 1.5)}（对方）\n\n停战后双方维持和平 30 回合，期间不得互相攻击。`,
+      `将与 ${faction.name} 协商停战。\n你的战力 ${myPower} > ${Math.floor(targetPower * 1.5)}（对方）\n\n停战后双方维持和平 30 回合，期间不得互相攻击。`,
       () => {
         const oldStatus = playerFaction.diplomacyStatus[factionId]
         makePeace('player', factionId)
@@ -325,7 +336,7 @@ export function DiplomacyPanel({ onClose }: DiplomacyPanelProps) {
                     </div>
                     <div className="text-right">
                       <div className="text-xs text-medieval-parchment/70">战力</div>
-                      <div className="text-base text-red-400 font-bold">{faction.power || 0}</div>
+                      <div className="text-base text-red-400 font-bold">{computePower(faction.id)}</div>
                     </div>
                   </div>
 

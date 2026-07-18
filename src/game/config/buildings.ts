@@ -13,6 +13,8 @@ export interface BuildingConfig {
   buildTurns: (level: number) => number
   icon: string
   unlockLevel?: number
+  /** 隐藏建筑（不在建筑列表显示，如城墙走独立升级区） */
+  hidden?: boolean
 }
 
 export const BUILDING_CONFIGS: Record<string, BuildingConfig> = {
@@ -53,7 +55,7 @@ export const BUILDING_CONFIGS: Record<string, BuildingConfig> = {
     production: (level) => ({
       ore: 5 * level
     }),
-    buildTurns: (level) => level + 1,
+    buildTurns: (level) => level === 1 ? 1 : level + 1,
     icon: '⛏️'
   },
   sawmill: {
@@ -73,14 +75,14 @@ export const BUILDING_CONFIGS: Record<string, BuildingConfig> = {
     production: (level) => ({
       wood: 5 * level
     }),
-    buildTurns: (level) => level + 1,
+    buildTurns: (level) => level === 1 ? 1 : level + 1,
     icon: '🪓'
   },
   tavern: {
     id: 'tavern',
     name: '酒馆',
     description: '招募英雄',
-    maxLevel: 3,
+    maxLevel: 2,
     cost: (level) => ({
       gold: 2000 * level,
       wood: 15 * level,
@@ -90,7 +92,7 @@ export const BUILDING_CONFIGS: Record<string, BuildingConfig> = {
       mercury: 0,
       food: 0
     }),
-    buildTurns: (level) => level + 2,
+    buildTurns: (level) => level === 1 ? 1 : level + 2,
     icon: '🍺'
   },
   barracks: {
@@ -107,7 +109,7 @@ export const BUILDING_CONFIGS: Record<string, BuildingConfig> = {
       mercury: 0,
       food: 0
     }),
-    buildTurns: (level) => level + 1,
+    buildTurns: (level) => level === 1 ? 1 : level + 1,
     icon: '🏛️'
   },
   smithy: {
@@ -124,14 +126,14 @@ export const BUILDING_CONFIGS: Record<string, BuildingConfig> = {
       mercury: 0,
       food: 0
     }),
-    buildTurns: (level) => level + 2,
+    buildTurns: (level) => level === 1 ? 1 : level + 2,
     icon: '🔨'
   },
   market: {
     id: 'market',
     name: '市场',
     description: '增加金币收入',
-    maxLevel: 3,
+    maxLevel: 5,
     cost: (level) => ({
       gold: 1200 * level,
       wood: 12 * level,
@@ -144,7 +146,7 @@ export const BUILDING_CONFIGS: Record<string, BuildingConfig> = {
     production: (level) => ({
       gold: 200 * level
     }),
-    buildTurns: (level) => level + 1,
+    buildTurns: (level) => level === 1 ? 1 : level + 1,
     icon: '🏪'
   },
   wall: {
@@ -162,7 +164,8 @@ export const BUILDING_CONFIGS: Record<string, BuildingConfig> = {
       food: 0
     }),
     buildTurns: (level) => level,
-    icon: '🏰'
+    icon: '🏰',
+    hidden: true
   },
   workshop: {
     id: 'workshop',
@@ -178,7 +181,7 @@ export const BUILDING_CONFIGS: Record<string, BuildingConfig> = {
       mercury: 0,
       food: 0
     }),
-    buildTurns: (level) => level + 2,
+    buildTurns: (level) => level === 1 ? 1 : level + 2,
     icon: '⚙️'
   },
   training_ground: {
@@ -195,7 +198,42 @@ export const BUILDING_CONFIGS: Record<string, BuildingConfig> = {
       mercury: 0,
       food: 0
     }),
-    buildTurns: (level) => level + 2,
+    buildTurns: (level) => level === 1 ? 1 : level + 2,
     icon: '🏫'
+  },
+  chamber_of_commerce: {
+    id: 'chamber_of_commerce',
+    name: '商会',
+    description: '按百分比提升市场金币收益，每级 +10% 市场 + 100 金币',
+    maxLevel: 5,
+    cost: (level) => ({
+      gold: 1500 * level,
+      wood: 10 * level,
+      ore: 5 * level,
+      gems: 0,
+      sulfur: 0,
+      mercury: 0,
+      food: 0
+    }),
+    production: (level) => ({ gold: 100 * level }),
+    buildTurns: (level) => level === 1 ? 1 : level + 2,
+    icon: '💼'
+  },
+  tax_office: {
+    id: 'tax_office',
+    name: '税收所',
+    description: '每回合按人口×税率产出金币，累积在城堡金库',
+    maxLevel: 5,
+    cost: (level) => ({
+      gold: 1200 * level,
+      wood: 8 * level,
+      ore: 8 * level,
+      gems: 0,
+      sulfur: 0,
+      mercury: 0,
+      food: 0
+    }),
+    buildTurns: (level) => level === 1 ? 1 : level + 1,
+    icon: '🏦'
   }
 }

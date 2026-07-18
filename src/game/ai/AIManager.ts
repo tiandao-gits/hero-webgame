@@ -88,11 +88,10 @@ export class AIManager {
     aiCastles.forEach(castle => {
       const barracks = castle.buildings.find(b => b.type === 'barracks')
       if (!barracks || barracks.level < 1) return
-      // 每回合 50% 概率招募基础兵种
-      if (Math.random() > 0.5) return
+      // ★ 每回合必定招募（原 50% 概率导致 AI 兵力增长过慢、战力显示过低）
       // 根据兵营等级招募不同兵种
       const recruitType = barracks.level >= 3 ? 'Swordsman' : barracks.level >= 2 ? 'archer' : 'pikeman'
-      const recruitCount = Math.floor(barracks.level * 3 + Math.random() * 5) + 2
+      const recruitCount = Math.floor(barracks.level * 4 + Math.random() * 6) + 3
       // 加入城堡驻军
       const existingSlot = castle.garrison.slots.find(s => s.unitType === recruitType)
       const newSlots = existingSlot
@@ -117,15 +116,25 @@ export class AIManager {
         : null
       if (!nearestCastle) return
       const distance = Math.abs(nearestCastle.position.x - hero.position.x) + Math.abs(nearestCastle.position.y - hero.position.y)
-      // 英雄距城堡较近时把驻军转为英雄军队
-      if (distance > 3) return
-      const transferableSlots = nearestCastle.garrison.slots.filter(s => s.count >= 5)
+
+      // ★ 紧急补充：英雄兵力严重不足（< 10）时无视距离从城堡空运兵力
+      // 避免 AI 英雄被打空后永远无法恢复战斗力
+      const isEmergency = armyCount < 10
+      // ★ 普通补给距离从 3 提升到 8（原 3 格太短，英雄外出探索时永远拿不到兵）
+      if (!isEmergency && distance > 8) return
+
+      // 重新读取城堡最新状态（避免闭包中旧数据）
+      const currentCastle = useGameStore.getState().castles.find(c => c.id === nearestCastle.id)
+      if (!currentCastle) return
+      const transferableSlots = currentCastle.garrison.slots.filter(s => s.count >= 5)
+      // 紧急补充时转移更多兵力
+      const maxTransferPerSlot = isEmergency ? 20 : 10
       transferableSlots.forEach(slot => {
-        const transferCount = Math.min(slot.count, 10)
+        const transferCount = Math.min(slot.count, maxTransferPerSlot)
         // 从城堡驻军扣除
-        useGameStore.getState().updateCastle(nearestCastle.id, {
+        useGameStore.getState().updateCastle(currentCastle.id, {
           garrison: {
-            slots: nearestCastle.garrison.slots.map(s =>
+            slots: currentCastle.garrison.slots.map(s =>
               s.unitType === slot.unitType ? { ...s, count: s.count - transferCount } : s
             ).filter(s => s.count > 0)
           }

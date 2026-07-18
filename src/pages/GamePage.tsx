@@ -13,6 +13,7 @@ import { ArmyTransferPanel } from '../ui/hero/ArmyTransferPanel'
 import { TurnMessage } from '../ui/feedback/TurnMessage'
 import { AITurnOverlay } from '../ui/feedback/AITurnOverlay'
 import { RecruitPrompt } from '../ui/feedback/RecruitPrompt'
+import { CastleBattlePrompt } from '../ui/map/CastleBattlePrompt'
 import { GameLoadingOverlay } from '../ui/feedback/GameLoadingOverlay'
 
 export default function GamePage() {
@@ -118,6 +119,9 @@ export default function GamePage() {
 
       {/* 中立部队招募提示 */}
       <RecruitPrompt />
+
+      {/* 城堡战斗抢夺/攻城选择提示 */}
+      <CastleBattlePrompt />
 
       {/* 加载遮罩（从菜单进入时显示，地图就绪后淡出） */}
       <GameLoadingOverlay visible={loading} />

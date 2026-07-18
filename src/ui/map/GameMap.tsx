@@ -18,11 +18,53 @@ interface GameMapProps {
 
 type TerrainType = 'grass' | 'forest' | 'mountain' | 'road' | 'water' | 'stone' | 'valley' | 'cave' | 'crypt' | 'desert' | 'snow'
 
+// 地形 → className 查找表（模块级常量，避免每次渲染重建对象）
+const TERRAIN_CLASS: Record<string, string> = {
+  forest: 'bg-emerald-800 border border-emerald-950/40',
+  mountain: 'bg-stone-600 border border-stone-700/50',
+  road: 'bg-amber-700/60 border border-amber-900/30',
+  water: 'bg-sky-800 border border-sky-950/50',
+  stone: 'bg-stone-500 border border-stone-600/40',
+  valley: 'bg-lime-800 border border-lime-950/30',
+  cave: 'bg-stone-800 border border-stone-900/50',
+  crypt: 'bg-purple-900/70 border border-purple-950/50',
+  desert: 'bg-amber-200/90 border border-amber-300/50',
+  snow: 'bg-slate-100/90 border border-slate-200/60',
+  grass: 'bg-lime-700 border border-lime-800/30'
+}
+
+// 地形图标：基于坐标的确定性伪随机，纯函数无副作用
+function getTerrainIconAt(x: number, y: number, terrain: TerrainType | undefined): string | null {
+  if (!terrain) return null
+  const rand = Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1
+  switch (terrain) {
+    case 'forest': return rand > 0.66 ? '🌲' : rand > 0.33 ? '🌳' : '🌴'
+    case 'mountain': return rand > 0.5 ? '⛰️' : '🏔️'
+    case 'stone': return '🪨'
+    case 'water': return rand > 0.7 ? '🌊' : null
+    case 'valley': return rand > 0.6 ? '🌿' : rand > 0.3 ? '🍃' : null
+    case 'cave': return rand > 0.85 ? '🦇' : null
+    case 'crypt': return rand > 0.8 ? '💀' : rand > 0.6 ? '🕯️' : null
+    case 'desert': return rand > 0.9 ? '🌵' : null
+    case 'snow': return rand > 0.9 ? '❄️' : null
+    case 'road': return null
+    default: return rand > 0.92 ? '🌼' : rand > 0.85 ? '🌷' : null
+  }
+}
+
 export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget, onReady }: GameMapProps) {
-  const {
-    heroes, castles, mapEntities, selectedHero, moveHero,
-    mapSize, currentLayer, currentDungeonId, dungeons, exploredTiles, terrain: storeTerrain
-  } = useGameStore()
+  // 细粒度 selector：每个字段独立订阅，避免无关 state 变化（如 resources/logs）触发整图重渲染
+  const heroes = useGameStore(s => s.heroes)
+  const castles = useGameStore(s => s.castles)
+  const mapEntities = useGameStore(s => s.mapEntities)
+  const selectedHero = useGameStore(s => s.selectedHero)
+  const moveHero = useGameStore(s => s.moveHero)
+  const mapSize = useGameStore(s => s.mapSize)
+  const currentLayer = useGameStore(s => s.currentLayer)
+  const currentDungeonId = useGameStore(s => s.currentDungeonId)
+  const dungeons = useGameStore(s => s.dungeons)
+  const exploredTiles = useGameStore(s => s.exploredTiles)
+  const storeTerrain = useGameStore(s => s.terrain)
   const mapRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const [offset, setOffset] = useState({ x: 0, y: 0 })
@@ -74,7 +116,31 @@ export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget, o
     return generateTerrain(mapSize || 80, false) as unknown as TerrainType[][]
   }, [storeTerrain, currentLayer, currentDungeon, currentDungeonId, mapSize])
 
+  // 预计算整张地图的 className / icon 扁平数组（仅在地形图变化时重算），
+  // 渲染循环中按 y*size+x 直接索引，避免每帧为每个地块创建新对象、调用 switch
+  const terrainClassGrid = useMemo<string[]>(() => {
+    const grid = new Array<string>(activeMapSize * activeMapSize)
+    for (let y = 0; y < activeMapSize; y++) {
+      for (let x = 0; x < activeMapSize; x++) {
+        const t = terrainMap[y]?.[x] || 'grass'
+        grid[y * activeMapSize + x] = TERRAIN_CLASS[t] || TERRAIN_CLASS.grass
+      }
+    }
+    return grid
+  }, [terrainMap, activeMapSize])
+
+  const terrainIconGrid = useMemo<(string | null)[]>(() => {
+    const grid = new Array<string | null>(activeMapSize * activeMapSize)
+    for (let y = 0; y < activeMapSize; y++) {
+      for (let x = 0; x < activeMapSize; x++) {
+        grid[y * activeMapSize + x] = getTerrainIconAt(x, y, terrainMap[y]?.[x])
+      }
+    }
+    return grid
+  }, [terrainMap, activeMapSize])
+
   // 可移动范围：基于地形的 BFS（受行动力步数限制），只高亮真正可达的格子（经典英雄无敌3行为）
+  // 优化：Uint8Array visited + 并行 TypedArray 队列 + 头指针出队，比 Set + shift() 快数倍
   const movableRange = useMemo(() => {
     const range = new Set<string>()
     if (!selectedHeroData) return range
@@ -82,22 +148,29 @@ export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget, o
     const sx = selectedHeroData.position.x
     const sy = selectedHeroData.position.y
     const size = activeMapSize
-    const visited = new Set<string>([`${sx}-${sy}`])
-    const queue: { x: number; y: number; d: number }[] = [{ x: sx, y: sy, d: 0 }]
+    const total = size * size
+    const visited = new Uint8Array(total)
+    const qX = new Int16Array(total)
+    const qY = new Int16Array(total)
+    const qD = new Int16Array(total)
+    let qHead = 0, qTail = 0
+    visited[sy * size + sx] = 1
+    qX[qTail] = sx; qY[qTail] = sy; qD[qTail] = 0; qTail++
     const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]]
-    while (queue.length > 0) {
-      const { x, y, d } = queue.shift()!
+    while (qHead < qTail) {
+      const x = qX[qHead], y = qY[qHead], d = qD[qHead]
+      qHead++
       if (d >= maxSteps) continue
-      for (const [dx, dy] of dirs) {
-        const nx = x + dx
-        const ny = y + dy
+      for (let i = 0; i < 4; i++) {
+        const nx = x + dirs[i][0]
+        const ny = y + dirs[i][1]
         if (nx < 0 || nx >= size || ny < 0 || ny >= size) continue
-        const key = `${nx}-${ny}`
-        if (visited.has(key)) continue
+        const k = ny * size + nx
+        if (visited[k]) continue
         if (!isPassable(terrainMap[ny]?.[nx] as any)) continue
-        visited.add(key)
-        range.add(key)
-        queue.push({ x: nx, y: ny, d: d + 1 })
+        visited[k] = 1
+        range.add(`${nx}-${ny}`)
+        qX[qTail] = nx; qY[qTail] = ny; qD[qTail] = d + 1; qTail++
       }
     }
     return range
@@ -414,72 +487,6 @@ export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget, o
     }
   }
 
-  // 获取地形样式（更真实的地形配色）
-  const getTerrainStyle = (x: number, y: number) => {
-    const terrain = terrainMap[y]?.[x] || 'grass'
-    const baseStyle = {
-      left: x * TILE_SIZE,
-      top: y * TILE_SIZE,
-      width: TILE_SIZE,
-      height: TILE_SIZE
-    }
-    switch (terrain) {
-      case 'forest':
-        return { ...baseStyle, className: 'bg-emerald-800 border border-emerald-950/40' }
-      case 'mountain':
-        return { ...baseStyle, className: 'bg-stone-600 border border-stone-700/50' }
-      case 'road':
-        return { ...baseStyle, className: 'bg-amber-700/60 border border-amber-900/30' }
-      case 'water':
-        return { ...baseStyle, className: 'bg-sky-800 border border-sky-950/50' }
-      case 'stone':
-        return { ...baseStyle, className: 'bg-stone-500 border border-stone-600/40' }
-      case 'valley':
-        return { ...baseStyle, className: 'bg-lime-800 border border-lime-950/30' }
-      case 'cave':
-        return { ...baseStyle, className: 'bg-stone-800 border border-stone-900/50' }
-      case 'crypt':
-        return { ...baseStyle, className: 'bg-purple-900/70 border border-purple-950/50' }
-      case 'desert':
-        return { ...baseStyle, className: 'bg-amber-200/90 border border-amber-300/50' }
-      case 'snow':
-        return { ...baseStyle, className: 'bg-slate-100/90 border border-slate-200/60' }
-      default:
-        // 草地用偏黄绿色（接近真实草地），避免过亮的纯绿
-        return { ...baseStyle, className: 'bg-lime-700 border border-lime-800/30' }
-    }
-  }
-
-  // 获取地形图标（更丰富真实）
-  const getTerrainIcon = (x: number, y: number) => {
-    const terrain = terrainMap[y]?.[x]
-    const rand = Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1
-    switch (terrain) {
-      case 'forest':
-        return rand > 0.66 ? '🌲' : rand > 0.33 ? '🌳' : '🌴'
-      case 'mountain':
-        return rand > 0.5 ? '⛰️' : '🏔️'
-      case 'stone':
-        return '🪨'
-      case 'water':
-        return rand > 0.7 ? '🌊' : null
-      case 'valley':
-        return rand > 0.6 ? '🌿' : rand > 0.3 ? '🍃' : null
-      case 'cave':
-        return rand > 0.85 ? '🦇' : null
-      case 'crypt':
-        return rand > 0.8 ? '💀' : rand > 0.6 ? '🕯️' : null
-      case 'desert':
-        return rand > 0.9 ? '🌵' : null
-      case 'snow':
-        return rand > 0.9 ? '❄️' : null
-      case 'road':
-        return null
-      default:
-        return rand > 0.92 ? '🌼' : rand > 0.85 ? '🌷' : null
-    }
-  }
-
   return (
     <div
       ref={mapRef}
@@ -514,16 +521,17 @@ export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget, o
           const y = visibleRange.minY + rowIdx
           return Array.from({ length: visibleRange.maxX - visibleRange.minX }).map((_, colIdx) => {
             const x = visibleRange.minX + colIdx
-            const terrainStyle = getTerrainStyle(x, y)
-            const terrainIcon = getTerrainIcon(x, y)
+            // 直接从预计算网格索引，避免每帧创建对象/调用 switch
+            const terrainClass = terrainClassGrid[y * activeMapSize + x] || TERRAIN_CLASS.grass
+            const terrainIcon = terrainIconGrid[y * activeMapSize + x]
             const isFogged = !fogOfWar.has(`${x}-${y}`)
             const isMovable = movableRange.has(`${x}-${y}`)
 
             return (
               <div
                 key={`${x}-${y}`}
-                className={`absolute ${terrainStyle.className}`}
-                style={terrainStyle}
+                className={`absolute ${terrainClass}`}
+                style={{ left: x * TILE_SIZE, top: y * TILE_SIZE, width: TILE_SIZE, height: TILE_SIZE }}
                 onClick={() => handleTileClick(x, y)}
               >
                 {terrainIcon && (
@@ -532,7 +540,7 @@ export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget, o
                   </div>
                 )}
                 {isMovable && !isFogged && (
-                  <div className="absolute inset-0 bg-emerald-300/15 border border-emerald-300/40 pointer-events-none" />
+                  <div className="absolute inset-0 bg-emerald-400/35 border-2 border-emerald-300/70 pointer-events-none" />
                 )}
                 {isFogged && (
                   <div className="absolute inset-0 bg-black/55 pointer-events-none" />

@@ -5,9 +5,23 @@ import { useBattleStore } from '../stores/battleStore'
 import { useGameStore } from '../stores/gameStore'
 import { calculateEquipmentBonuses } from '../game/config/items'
 import { UNIT_CONFIGS } from '../game/config/units'
+import { BattleRegion, Position } from '../types/game'
 import { BattleGrid } from '../ui/battle/BattleGrid'
 import { BattleInfoBar } from '../ui/battle/BattleInfoBar'
 import { BattleControls } from '../ui/battle/BattleControls'
+
+// 根据英雄当前地形推导野战区域配色
+function deriveBattleRegion(pos: Position): BattleRegion {
+  const terrain = useGameStore.getState().terrain
+  const t = terrain?.[pos.y]?.[pos.x] || 'grass'
+  const map: Record<string, BattleRegion> = {
+    grass: 'grass', forest: 'forest', valley: 'grass',
+    desert: 'desert', snow: 'snow',
+    mountain: 'mountain', stone: 'mountain',
+    cave: 'cave', crypt: 'crypt'
+  }
+  return map[t] || 'grass'
+}
 
 export default function BattlePage() {
   const navigate = useNavigate()
@@ -24,6 +38,9 @@ export default function BattlePage() {
   const currentLayer = useGameStore(s => s.currentLayer)
   const currentDungeonId = useGameStore(s => s.currentDungeonId)
   const currentBattleEntityId = useGameStore(s => s.currentBattleEntityId)
+  const currentBattleCastleId = useGameStore(s => s.currentBattleCastleId)
+  const castleBattleMode = useGameStore(s => s.castleBattleMode)
+  const castles = useGameStore(s => s.castles)
   const finishBattle = useGameStore(s => s.finishBattle)
   const battleRewards = useGameStore(s => s.battleRewards)
   const clearBattleRewards = useGameStore(s => s.clearBattleRewards)
@@ -39,54 +56,100 @@ export default function BattlePage() {
     const hero = heroes.find(h => h.id === selectedHero)
     if (hero) {
       const playerArmy = hero.army.slots.filter(s => s.followingHero)
-      const activeEntities = currentLayer === 'dungeon' && currentDungeonId
-        ? (dungeons.find(d => d.id === currentDungeonId)?.entities || [])
-        : mapEntities
-      const monsterEntity = activeEntities.find(e => e.id === currentBattleEntityId)
-      // 中立部落：从 originalArmy 构建敌方部队
-      // 普通怪物：保持原 [{ unitType, count }] 结构
-      let enemyArmy: { unitType: string; count: number }[]
-      if (monsterEntity && monsterEntity.type === 'neutral_tribe') {
-        enemyArmy = (monsterEntity.data.originalArmy || []).filter(
-          (s: { unitType: string; count: number }) => s.count > 0
-        )
-        if (enemyArmy.length === 0) {
-          // 部落已被攻克（无原始部队），不应进入战斗；兜底给少量守军
-          enemyArmy = [{ unitType: 'pikeman', count: 5 }]
-        }
-      } else if (monsterEntity) {
-        enemyArmy = [{ unitType: monsterEntity.data.unitType, count: monsterEntity.data.count }]
-      } else {
-        enemyArmy = [
-          { unitType: 'Goblin', count: 15 },
-          { unitType: 'Orc', count: 8 },
-          { unitType: 'Wolf', count: 10 }
-        ]
-      }
-      // 检测敌方军队中是否包含 Boss 单位
-      const bossUnitTypes = enemyArmy.filter(s => {
-        const config = UNIT_CONFIGS[s.unitType]
-        return config?.isBoss
-      }).map(s => s.unitType)
       // 玩家英雄作为战斗单位参战
       // 计算装备加成（武器攻击+暴击, 护甲防御+HP, 饰品多种属性）
       const equipBonus = calculateEquipmentBonuses(hero.equipment)
-const playerHeroData = {
-id: hero.id,
-name: hero.name,
-level: hero.level,
-hp: hero.hp + equipBonus.hp,
-maxHp: hero.maxHp + equipBonus.hp,
-attack: hero.attributes.attack + equipBonus.attack,
-defense: hero.attributes.defense + equipBonus.defense,
-speed: 8 + equipBonus.speed,
-mana: hero.mana + equipBonus.mana,
-maxMana: hero.maxMana + equipBonus.mana,
-critRate: equipBonus.critRate,
-critDamage: equipBonus.critDamage,
-skills: hero.skills
-}
-      initBattle(playerArmy, enemyArmy, playerHeroData, null, bossUnitTypes.length > 0 ? bossUnitTypes : undefined)
+      const playerHeroData = {
+        id: hero.id,
+        name: hero.name,
+        level: hero.level,
+        hp: hero.hp + equipBonus.hp,
+        maxHp: hero.maxHp + equipBonus.hp,
+        attack: hero.attributes.attack + equipBonus.attack,
+        defense: hero.attributes.defense + equipBonus.defense,
+        speed: 8 + equipBonus.speed,
+        mana: hero.mana + equipBonus.mana,
+        maxMana: hero.maxMana + equipBonus.mana,
+        critRate: equipBonus.critRate,
+        critDamage: equipBonus.critDamage,
+        skills: hero.skills
+      }
+
+      // ★ 检测攻城战 vs 野战
+      const battleCastle = currentBattleCastleId
+        ? castles.find(c => c.id === currentBattleCastleId)
+        : null
+
+      if (battleCastle) {
+        // ===== 城堡战斗：区分抢夺（野战）vs 攻城（siege） =====
+        const enemyArmy = battleCastle.garrison.slots
+          .filter(s => s.count > 0)
+          .map(s => ({ unitType: s.unitType, count: s.count }))
+        if (castleBattleMode === 'raid') {
+          // 抢夺：野战模式，无城墙，全灭驻军即胜
+          const region = deriveBattleRegion(hero.position)
+          initBattle({
+            playerArmy,
+            enemyArmy: enemyArmy.length > 0 ? enemyArmy : [{ unitType: 'pikeman', count: 5 }],
+            playerHero: playerHeroData,
+            enemyHero: null,
+            battleType: 'field',
+            region
+          })
+        } else {
+          // 攻城：siege 模式，含城墙/城门
+          initBattle({
+            playerArmy,
+            enemyArmy: enemyArmy.length > 0 ? enemyArmy : [{ unitType: 'pikeman', count: 5 }],
+            playerHero: playerHeroData,
+            enemyHero: null,
+            battleType: 'siege',
+            defenderSide: 'enemy',
+            castle: battleCastle
+          })
+        }
+      } else {
+        // ===== 野战（原逻辑） =====
+        const activeEntities = currentLayer === 'dungeon' && currentDungeonId
+          ? (dungeons.find(d => d.id === currentDungeonId)?.entities || [])
+          : mapEntities
+        const monsterEntity = activeEntities.find(e => e.id === currentBattleEntityId)
+        // 中立部落：从 originalArmy 构建敌方部队
+        // 普通怪物：保持原 [{ unitType, count }] 结构
+        let enemyArmy: { unitType: string; count: number }[]
+        if (monsterEntity && monsterEntity.type === 'neutral_tribe') {
+          enemyArmy = (monsterEntity.data.originalArmy || []).filter(
+            (s: { unitType: string; count: number }) => s.count > 0
+          )
+          if (enemyArmy.length === 0) {
+            // 部落已被攻克（无原始部队），不应进入战斗；兜底给少量守军
+            enemyArmy = [{ unitType: 'pikeman', count: 5 }]
+          }
+        } else if (monsterEntity) {
+          enemyArmy = [{ unitType: monsterEntity.data.unitType, count: monsterEntity.data.count }]
+        } else {
+          enemyArmy = [
+            { unitType: 'Goblin', count: 15 },
+            { unitType: 'Orc', count: 8 },
+            { unitType: 'Wolf', count: 10 }
+          ]
+        }
+        // 检测敌方军队中是否包含 Boss 单位
+        const bossUnitTypes = enemyArmy.filter(s => {
+          const config = UNIT_CONFIGS[s.unitType]
+          return config?.isBoss
+        }).map(s => s.unitType)
+        const region = deriveBattleRegion(hero.position)
+        initBattle({
+          playerArmy,
+          enemyArmy,
+          playerHero: playerHeroData,
+          enemyHero: null,
+          bossUnitTypes: bossUnitTypes.length > 0 ? bossUnitTypes : undefined,
+          battleType: 'field',
+          region
+        })
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -103,21 +166,24 @@ skills: hero.skills
   }, [battlePhase, result])
 
   const handleExitBattle = () => {
+    // ★ 同步清理战斗状态，再导航到大地图
+    // 修复 bug：原代码用 setTimeout(0) 延迟清理，导致导航过程中出现"空战斗界面"闪烁数秒
+    // React 18 会批处理同步状态更新和导航，确保 GamePage 直接渲染而非先闪过空 BattlePage
+    clearBattleRewards()
+    // 重置 battleStore，避免下次进入时残留 'result' 状态
+    useBattleStore.setState({
+      battlePhase: 'deploy',
+      result: null,
+      units: [],
+      turnOrder: [],
+      selectedUnit: null,
+      logs: [],
+      aiThinking: false,
+      pendingActiveSkill: null,
+      playerStalemateRounds: 0,
+      showBattleBackpack: false,
+    })
     navigate('/game')
-    // 延迟清空：先导航确保 BattlePage 卸载，再重置战斗状态和奖励
-    setTimeout(() => {
-      clearBattleRewards()
-      // 重置 battleStore，避免下次进入时残留 'result' 状态
-      useBattleStore.setState({
-        battlePhase: 'deploy',
-        result: null,
-        units: [],
-        turnOrder: [],
-        selectedUnit: null,
-        logs: [],
-        aiThinking: false,
-      })
-    }, 0)
   }
 
   const isVictory = result === 'victory'

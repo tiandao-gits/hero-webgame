@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { X, Save, FolderOpen, Trash2, Crown, Coins, Users, Castle as CastleIcon } from 'lucide-react'
-import { useSaveStore, SAVE_SLOT_COUNT } from '../../stores/saveStore'
+import { X, Save, FolderOpen, Trash2, Crown, Coins, Users, Castle as CastleIcon, RefreshCw } from 'lucide-react'
+import { useSaveStore, SAVE_SLOT_COUNT, TOTAL_SLOT_COUNT } from '../../stores/saveStore'
 import { ui } from '../../stores/uiStore'
 
 interface SaveLoadPanelProps {
@@ -14,7 +14,7 @@ interface SaveLoadPanelProps {
 }
 
 export function SaveLoadPanel({ mode, onClose, onLoaded, initialTab }: SaveLoadPanelProps) {
-  const { slots, saveToSlot, loadFromSlot, deleteSlot, refreshSlots } = useSaveStore()
+  const { slots, saveToSlot, loadFromSlot, deleteSlot, refreshSlots, isAutoSaveSlot } = useSaveStore()
   const [activeTab, setActiveTab] = useState<'save' | 'load'>(
     mode === 'both' ? (initialTab || 'save') : (mode as 'save' | 'load')
   )
@@ -25,6 +25,10 @@ export function SaveLoadPanel({ mode, onClose, onLoaded, initialTab }: SaveLoadP
   }, [refreshSlots])
 
   const handleSave = (slotIndex: number) => {
+    if (isAutoSaveSlot(slotIndex)) {
+      ui.toast.warning('自动存档槽位不可手动保存')
+      return
+    }
     const ok = saveToSlot(slotIndex)
     if (ok) {
       ui.toast.success(`已保存到存档槽位 ${slotIndex + 1}`)
@@ -40,7 +44,7 @@ export function SaveLoadPanel({ mode, onClose, onLoaded, initialTab }: SaveLoadP
     }
     const ok = loadFromSlot(slotIndex)
     if (ok) {
-      ui.toast.success(`已读取存档槽位 ${slotIndex + 1}`)
+      ui.toast.success(isAutoSaveSlot(slotIndex) ? '已读取自动存档' : `已读取存档槽位 ${slotIndex + 1}`)
       onLoaded?.()
       onClose()
     } else {
@@ -49,6 +53,10 @@ export function SaveLoadPanel({ mode, onClose, onLoaded, initialTab }: SaveLoadP
   }
 
   const handleDelete = (slotIndex: number) => {
+    if (isAutoSaveSlot(slotIndex)) {
+      ui.toast.warning('自动存档槽位不可删除')
+      return
+    }
     if (!slots[slotIndex]?.occupied) return
     ui.confirm(
       '删除存档',
@@ -77,7 +85,9 @@ export function SaveLoadPanel({ mode, onClose, onLoaded, initialTab }: SaveLoadP
             <h2 className="text-lg font-medieval text-medieval-gold">
               {effectiveMode === 'save' ? '保存游戏' : '读取存档'}
             </h2>
-            <span className="text-xs text-medieval-parchment/50">共 {SAVE_SLOT_COUNT} 个槽位</span>
+            <span className="text-xs text-medieval-parchment/50">
+              共 {SAVE_SLOT_COUNT} 个存档槽位 + 1 个自动存档
+            </span>
           </div>
           <button onClick={onClose} className="text-medieval-parchment hover:text-medieval-gold">
             <X className="w-5 h-5" />
@@ -114,23 +124,40 @@ export function SaveLoadPanel({ mode, onClose, onLoaded, initialTab }: SaveLoadP
 
         {/* Slots list */}
         <div className="flex-1 overflow-y-auto p-3 space-y-2">
-          {Array.from({ length: SAVE_SLOT_COUNT }).map((_, idx) => {
+          {Array.from({ length: TOTAL_SLOT_COUNT }).map((_, idx) => {
             const slot = slots[idx]
             const occupied = slot?.occupied
+            const isAuto = isAutoSaveSlot(idx)
             return (
               <div
                 key={idx}
-                className={`bg-stone-900/50 rounded-lg border p-3 flex items-center gap-3 ${
-                  occupied ? 'border-medieval-gold/40' : 'border-stone-700/40'
+                className={`rounded-lg border p-3 flex items-center gap-3 ${
+                  isAuto
+                    ? 'bg-amber-900/30 border-amber-500/50'
+                    : occupied
+                      ? 'bg-stone-900/50 border-medieval-gold/40'
+                      : 'bg-stone-900/50 border-stone-700/40'
                 }`}
               >
-                {/* 槽位编号 */}
-                <div className="w-10 h-10 rounded-full bg-stone-800 border border-medieval-gold/40 flex items-center justify-center text-medieval-gold font-bold text-sm">
-                  {idx + 1}
-                </div>
+                {/* 槽位编号 / 自动存档图标 */}
+                {isAuto ? (
+                  <div className="w-10 h-10 rounded-full bg-amber-800 border-2 border-amber-400 flex items-center justify-center text-amber-200" title="自动存档">
+                    <RefreshCw className="w-4 h-4" />
+                  </div>
+                ) : (
+                  <div className="w-10 h-10 rounded-full bg-stone-800 border border-medieval-gold/40 flex items-center justify-center text-medieval-gold font-bold text-sm">
+                    {idx + 1}
+                  </div>
+                )}
 
                 {/* 信息区 */}
                 <div className="flex-1 min-w-0">
+                  {isAuto && (
+                    <div className="flex items-center gap-1.5 text-xs text-amber-300 font-medieval mb-0.5">
+                      <RefreshCw className="w-3 h-3" />
+                      自动存档（每回合自动保存，只读）
+                    </div>
+                  )}
                   {occupied ? (
                     <div>
                       <div className="flex items-center gap-3 text-xs text-medieval-parchment mb-1 flex-wrap">
@@ -165,13 +192,25 @@ export function SaveLoadPanel({ mode, onClose, onLoaded, initialTab }: SaveLoadP
                       </div>
                     </div>
                   ) : (
-                    <div className="text-medieval-parchment/40 text-sm">空槽位</div>
+                    <div className="text-medieval-parchment/40 text-sm">
+                      {isAuto ? '暂无自动存档' : '空槽位'}
+                    </div>
                   )}
                 </div>
 
                 {/* 操作按钮 */}
                 <div className="flex gap-1.5">
-                  {effectiveMode === 'save' ? (
+                  {isAuto ? (
+                    // 自动存档槽位：仅显示读取按钮（玩家只能读不能存/删）
+                    <button
+                      onClick={() => handleLoad(idx)}
+                      disabled={!occupied}
+                      className="medieval-button px-3 py-1.5 text-xs flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <FolderOpen className="w-3.5 h-3.5" />
+                      读取
+                    </button>
+                  ) : effectiveMode === 'save' ? (
                     <button
                       onClick={() => handleSave(idx)}
                       className="medieval-button px-3 py-1.5 text-xs flex items-center gap-1"
@@ -189,7 +228,7 @@ export function SaveLoadPanel({ mode, onClose, onLoaded, initialTab }: SaveLoadP
                       读取
                     </button>
                   )}
-                  {occupied && (
+                  {occupied && !isAuto && (
                     <button
                       onClick={() => handleDelete(idx)}
                       className="bg-gradient-to-b from-red-700 to-red-900 text-red-100 rounded border-2 border-red-600 px-2 py-1.5 text-xs hover:from-red-600 hover:to-red-800"
@@ -207,8 +246,8 @@ export function SaveLoadPanel({ mode, onClose, onLoaded, initialTab }: SaveLoadP
         {/* Footer */}
         <div className="p-3 border-t border-medieval-gold/30 text-center text-xs text-medieval-parchment/50">
           {effectiveMode === 'save'
-            ? '提示：覆盖已有存档将丢失原存档数据'
-            : '提示：读档会覆盖当前未保存的游戏进度'}
+            ? '提示：覆盖已有存档将丢失原存档数据；自动存档槽位由系统每回合自动写入'
+            : '提示：读档会覆盖当前未保存的游戏进度；自动存档记录每回合开始时的状态'}
         </div>
       </div>
     </div>

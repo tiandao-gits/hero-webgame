@@ -45,6 +45,8 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
   const atkBuff = hero.buffs.filter(b => b.type === 'attack').reduce((s, b) => s + b.value, 0)
   const defBuff = hero.buffs.filter(b => b.type === 'defense').reduce((s, b) => s + b.value, 0)
   const actBuff = hero.buffs.filter(b => b.type === 'action').reduce((s, b) => s + b.value, 0)
+  // ★ 装备加成（武器/防具/饰品提供的属性），用于属性卡片「基础 + N」展示
+  const equipBonus = calculateEquipmentBonuses(hero.equipment)
 
   const handleEquip = (item: Item) => {
     if (hero.level < item.levelRequired) {
@@ -66,11 +68,12 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
   }
 
   // 属性卡片配置（统一渲染）
+  // ★ value=基础属性，equip=装备加成，buff=临时buff；展示为「基础 + 装备 (+buff)」
   const statCards = [
-    { label: '攻击', icon: Sword, color: 'text-red-400', value: hero.attributes.attack, buff: atkBuff },
-    { label: '防御', icon: Shield, color: 'text-blue-400', value: hero.attributes.defense, buff: defBuff },
-    { label: '法力', icon: Sparkles, color: 'text-purple-400', value: hero.attributes.mana, buff: 0 },
-    { label: '知识', icon: BookOpen, color: 'text-green-400', value: hero.attributes.knowledge, buff: 0 }
+    { label: '攻击', icon: Sword, color: 'text-red-400', value: hero.attributes.attack, equip: equipBonus.attack || 0, buff: atkBuff },
+    { label: '防御', icon: Shield, color: 'text-blue-400', value: hero.attributes.defense, equip: equipBonus.defense || 0, buff: defBuff },
+    { label: '法力', icon: Sparkles, color: 'text-purple-400', value: hero.attributes.mana, equip: 0, buff: 0 },
+    { label: '知识', icon: BookOpen, color: 'text-green-400', value: hero.attributes.knowledge, equip: 0, buff: 0 }
   ]
 
   return (
@@ -115,6 +118,12 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
               {tab.id === 'inventory' && (inventory.length + hero.potions.length) > 0 && (
                 <span className="ml-0.5 text-[10px] bg-medieval-gold/30 text-medieval-gold rounded-full px-1.5">
                   {inventory.length + hero.potions.length}
+                </span>
+              )}
+              {/* ★ 技能 tab 右侧显示可分配技能点数（绿色，区别于背包 tab 的金色） */}
+              {tab.id === 'skills' && (hero.skillPoints || 0) > 0 && (
+                <span className="ml-0.5 text-[10px] bg-emerald-500/30 text-emerald-300 rounded-full px-1.5 font-bold animate-pulse">
+                  {(hero.skillPoints || 0)}
                 </span>
               )}
             </button>
@@ -222,10 +231,20 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
                       <stat.icon className={`w-3 h-3 ${stat.color}`} />
                       <span className="text-[10px] text-medieval-parchment/80">{stat.label}</span>
                     </div>
+                    {/* ★ 属性展示：基础点 + 装备加成 + 临时buff */}
                     <div className={`text-base font-bold ${stat.color}`}>
                       {stat.value}
-                      {stat.buff > 0 && <span className="text-[10px] text-green-400 ml-0.5">+{stat.buff}</span>}
+                      {stat.equip > 0 && (
+                        <span className="text-[11px] text-yellow-300 ml-0.5 font-bold">+{stat.equip}</span>
+                      )}
+                      {stat.buff > 0 && (
+                        <span className="text-[10px] text-green-400 ml-0.5">+{stat.buff}</span>
+                      )}
                     </div>
+                    {/* 装备加成说明小字 */}
+                    {stat.equip > 0 && (
+                      <div className="text-[8px] text-yellow-300/60 mt-0.5">含装备 +{stat.equip}</div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -358,6 +377,7 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
 
           {selectedTab === 'skills' && (
             <>
+              {/* 已学习技能（按 被动/主动 分组） */}
               <div className="bg-stone-900/50 rounded-lg border border-medieval-gold/30 p-2">
                 <h3 className="text-medieval-gold font-bold mb-1.5 text-xs">已学习技能</h3>
                 {hero.skills.filter(s => s.level > 0).length === 0 ? (
@@ -367,15 +387,28 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
                     {hero.skills.filter(s => s.level > 0).map(skill => {
                       const config = SKILL_CONFIGS[skill.id]
                       if (!config) return null
+                      const isActive = config.type === 'active'
                       return (
-                        <div key={skill.id} className="flex items-center gap-2 bg-stone-800/50 rounded px-2 py-1">
+                        <div key={skill.id} className={`flex items-center gap-2 rounded px-2 py-1 ${
+                          isActive ? 'bg-purple-900/30 border border-purple-500/30' : 'bg-stone-800/50'
+                        }`}>
                           <span className="text-sm flex-shrink-0">{config.icon}</span>
                           <div className="flex-1 min-w-0">
-                            <div className="text-medieval-parchment font-bold text-[11px]">{config.name}</div>
+                            <div className="flex items-center gap-1">
+                              <span className="text-medieval-parchment font-bold text-[11px]">{config.name}</span>
+                              <span className={`text-[9px] px-1 rounded ${
+                                isActive ? 'bg-purple-600/50 text-purple-200' : 'bg-stone-700/60 text-stone-300'
+                              }`}>
+                                {isActive ? '主动' : '被动'}
+                              </span>
+                            </div>
                             <div className="text-[10px] text-medieval-parchment/70">
                               {skill.level === 1 && '基础'}
                               {skill.level === 2 && '高级'}
                               {skill.level === 3 && '专家'}
+                              {isActive && config.manaCost && config.cd && (
+                                <span className="ml-1.5 text-blue-300">· 💧{config.manaCost} · CD{config.cd}</span>
+                              )}
                             </div>
                           </div>
                           <div className="text-[10px] text-medieval-parchment/70 text-right max-w-[140px]">
@@ -388,32 +421,94 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
                 )}
               </div>
 
-              <div className="bg-stone-900/50 rounded-lg border border-medieval-gold/30 p-2">
-                <h3 className="text-medieval-gold font-bold mb-1.5 text-xs">可学习技能</h3>
-                <div className="grid grid-cols-2 gap-1">
-                  {Object.entries(SKILL_CONFIGS).map(([skillId, config]) => {
-                    const currentSkill = hero.skills.find(s => s.id === skillId)
-                    const currentLevel = currentSkill?.level || 0
-                    if (currentLevel >= 3) return null
-                    return (
-                      <button
-                        key={skillId}
-                        onClick={() => learnSkill(hero.id, skillId)}
-                        className="bg-stone-800/50 rounded border border-medieval-gold/30 p-1.5 hover:border-medieval-gold transition-colors text-left flex items-center gap-1.5"
-                      >
-                        <span className="text-sm flex-shrink-0">{config.icon}</span>
-                        <div className="flex-1 min-w-0">
-                          <div className="text-medieval-parchment font-bold text-[11px] truncate">{config.name}</div>
-                          <div className="text-[10px] text-medieval-parchment/60">
-                            {currentLevel === 0 && '学习→基础'}
-                            {currentLevel === 1 && '升级→高级'}
-                            {currentLevel === 2 && '升级→专家'}
-                          </div>
-                        </div>
-                      </button>
-                    )
-                  })}
+              {/* 可学习技能：主动技能组 */}
+              <div className="bg-stone-900/50 rounded-lg border border-purple-500/30 p-2">
+                <div className="flex items-center justify-between mb-1.5">
+                  <h3 className="text-purple-300 font-bold text-xs flex items-center gap-1.5">
+                    <span className="text-sm">✦</span>主动技能（战斗中施放）
+                  </h3>
+                  <span className={`text-[11px] font-bold ${hero.skillPoints > 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                    技能点：{hero.skillPoints || 0}
+                  </span>
                 </div>
+                <div className="grid grid-cols-2 gap-1">
+                  {Object.entries(SKILL_CONFIGS)
+                    .filter(([, c]) => c.type === 'active')
+                    .map(([skillId, config]) => {
+                      const currentSkill = hero.skills.find(s => s.id === skillId)
+                      const currentLevel = currentSkill?.level || 0
+                      if (currentLevel >= 3) return null
+                      const canLearn = (hero.skillPoints || 0) > 0
+                      return (
+                        <button
+                          key={skillId}
+                          onClick={() => canLearn && learnSkill(hero.id, skillId)}
+                          disabled={!canLearn}
+                          className={`rounded border p-1.5 transition-colors text-left flex items-center gap-1.5 ${
+                            canLearn
+                              ? 'bg-purple-900/30 border-purple-500/40 hover:border-purple-400'
+                              : 'bg-stone-900/40 border-stone-700/40 opacity-50 cursor-not-allowed'
+                          }`}
+                          title={`${config.description}\n${config.effect(currentLevel + 1)}`}
+                        >
+                          <span className="text-sm flex-shrink-0">{config.icon}</span>
+                          <div className="flex-1 min-w-0">
+                            <div className="text-purple-100 font-bold text-[11px] truncate">{config.name}</div>
+                            <div className="text-[10px] text-purple-300/70">
+                              {currentLevel === 0 && '学习→基础'}
+                              {currentLevel === 1 && '升级→高级'}
+                              {currentLevel === 2 && '升级→专家'}
+                              <span className="ml-1">💧{config.manaCost} · CD{config.cd}</span>
+                            </div>
+                          </div>
+                        </button>
+                      )
+                    })}
+                </div>
+              </div>
+
+              {/* 可学习技能：被动技能组 */}
+              <div className="bg-stone-900/50 rounded-lg border border-medieval-gold/30 p-2">
+                <h3 className="text-medieval-gold font-bold mb-1.5 text-xs flex items-center gap-1.5">
+                  <span className="text-sm">◈</span>被动技能（自动生效）
+                </h3>
+                <div className="grid grid-cols-2 gap-1">
+                  {Object.entries(SKILL_CONFIGS)
+                    .filter(([, c]) => c.type !== 'active')
+                    .map(([skillId, config]) => {
+                      const currentSkill = hero.skills.find(s => s.id === skillId)
+                      const currentLevel = currentSkill?.level || 0
+                      if (currentLevel >= 3) return null
+                      const canLearn = (hero.skillPoints || 0) > 0
+                      return (
+                        <button
+                          key={skillId}
+                          onClick={() => canLearn && learnSkill(hero.id, skillId)}
+                          disabled={!canLearn}
+                          className={`rounded border p-1.5 transition-colors text-left flex items-center gap-1.5 ${
+                            canLearn
+                              ? 'bg-stone-800/50 border-medieval-gold/30 hover:border-medieval-gold'
+                              : 'bg-stone-900/40 border-stone-700/40 opacity-50 cursor-not-allowed'
+                          }`}
+                        >
+                          <span className="text-sm flex-shrink-0">{config.icon}</span>
+                          <div className="flex-1 min-w-0">
+                            <div className="text-medieval-parchment font-bold text-[11px] truncate">{config.name}</div>
+                            <div className="text-[10px] text-medieval-parchment/60">
+                              {currentLevel === 0 && '学习→基础'}
+                              {currentLevel === 1 && '升级→高级'}
+                              {currentLevel === 2 && '升级→专家'}
+                            </div>
+                          </div>
+                        </button>
+                      )
+                    })}
+                </div>
+                {(hero.skillPoints || 0) === 0 && (
+                  <div className="text-[10px] text-medieval-parchment/40 mt-1.5 text-center">
+                    升级后获得技能点才能学习/升级技能
+                  </div>
+                )}
               </div>
             </>
           )}

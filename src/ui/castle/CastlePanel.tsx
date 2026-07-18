@@ -15,8 +15,8 @@ interface CastlePanelProps {
 }
 
 export function CastlePanel({ onClose, onOpenTransfer }: CastlePanelProps) {
-  const { castles, resources, spendResources, updateCastle, addHero, heroes, addItemToInventory, selectedHero, isHeroNearCastle, upgradeUnit, rushConstruction } = useGameStore()
-  const [selectedTab, setSelectedTab] = useState<'buildings' | 'recruit' | 'train' | 'craft' | 'garrison'>('buildings')
+  const { castles, resources, spendResources, updateCastle, addHero, heroes, addItemToInventory, selectedHero, isHeroNearCastle, upgradeUnit, rushConstruction, collectCastleGold, setTaxRate, addPendingActivity } = useGameStore()
+  const [selectedTab, setSelectedTab] = useState<'buildings' | 'recruit' | 'train' | 'craft' | 'garrison' | 'tax'>('buildings')
 
   const playerCastle = castles.find(c => c.owner === 'player')
   if (!playerCastle) return null
@@ -80,6 +80,7 @@ export function CastlePanel({ onClose, onOpenTransfer }: CastlePanelProps) {
         knowledge: 3 + Math.floor(Math.random() * 3)
       },
       skills: [{ id: 'logistics', level: 1 }],
+      skillPoints: 1,
       equipment: { weapon: null, armor: null, accessory: null },
       potions: [],
       buffs: [],
@@ -198,8 +199,13 @@ export function CastlePanel({ onClose, onOpenTransfer }: CastlePanelProps) {
       return
     }
     const newMax = playerCastle.maxWallHp + 50
-    updateCastle(playerCastle.id, { maxWallHp: newMax, wallHp: newMax })
-    ui.toast.success(`城墙升级！最大 HP ${newMax}`)
+    const newMaxPop = Math.floor(newMax / 50) * 100
+    updateCastle(playerCastle.id, {
+      maxWallHp: newMax,
+      wallHp: newMax,
+      maxPopulation: newMaxPop
+    })
+    ui.toast.success(`城墙升级！最大 HP ${newMax}，人口上限 ${newMaxPop}`)
   }
 
   return (
@@ -225,7 +231,7 @@ export function CastlePanel({ onClose, onOpenTransfer }: CastlePanelProps) {
 
         {/* Tabs */}
         <div className="flex border-b border-medieval-gold/30">
-          {(['buildings', 'recruit', 'train', 'craft', 'garrison'] as const).map(tab => (
+          {(['buildings', 'recruit', 'train', 'craft', 'garrison', 'tax'] as const).map(tab => (
             <button
               key={tab}
               onClick={() => setSelectedTab(tab)}
@@ -240,6 +246,7 @@ export function CastlePanel({ onClose, onOpenTransfer }: CastlePanelProps) {
               {tab === 'train' && '训练'}
               {tab === 'craft' && '制造'}
               {tab === 'garrison' && '驻军'}
+              {tab === 'tax' && '税收'}
             </button>
           ))}
         </div>
@@ -263,6 +270,12 @@ export function CastlePanel({ onClose, onOpenTransfer }: CastlePanelProps) {
                     <div className="text-[9px] text-blue-300/70">防御值</div>
                     <div className="text-sm text-blue-300 font-bold leading-none">{wallDefense}</div>
                     <div className="text-[8px] text-blue-300/60 mt-0.5">效率 {wallDefenseEfficiency}%</div>
+                  </div>
+                  {/* 人口徽章 */}
+                  <div className="bg-emerald-900/40 border border-emerald-500/40 rounded px-2 py-1 text-center">
+                    <div className="text-[9px] text-emerald-300/70">人口</div>
+                    <div className="text-sm text-emerald-300 font-bold leading-none">{playerCastle.population}</div>
+                    <div className="text-[8px] text-emerald-300/60 mt-0.5">/{playerCastle.maxPopulation}</div>
                   </div>
                 </div>
                 {/* HP 进度条 */}
@@ -302,7 +315,7 @@ export function CastlePanel({ onClose, onOpenTransfer }: CastlePanelProps) {
                   {/* 升级 */}
                   <div className="bg-stone-800/50 rounded p-2 border border-medieval-gold/20">
                     <div className="text-[10px] text-medieval-parchment/70 mb-1">
-                      升级 +50 最大 HP（回满）
+                      升级 +50 最大 HP（回满）· 防御 +1 · 人口上限 +100
                     </div>
                     <div className="mb-1.5">
                       <CostDisplay cost={wallUpgradeCost} resources={resources} />
@@ -341,7 +354,7 @@ export function CastlePanel({ onClose, onOpenTransfer }: CastlePanelProps) {
               )}
 
               <div className="grid grid-cols-2 gap-3">
-              {Object.values(BUILDING_CONFIGS).map(config => {
+              {Object.values(BUILDING_CONFIGS).filter(c => !c.hidden).map(config => {
                 const existingBuilding = playerCastle.buildings.find(b => b.type === config.id)
                 const currentLevel = existingBuilding?.level || 0
                 const nextLevel = currentLevel + 1
@@ -652,6 +665,8 @@ export function CastlePanel({ onClose, onOpenTransfer }: CastlePanelProps) {
                       const item = createItemFromTemplate(template)
                       addItemToInventory(targetHero.id, item)
                       ui.toast.success(`${template.name} 已制造，存入 ${targetHero.name} 的背包`)
+                      // 写入待报告活动日志，下一回合报告中通告
+                      addPendingActivity(`🔨 制造完成：${template.name}（存入 ${targetHero.name} 背包）`)
                     }
 
                     return (
@@ -781,6 +796,148 @@ export function CastlePanel({ onClose, onOpenTransfer }: CastlePanelProps) {
                     })}
                   </div>
                 )}
+              </div>
+            </div>
+          )}
+
+          {/* ===== 税收 Tab ===== */}
+          {selectedTab === 'tax' && (
+            <div className="space-y-3">
+              {/* 城堡金库 */}
+              <div className="bg-stone-900/50 rounded-lg border border-medieval-gold/30 p-2.5">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-lg">💰</span>
+                  <h3 className="text-medieval-gold font-medieval text-sm">城堡金库</h3>
+                </div>
+                <div className="bg-stone-800/50 rounded p-2 flex items-center justify-between">
+                  <span className="text-medieval-parchment/70 text-xs">累积税收</span>
+                  <span className="text-yellow-300 font-bold text-lg">{playerCastle.gold} 金币</span>
+                </div>
+                <div className="text-[10px] text-medieval-parchment/50 mt-1.5">
+                  英雄到达城堡周围（相邻格子）时自动收取，也可点击下方按钮手动收取
+                </div>
+                <button
+                  onClick={() => selectedHeroData && collectCastleGold(selectedHeroData.id)}
+                  disabled={!selectedHeroData || !isHeroNearCastle(selectedHeroData.id) || playerCastle.gold <= 0}
+                  className="medieval-button w-full py-1.5 mt-2 flex items-center justify-center gap-2 text-xs disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <span>💰</span>
+                  {playerCastle.gold <= 0
+                    ? '金库为空'
+                    : !selectedHeroData
+                    ? '请先选中英雄'
+                    : !isHeroNearCastle(selectedHeroData.id)
+                    ? '英雄需靠近城堡'
+                    : `收取 ${playerCastle.gold} 金币`}
+                </button>
+              </div>
+
+              {/* 人口信息 */}
+              <div className="bg-stone-900/50 rounded-lg border border-medieval-gold/30 p-2.5">
+                <div className="flex items-center gap-2 mb-2">
+                  <Users className="w-4 h-4 text-medieval-gold" />
+                  <h3 className="text-medieval-gold font-medieval text-sm">人口</h3>
+                </div>
+                <div className="bg-stone-800/50 rounded p-2">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-medieval-parchment/70 text-xs">当前 / 上限</span>
+                    <span className="text-emerald-300 font-bold">{playerCastle.population} / {playerCastle.maxPopulation}</span>
+                  </div>
+                  <div className="h-2 bg-stone-800 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-500 transition-all"
+                      style={{ width: `${playerCastle.maxPopulation > 0 ? (playerCastle.population / playerCastle.maxPopulation) * 100 : 0}%` }}
+                    />
+                  </div>
+                  <div className="text-[10px] text-medieval-parchment/50 mt-1.5">
+                    {(() => {
+                      const gr = 0.08 - playerCastle.taxRate * 0.32
+                      const grText = gr > 0 ? `+${(gr * 100).toFixed(1)}%` : `${(gr * 100).toFixed(1)}%`
+                      const grColor = gr > 0.001 ? 'text-emerald-400' : gr < -0.001 ? 'text-red-400' : 'text-yellow-400'
+                      return (
+                        <>
+                          每回合增长率：<span className={`font-bold ${grColor}`}>{grText}</span>
+                          <span className="text-medieval-parchment/40">（受税率影响，25% 为转折点）</span>
+                        </>
+                      )
+                    })()}
+                    <br />城墙等级越高人口上限越高（floor(maxWallHp/50)×100）
+                  </div>
+                </div>
+              </div>
+
+              {/* 税率调整 */}
+              <div className="bg-stone-900/50 rounded-lg border border-medieval-gold/30 p-2.5">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-lg">🏦</span>
+                  <h3 className="text-medieval-gold font-medieval text-sm">税率调整</h3>
+                  <span className="text-xs text-medieval-parchment/60 ml-auto">
+                    当前: <span className="text-yellow-300 font-bold">{Math.round(playerCastle.taxRate * 100)}%</span>
+                  </span>
+                </div>
+                {(() => {
+                  // ★ 必须建造税收所才能进行税率调整
+                  const taxOffice = playerCastle.buildings.find(b => b.type === 'tax_office')
+                  if (!taxOffice) {
+                    return (
+                      <div className="text-center py-2">
+                        <div className="text-red-400 text-xs font-bold mb-1">⚠️ 需先建造「税收所」才能调整税率</div>
+                        <div className="text-[10px] text-medieval-parchment/50">
+                          税收所是征税的基础设施，请先在建筑列表中建造税收所
+                        </div>
+                      </div>
+                    )
+                  }
+                  return (
+                    <>
+                      <div className="text-[10px] text-medieval-parchment/50 mb-2">
+                        税率影响税收与人口：低税人口增长快，高税（&gt;25%）人口流失
+                      </div>
+                      <div className="grid grid-cols-5 gap-1.5">
+                        {[0, 0.1, 0.2, 0.3, 0.5].map(rate => {
+                          const gr = 0.08 - rate * 0.32
+                          const grText = gr > 0.001 ? `+${(gr * 100).toFixed(1)}%` : gr < -0.001 ? `${(gr * 100).toFixed(1)}%` : '±0%'
+                          const grColor = gr > 0.001 ? 'text-emerald-400' : gr < -0.001 ? 'text-red-400' : 'text-yellow-400'
+                          const isActive = Math.abs(playerCastle.taxRate - rate) < 0.001
+                          return (
+                            <button
+                              key={rate}
+                              onClick={() => setTaxRate(playerCastle.id, rate)}
+                              className={`py-1.5 rounded text-xs font-bold transition-colors flex flex-col items-center gap-0.5 ${
+                                isActive
+                                  ? 'bg-medieval-gold text-stone-900'
+                                  : 'bg-stone-800/70 text-medieval-parchment hover:bg-stone-700'
+                              }`}
+                            >
+                              <span>{Math.round(rate * 100)}%</span>
+                              <span className={`text-[9px] font-normal ${isActive ? 'text-stone-700' : grColor}`}>
+                                人口{grText}
+                              </span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                      {/* 预估每回合税收 + 人口变化 */}
+                      {(() => {
+                        const curGr = 0.08 - playerCastle.taxRate * 0.32
+                        const popChange = Math.floor(playerCastle.maxPopulation * curGr)
+                        const popText = popChange > 0 ? `+${popChange}` : `${popChange}`
+                        const popColor = popChange > 0 ? 'text-emerald-400' : popChange < 0 ? 'text-red-400' : 'text-yellow-400'
+                        const expected = Math.floor(playerCastle.population * playerCastle.taxRate * taxOffice.level)
+                        return (
+                          <div className="text-[10px] mt-2 text-center space-y-0.5">
+                            <div className="text-emerald-400/70">
+                              预估税收：+{expected} 金币/回合（税收所 Lv.{taxOffice.level}）
+                            </div>
+                            <div className="text-medieval-parchment/60">
+                              人口变化：<span className={`font-bold ${popColor}`}>{popText}/回合</span>
+                            </div>
+                          </div>
+                        )
+                      })()}
+                    </>
+                  )
+                })()}
               </div>
             </div>
           )}

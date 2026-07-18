@@ -141,18 +141,23 @@ export function findPath(
     goal = best
   }
 
+  const total = size * size
   const key = (x: number, y: number) => y * size + x
-  const visited = new Uint8Array(size * size)
-  const prev = new Int32Array(size * size).fill(-1)
-  const queue: number[] = [key(from.x, from.y)]
-  visited[key(from.x, from.y)] = 1
+  const visited = new Uint8Array(total)
+  const prev = new Int32Array(total).fill(-1)
+  // 预分配队列容量并用头指针 qHead 替代 shift()，出队从 O(n) 降为 O(1)
+  const queue = new Int32Array(total)
+  let qHead = 0, qTail = 0
+  const startKey = key(from.x, from.y)
+  queue[qTail++] = startKey
+  visited[startKey] = 1
   let steps = 0
   const dirs = [
     [1, 0], [-1, 0], [0, 1], [0, -1]
   ]
   let found = false
-  while (queue.length > 0 && steps < maxSteps) {
-    const cur = queue.shift()!
+  while (qHead < qTail && steps < maxSteps) {
+    const cur = queue[qHead++]
     const cx = cur % size
     const cy = Math.floor(cur / size)
     if (cx === goal.x && cy === goal.y) {
@@ -169,7 +174,7 @@ export function findPath(
       if (!(nx === goal.x && ny === goal.y) && !isPassable(terrain[ny][nx])) continue
       visited[k] = 1
       prev[k] = cur
-      queue.push(k)
+      queue[qTail++] = k
     }
     steps++
   }
@@ -179,7 +184,6 @@ export function findPath(
   // 回溯路径
   const path: { x: number; y: number }[] = []
   let cur = key(goal.x, goal.y)
-  const startKey = key(from.x, from.y)
   while (cur !== startKey && cur !== -1) {
     const cx = cur % size
     const cy = Math.floor(cur / size)
@@ -196,14 +200,19 @@ export function reachableCount(
   start: { x: number; y: number }
 ): number {
   const size = terrain.length
+  const total = size * size
   const key = (x: number, y: number) => y * size + x
-  const visited = new Uint8Array(size * size)
-  const queue: number[] = [key(start.x, start.y)]
-  visited[key(start.x, start.y)] = 1
+  const visited = new Uint8Array(total)
+  // 同 findPath：预分配 TypedArray 队列 + 头指针，O(1) 出队
+  const queue = new Int32Array(total)
+  let qHead = 0, qTail = 0
+  const startKey = key(start.x, start.y)
+  queue[qTail++] = startKey
+  visited[startKey] = 1
   let count = 1
   const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]]
-  while (queue.length > 0) {
-    const cur = queue.shift()!
+  while (qHead < qTail) {
+    const cur = queue[qHead++]
     const cx = cur % size
     const cy = Math.floor(cur / size)
     for (const [dx, dy] of dirs) {
@@ -215,7 +224,7 @@ export function reachableCount(
       if (!isPassable(terrain[ny][nx])) continue
       visited[k] = 1
       count++
-      queue.push(k)
+      queue[qTail++] = k
     }
   }
   return count

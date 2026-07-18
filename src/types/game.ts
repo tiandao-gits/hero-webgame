@@ -79,6 +79,8 @@ export interface Hero {
   maxMana: number
   attributes: HeroAttributes
   skills: HeroSkill[]
+  // 技能点：升级时获得，学习/升级技能时消耗
+  skillPoints: number
   equipment: {
     weapon: Item | null
     armor: Item | null
@@ -104,7 +106,7 @@ export interface Army {
   slots: ArmySlot[]
 }
 
-export type BuildingType = 'farm' | 'mine' | 'sawmill' | 'tavern' | 'barracks' | 'smithy' | 'market' | 'wall' | 'workshop' | 'training_ground'
+export type BuildingType = 'farm' | 'mine' | 'sawmill' | 'tavern' | 'barracks' | 'smithy' | 'market' | 'wall' | 'workshop' | 'training_ground' | 'chamber_of_commerce' | 'tax_office'
 
 export interface Building {
   id: string
@@ -139,6 +141,14 @@ maxWallHp: number
 siegeEquipment: SiegeEquipment[]
 /** 正在建造/升级中的建筑 */
 construction?: Construction | null
+/** 城堡金库（累积税收，英雄靠近可收取） */
+gold: number
+/** 当前人口 */
+population: number
+/** 人口上限（由城墙等级派生：floor(maxWallHp/50)*100） */
+maxPopulation: number
+/** 税率 0~0.5（0%~50%），默认 0.1 */
+taxRate: number
 }
 
 export interface MapEntity {
@@ -198,6 +208,37 @@ export interface BattleUnit {
   isBoss?: boolean
   // Boss 狂暴状态（HP < 50% 时触发，攻击 +50%，速度 +2）
   enraged?: boolean
+  /** 残血撤退标记（#1：标记后触发敌方全队追击） */
+  isRetreating?: boolean
+  /** 主动技能冷却：{ [skillId]: 剩余回合数 }（仅英雄单位，战斗中维护） */
+  skillCooldowns?: Record<string, number>
+  /** 英雄已学技能快照（仅英雄单位，战斗初始化时从 HeroBattleData 拷贝） */
+  heroSkills?: HeroSkill[]
+}
+
+// 战斗类型：野战 / 攻城战
+export type BattleType = 'field' | 'siege'
+
+// 野战区域配色（基于地图地形）
+export type BattleRegion = 'forest' | 'desert' | 'mountain' | 'snow' | 'cave' | 'crypt' | 'grass'
+
+// 攻城战城墙/城门结构
+export interface SiegeStructure {
+  id: string
+  type: 'wall' | 'gate'
+  position: Position
+  hp: number
+  maxHp: number
+  // hp <= maxHp * 0.1 时为 true（视为攻破，全员可通行）
+  destroyed: boolean
+  /** 结构体防御值（减少攻击方伤害） */
+  defense: number
+}
+
+// 野战装饰障碍物（不阻挡移动，仅视觉）
+export interface BattleObstacle {
+  position: Position
+  kind: 'rock' | 'tree' | 'bush' | 'stump' | 'log'
 }
 
 export type GamePhase = 'menu' | 'map' | 'battle' | 'castle' | 'hero'
