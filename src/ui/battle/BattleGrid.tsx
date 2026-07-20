@@ -57,6 +57,9 @@ export function BattleGrid() {
   const downOffsetRef = useRef({ x: 0, y: 0 })
   const liveOffsetRef = useRef({ x: 0, y: 0 })
   const rafIdRef = useRef<number | null>(null)
+  // 低危 #6：跟踪当前拖动注册的 window 监听器清理函数。
+  // 拖动正常结束时会清空（onUp/onEnd 内置 null），组件卸载时由 useEffect 兜底调用。
+  const activeDragCleanupRef = useRef<(() => void) | null>(null)
   const [offset, setOffset] = useState({ x: 0, y: 0 })
 
   const currentUnit = units.find(u => u.id === selectedUnit)
@@ -105,14 +108,12 @@ export function BattleGrid() {
     } else {
       centerOn(BOARD_W / 2, BOARD_H / 2)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // 当前行动单位变化时，自动把镜头移到该单位（保证操作单位始终可见）
   useEffect(() => {
     if (!currentUnit) return
     centerOn(currentUnit.position.x * CELL_SIZE + CELL_SIZE / 2, currentUnit.position.y * CELL_SIZE + CELL_SIZE / 2)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedUnit, currentUnit?.position.x, currentUnit?.position.y])
 
   // 窗口尺寸变化时重新居中（清理监听器避免泄漏）
@@ -125,7 +126,20 @@ export function BattleGrid() {
     }
     window.addEventListener('resize', handleResize)
     return () => window.removeEventListener('resize', handleResize)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // 低危 #6：组件卸载时清理可能残留的拖动 window 监听器 + 取消 rAF。
+  useEffect(() => {
+    return () => {
+      if (activeDragCleanupRef.current) {
+        activeDragCleanupRef.current()
+        activeDragCleanupRef.current = null
+      }
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current)
+        rafIdRef.current = null
+      }
+    }
   }, [])
 
   // 同步 offset 到 DOM（拖动以外的情况）
@@ -199,9 +213,15 @@ export function BattleGrid() {
       endDrag()
       window.removeEventListener('mousemove', onMove)
       window.removeEventListener('mouseup', onUp)
+      activeDragCleanupRef.current = null
     }
     window.addEventListener('mousemove', onMove)
     window.addEventListener('mouseup', onUp)
+    // 低危 #6：拖动期间组件卸载（如战斗结束路由切换）会泄漏 window 监听器。
+    activeDragCleanupRef.current = () => {
+      window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('mouseup', onUp)
+    }
   }
 
   // 触摸拖动（触摸屏）
@@ -220,10 +240,17 @@ export function BattleGrid() {
       window.removeEventListener('touchmove', onMove)
       window.removeEventListener('touchend', onEnd)
       window.removeEventListener('touchcancel', onEnd)
+      activeDragCleanupRef.current = null
     }
     window.addEventListener('touchmove', onMove, { passive: false })
     window.addEventListener('touchend', onEnd)
     window.addEventListener('touchcancel', onEnd)
+    // 低危 #6：同 handleMouseDown，记录清理函数以备卸载时调用。
+    activeDragCleanupRef.current = () => {
+      window.removeEventListener('touchmove', onMove)
+      window.removeEventListener('touchend', onEnd)
+      window.removeEventListener('touchcancel', onEnd)
+    }
   }
 
   const handleCellClick = (x: number, y: number) => {

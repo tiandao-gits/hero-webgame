@@ -94,6 +94,8 @@ export interface Hero {
   army: Army
   // 背包：存放未装备的武器/防具/饰品
   inventory?: Item[]
+  /** 剧情或任务授予的特定兵种系永久攻击加成。 */
+  troopAttackBonuses?: Record<string, number>
 }
 
 export interface ArmySlot {
@@ -162,19 +164,88 @@ export interface NarrativeChoice {
   id: string
   label: string
   description: string
+  voice?: string
+  handler?: string
+  storyFlag?: string | null
+  storyDirection?: string
+  /** 玩家选择该选项后的回应文本；若设置，选择后不关闭剧情背景，继续在对话框中显示该回应（可含 \n 分段） */
+  response?: string
+  /** 回应文本对应的语音 voice_id（可选） */
+  responseVoice?: string
+  /** 回应的说话人显示名（默认沿用 scene.speaker） */
+  responseSpeaker?: string
 }
 
 export interface NarrativeScene {
   id: string
   title: string
   speaker: string
-  text: string
+  /** @deprecated 节点图模式下字幕由 dialogue 节点的 text 提供；保留仅为兼容 random events/side quests/endings 的自动展开路径 */
+  text?: string
   portrait: string
-  choices: NarrativeChoice[]
+  /** @deprecated 节点图模式下选项由 choice 节点的 choices 提供；保留仅为兼容自动展开路径 */
+  choices?: NarrativeChoice[]
   mandatory?: boolean
+  /** @deprecated 节点图模式下节点类型决定行为；保留仅为兼容自动展开路径 */
   mode?: 'choice' | 'dialogue'
   continueLabel?: string
+  characterId?: string
+  bgImage?: string | null
+  bgm?: string | null
+  /** @deprecated 节点图模式下开场语音由 intro dialogue 节点的 voices 提供；保留仅为兼容自动展开路径 */
+  introVoice?: string | string[] | null
+  act?: string
+  trigger?: string
+  triggerCondition?: string
+  /** 节点图（唯一运行时结构）。19 个主线 scene 全部使用显式 nodes；random events/side quests/endings 通过 expandSceneToNodes 自动生成 */
+  nodes?: NarrativeNode[]
+  /** 起始节点 ID（节点图模式）。省略时默认为 nodes[0].id */
+  startNodeId?: string
+  /** 运行时字段：当前所在节点 ID。不持久化，由 resolveNarrativeChoice 更新 */
+  currentNodeId?: string
 }
+
+/** 对话节点：播放一段或多段语音 + 字幕，播完后按 next 跳转或 end=true 结束场景 */
+export interface NarrativeDialogueNode {
+  id: string                       // 节点 ID，scene 内唯一
+  type: 'dialogue'
+  /** 语音 voice_id 列表（按顺序播放）；可省略，仅显示字幕 */
+  voices?: string[]
+  /** 字幕文本；省略时由 voices 反查 getVoiceText 重建 */
+  text?: string
+  /** 说话人显示名；省略时沿用 scene.speaker */
+  speaker?: string
+  /** 说话人 characterId（用于立绘）；省略时沿用 scene.characterId */
+  characterId?: string
+  /** 跳转目标：播完后跳到的下一节点 ID */
+  next?: string
+  /** 若 next 未设置且 end=true，标记场景结束 */
+  end?: boolean
+}
+
+/** 选择节点的边（选项）。与 NarrativeChoice 字段大部分重叠，差异：必填 next，无 response/responseVoice/responseSpeaker */
+export interface NarrativeChoiceEdge {
+  id: string                       // 选项 ID（与 story-effects.json 的 choiceId 一致）
+  label: string
+  description?: string             // 省略时由 voices[0]/edge.voice 重建
+  voice?: string                   // 兼容旧 choice.voice
+  /** 选择后跳转的节点 ID（必填） */
+  next: string
+  handler?: string
+  storyFlag?: string | null
+  storyDirection?: string
+}
+
+/** 选择节点：弹出选项框 */
+export interface NarrativeChoiceNode {
+  id: string
+  type: 'choice'
+  /** 选项前的提示文本（可选） */
+  prompt?: string
+  choices: NarrativeChoiceEdge[]
+}
+
+export type NarrativeNode = NarrativeDialogueNode | NarrativeChoiceNode
 
 // 中立部落数据结构（MapEntity.data，当 type === 'neutral_tribe' 时使用）
 export interface NeutralTribeData {
@@ -226,6 +297,10 @@ export interface BattleUnit {
   isBoss?: boolean
   // Boss 狂暴状态（HP < 50% 时触发，攻击 +50%，速度 +2）
   enraged?: boolean
+  /** 剧情效果：在指定战斗回合及以前跳过行动。 */
+  skipTurnUntil?: number
+  /** 裂隙法师已使用的召唤次数，单场战斗最多 2 次。 */
+  summonsUsed?: number
   /** 残血撤退标记（#1：标记后触发敌方全队追击） */
   isRetreating?: boolean
   /** 主动技能冷却：{ [skillId]: 剩余回合数 }（仅英雄单位，战斗中维护） */
@@ -261,12 +336,26 @@ export interface BattleObstacle {
 
 export type GamePhase = 'menu' | 'map' | 'battle' | 'castle' | 'hero'
 
+export interface QuestObjective {
+  type: 'collect' | 'kill' | 'reach' | 'alliance' | 'tributary' | 'reforge' | 'defeat' | 'defeatOrAlliance' | 'sign' | 'recruit'
+  targetId?: string
+  required: number | 'all'
+}
+
 export interface Task {
   id: string
   title: string
   description: string
-  type: 'main' | 'side' | 'boss'
+  type: 'main' | 'side' | 'boss' | 'transition'
   completed: boolean
+  /** 未满足前置条件时不展示为可执行任务。 */
+  available?: boolean
+  act?: string
+  prerequisites?: string[]
+  objectives?: QuestObjective[]
+  unlocks?: string[]
+  storyFlags?: { setOnComplete?: string } | Record<string, unknown>
+  failable?: boolean
   reward?: string
   // 实际奖励数据，领取时发放
   rewardData?: {
@@ -279,6 +368,11 @@ export interface Task {
     food?: number
     exp?: number
   }
+  /** 支线抉择分支（可选；合并自原 side-quests.json 的 branches）。
+   *  仅 side 类型且涉及剧情选择时存在。每个分支引用 NarrativeChoice 字段，
+   *  voice/responseVoice 字段指向 dialog_voice.json 中的 voiceId。
+   *  description 字段为 UI 短提示（如 "亏钱换物资"），与 voice 朗读文本非冗余。 */
+  branches?: NarrativeChoice[]
 }
 
 // 外交状态
@@ -398,6 +492,18 @@ export interface GameState {
   // 任务进度追踪：击杀怪物数 / 收集资源数
   monstersKilled: number
   resourcesCollected: number
+  killedBosses: string[]
+  hasEmperorSword: boolean
+  /** 怪物定期刷新：上次刷新回合（每 10 回合刷新一波新怪物）。旧存档缺字段时由迁移逻辑补 0。 */
+  lastMonsterRefreshTurn: number
+  claimedTaskIds: string[]
+  /** 数据驱动剧情旗标；旧存档加载时默认为空对象。 */
+  storyFlags: Record<string, boolean | number | string>
+  /** 剧情抉择使用的声望与失誓计数。 */
+  reputation: number
+  oathBroken: number
+  /** 连锁随机事件的最早触发回合。 */
+  pendingStoryEvents: Record<string, number>
   // 战争迷雾：已探索的格子（按层 key: 'main' 或 dungeonId），探索过永久可见
   exploredTiles: Record<string, string[]>
 }

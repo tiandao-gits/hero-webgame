@@ -41,7 +41,6 @@ export function TurnMessage() {
         timerRef.current = null
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showKey, visible])
 
   if (!visible || turnNotifications.length === 0) return null

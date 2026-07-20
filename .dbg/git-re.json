@@ -1,0 +1,765 @@
+{
+  "$schema": "random-events.v1",
+  "description": "随机事件数据 - 对应 docs/quest-design-report.md §6 E1-E20 含 E20b 连锁",
+  "version": "1.0.0",
+  "weightConfig": {
+    "turn_10_to_25": ["E1", "E2", "E4", "E10", "E18", "E19"],
+    "turn_25_to_reforge": ["E3", "E6", "E8", "E9", "E14", "E20"],
+    "after_reforge": ["E7", "E8", "E12", "E20b"],
+    "hero_level_5_plus": ["E11", "E16"],
+    "chain_forced": ["E20b"]
+  },
+  "events": [
+    {
+      "id": "E1",
+      "code": "event_caravan",
+      "category": "经营",
+      "title": "迷途商队",
+      "speaker": "商队领队",
+      "characterId": "caravan_leader",
+      "portrait": "🐫",
+      "text": "黄昏时分，一支挂着旧狮鹫纹章的商队在城堡外驻足。领队是个戴皮帽的中年人，满脸风沙：罗兰大人，我们从西北海岸而来，本想走旧商道——可边境怪物营地堵了路。护送要垫付路费，征我们的税则立竿见影。但您若税我们，这条商道往后便不再走了。",
+      "voice": "events/e1_caravan_intro",
+      "branches": [
+        {
+          "id": "event_caravan_guard",
+          "label": "出资护送",
+          "description": "亏钱换物资",
+          "voice": "events/e1_caravan_guard",
+          "handler": "gold = max(0, gold - 300); wood += 25; ore += 20",
+          "reward": "+25 木材 +20 矿石",
+          "penalty": "-300 金币"
+        },
+        {
+          "id": "event_caravan_tax",
+          "label": "征收通行税",
+          "description": "赚快钱失物资",
+          "voice": "events/e1_caravan_tax",
+          "handler": "gold += 650; flag.caravan_taxed = true",
+          "reward": "+650 金币",
+          "penalty": "后续该商队路线不再来，失去稳定木材来源"
+        }
+      ]
+    },
+    {
+      "id": "E2",
+      "code": "event_plague",
+      "category": "经营",
+      "title": "边城疫病",
+      "speaker": "边城医官",
+      "characterId": "narrator",
+      "portrait": "🦠",
+      "text": "罗兰大人，边境小城传来急报——疫病已在三日间夺走三十条人命。隔离可阻止蔓延，但需垫付军费；放任不管，则疫情将吞噬人口与兵力。请您定夺。",
+      "voice": "events/e2_plague_intro",
+      "branches": [
+        {
+          "id": "event_plague_quarantine",
+          "label": "全城隔离",
+          "description": "花钱保平安",
+          "voice": "events/e2_plague_quarantine",
+          "handler": "gold = max(0, gold - 400); flag.plague_quarantined = true",
+          "reward": "疫情受控",
+          "penalty": "-400 金币"
+        },
+        {
+          "id": "event_plague_ignore",
+          "label": "放任不管",
+          "description": "省钱但损人损兵",
+          "voice": "events/e2_plague_ignore",
+          "handler": "castle.population = max(0, population - 30); player.army *= 0.9",
+          "reward": "无",
+          "penalty": "-30 人口；军队 -10%"
+        }
+      ]
+    },
+    {
+      "id": "E3",
+      "code": "event_envoy",
+      "category": "经营",
+      "title": "不请自来的使者",
+      "speaker": "陌生使者",
+      "characterId": "narrator",
+      "portrait": "🕊️",
+      "text": "一名陌生的使者带着礼物前来城堡，要求面见罗兰。款待可借机拉近关系，羞辱则可能立即招致战争。",
+      "voice": "events/e3_envoy_intro",
+      "branches": [
+        {
+          "id": "event_envoy_reception",
+          "label": "盛情款待",
+          "description": "拉近关系",
+          "voice": "events/e3_envoy_reception",
+          "handler": "targetFaction.relation = min(100, relation + 20); gold -= 100",
+          "reward": "势力 relation +20",
+          "penalty": "-100 金币"
+        },
+        {
+          "id": "event_envoy_insult",
+          "label": "羞辱驱逐",
+          "description": "可能立即宣战",
+          "voice": "events/e3_envoy_insult",
+          "handler": "targetFaction.relation -= 30; flag.envoy_insulted = true; if (Math.random() < 0.4) declareWar()",
+          "reward": "无",
+          "penalty": "该势力 relation -30；40% 概率宣战"
+        }
+      ]
+    },
+    {
+      "id": "E4",
+      "code": "event_militia",
+      "category": "经营",
+      "title": "边境义勇军",
+      "speaker": "义勇军代表",
+      "characterId": "narrator",
+      "portrait": "🛡️",
+      "text": "边境义勇军前来投奔，愿意加入军队或留守城堡。",
+      "voice": "events/e4_militia_intro",
+      "branches": [
+        {
+          "id": "event_militia_enlist",
+          "label": "编入军队",
+          "description": "兵力+（受带兵上限）",
+          "voice": "events/e4_militia_enlist",
+          "handler": "if (hero.armySize < leadershipCap) hero.army.add('Peasant', 20)",
+          "reward": "+20 民兵",
+          "penalty": "受带兵上限"
+        },
+        {
+          "id": "event_militia_garrison",
+          "label": "留守城堡",
+          "description": "金币+",
+          "voice": "events/e4_militia_garrison",
+          "handler": "gold += 400; castle.garrison += 10",
+          "reward": "+400 金 + 城堡守备 +10",
+          "penalty": "无直接兵力"
+        }
+      ]
+    },
+    {
+      "id": "E5",
+      "code": "event_blacksmith",
+      "category": "经营",
+      "title": "流亡铸剑师",
+      "speaker": "流亡铸剑师",
+      "characterId": "grim",
+      "portrait": "⚒️",
+      "text": "一名流亡铸剑师叩门求见，愿意为罗兰锻造装备。委托需付费，但可能得到良品；拒之门外则一无所得。",
+      "voice": "events/e5_blacksmith_intro",
+      "branches": [
+        {
+          "id": "event_blacksmith_commission",
+          "label": "委托锻造",
+          "description": "花钱得随机良品",
+          "voice": "events/e5_blacksmith_commission",
+          "handler": "gold -= 250; if (Math.random() < 0.7) hero.equipment.add(randomRare()) else hero.equipment.add(randomCommon())",
+          "reward": "70% 稀有 / 30% 普通",
+          "penalty": "-250 金"
+        },
+        {
+          "id": "event_blacksmith_refuse",
+          "label": "拒之门外",
+          "description": "无",
+          "voice": "events/e5_blacksmith_refuse",
+          "handler": "noOp",
+          "reward": "无",
+          "penalty": "错失装备"
+        }
+      ]
+    },
+    {
+      "id": "E6",
+      "code": "event_prophecy",
+      "category": "经营",
+      "title": "古老预言",
+      "speaker": "盲眼先知",
+      "characterId": "blind_prophet",
+      "portrait": "🔮",
+      "text": "一名盲眼先知在城门外吟诵预言，付费可问一战之吉凶。",
+      "voice": "events/e6_prophecy_intro",
+      "branches": [
+        {
+          "id": "event_prophecy_ask",
+          "label": "求问预言",
+          "description": "揭示 Boss 弱点",
+          "voice": "events/e6_prophecy_ask",
+          "handler": "gold -= 150; revealBossWeakness(); flag.knowsBossWeakness = true",
+          "reward": "下一场 Boss 战 -10% HP",
+          "penalty": "-150 金"
+        },
+        {
+          "id": "event_prophecy_dismiss",
+          "label": "不屑一顾",
+          "description": "浪费时机",
+          "voice": "events/e6_prophecy_dismiss",
+          "handler": "noOp",
+          "reward": "无",
+          "penalty": "错失情报"
+        }
+      ]
+    },
+    {
+      "id": "E7",
+      "code": "event_locust",
+      "category": "经营",
+      "title": "蝗灾歉收",
+      "speaker": "田官",
+      "characterId": "narrator",
+      "portrait": "🦗",
+      "text": "蝗灾席卷粮田，开仓赈灾可保住民心与粮食，无视则粮荒人乱。",
+      "voice": "events/e7_locust_intro",
+      "branches": [
+        {
+          "id": "event_locust_relieve",
+          "label": "开仓赈灾",
+          "description": "花钱保粮",
+          "voice": "events/e7_locust_relieve",
+          "handler": "gold -= 300; food -= 30; flag.locust_relieved = true",
+          "reward": "保住民心与粮食基础",
+          "penalty": "-300 金 -30 粮"
+        },
+        {
+          "id": "event_locust_ignore",
+          "label": "无视",
+          "description": "省钱损粮损人",
+          "voice": "events/e7_locust_ignore",
+          "handler": "food = max(0, food - 200); castle.population = max(0, population - 15)",
+          "reward": "省下开支",
+          "penalty": "-200 粮 -15 人口"
+        }
+      ]
+    },
+    {
+      "id": "E8",
+      "code": "event_scout",
+      "category": "经营",
+      "title": "被俘斥候",
+      "speaker": "狱卒",
+      "characterId": "narrator",
+      "portrait": "🗡️",
+      "text": "巡夜队抓到一名敌方斥候，正关在地牢。招募可得情报与兵力，处决则风险难料。",
+      "voice": "events/e8_scout_intro",
+      "branches": [
+        {
+          "id": "event_scout_recruit",
+          "label": "招募斥候",
+          "description": "兵力+但关系-",
+          "voice": "events/e8_scout_recruit",
+          "handler": "army.add('Scout', 5); targetFaction.relation -= 15",
+          "reward": "+5 斥候兵",
+          "penalty": "该势力 relation -15"
+        },
+        {
+          "id": "event_scout_execute",
+          "label": "处决",
+          "description": "可能宣战",
+          "voice": "events/e8_scout_execute",
+          "handler": "targetFaction.relation -= 30; flag.scout_executed = true; if (Math.random() < 0.3) declareWar()",
+          "reward": "无",
+          "penalty": "该势力 relation -30；30% 概率宣战"
+        }
+      ]
+    },
+    {
+      "id": "E9",
+      "code": "event_cult",
+      "category": "经营",
+      "title": "异端祭典",
+      "speaker": "城堡牧师",
+      "characterId": "narrator",
+      "portrait": "🕯️",
+      "text": "城外有人在搞异端祭典。捣毁可得兵力物资，旁观可维系关系但失声望。",
+      "voice": "events/e9_cult_intro",
+      "branches": [
+        {
+          "id": "event_cult_destroy",
+          "label": "捣毁祭典",
+          "description": "战斗胜则兵力+",
+          "voice": "events/e9_cult_destroy",
+          "handler": "triggerBattle('cultists'); if (win) army.add('Knight', 5)",
+          "reward": "胜利 +5 骑士",
+          "penalty": "可能战损"
+        },
+        {
+          "id": "event_cult_watch",
+          "label": "旁观",
+          "description": "关系+但声望-",
+          "voice": "events/e9_cult_watch",
+          "handler": "targetFaction.relation += 15; reputation -= 10; flag.cult_tolerated = true",
+          "reward": "势力 relation +15",
+          "penalty": "声望 -10；中立部落初始好感 -5"
+        }
+      ]
+    },
+    {
+      "id": "E10",
+      "code": "event_merchant",
+      "category": "经营",
+      "title": "流浪商人",
+      "speaker": "流浪商人",
+      "characterId": "caravan_leader",
+      "portrait": "💰",
+      "text": "一名流浪商人兜售\"折价军资\"，言明童叟无欺。眼力好的能捡漏，莽撞的恐遇骗局。",
+      "voice": "events/e10_merchant_intro",
+      "branches": [
+        {
+          "id": "event_merchant_buy",
+          "label": "购入折价物资",
+          "description": "80% 良品 / 20% 被骗",
+          "voice": "events/e10_merchant_buy",
+          "handler": "gold -= 200; if (Math.random() < 0.8) { ore += 40; wood += 40 } else { wood += 10 }",
+          "reward": "80% +40 木 +40 矿 / 20% 仅 +10 木",
+          "penalty": "-200 金（被骗则亏）"
+        },
+        {
+          "id": "event_merchant_pass",
+          "label": "谨慎回避",
+          "description": "防骗但错失",
+          "voice": "events/e10_merchant_pass",
+          "handler": "noOp",
+          "reward": "无",
+          "penalty": "错失折扣"
+        }
+      ]
+    },
+    {
+      "id": "E11",
+      "code": "event_glow_echo",
+      "category": "神秘现象",
+      "title": "辉光残响",
+      "speaker": "无名流浪者",
+      "characterId": "roland",
+      "portrait": "✨",
+      "text": "一位披着旧王纹章斗篷的流浪者倒在城门下，怀中抱着一颗微微发光的水晶。他临终前只对罗兰说一句：\"王上……您的眼里也有这光。\"水晶触手即温，是辉光残响——旧王血脉的征兆。",
+      "voice": "events/e11_glow_echo_intro",
+      "branches": [
+        {
+          "id": "glow_touch",
+          "label": "触摸水晶，感知血脉",
+          "description": "揭示罗兰星辉血脉",
+          "voice": "events/e11_glow_touch",
+          "handler": "flag.glowAwakened = true; hero.maxHp += 25; hero.actionPoints -= 1",
+          "reward": "+25 最大生命；揭示血脉伏笔",
+          "penalty": "本回合行动力 -1"
+        },
+        {
+          "id": "glow_seal",
+          "label": "封存水晶，留待后用",
+          "description": "获得稀有道具",
+          "voice": "events/e11_glow_seal",
+          "handler": "hero.inventory.add('glow_crystal'); flag.glow_sealed = true",
+          "reward": "稀有道具\"辉光水晶\"（SC-3 重铸 +5%）",
+          "penalty": "无"
+        },
+        {
+          "id": "glow_avoid",
+          "label": "退避不受",
+          "description": "伏笔推迟",
+          "voice": "events/e11_glow_avoid",
+          "handler": "noOp",
+          "reward": "无",
+          "penalty": "失去揭示血脉机会"
+        }
+      ]
+    },
+    {
+      "id": "E12",
+      "code": "event_sea_mist",
+      "category": "神秘现象",
+      "title": "海雾之歌",
+      "speaker": "海雾渔夫",
+      "characterId": "narrator",
+      "portrait": "🌫️",
+      "text": "南方海雾之地的渔夫连夜奔来城堡，跪地说：海雾里传来歌声，不是我们的语言，但旋律像极了旧王登基的颂歌。祖父说，他爷爷那辈也听过一次——后来就有了三灾。",
+      "voice": "events/e12_sea_mist_intro",
+      "branches": [
+        {
+          "id": "mist_explore",
+          "label": "派船查探",
+          "description": "揭示异界伏笔",
+          "voice": "events/e12_mist_explore",
+          "handler": "if (Math.random() < 0.6) { flag.knowsForeignSong = true; revealForeignForeshadow() } else { morale -= 5; loseShip() }",
+          "reward": "60% 揭示异界伏笔",
+          "penalty": "40% 失船+士气 -5"
+        },
+        {
+          "id": "mist_burn",
+          "label": "焚港封海",
+          "description": "防患但失声望",
+          "voice": "events/e12_mist_burn",
+          "handler": "flag.mist_burned = true; reputation -= 10; neutralTribes.favor -= 15",
+          "reward": "杜绝异界伏笔显形",
+          "penalty": "声望 -10；南方中立部落 favor -15"
+        },
+        {
+          "id": "mist_record",
+          "label": "仅记录在册",
+          "description": "不动但留档",
+          "voice": "events/e12_mist_record",
+          "handler": "flag.mist_recorded = true",
+          "reward": "SC-T3 t3_warning 选项增强",
+          "penalty": "无"
+        }
+      ]
+    },
+    {
+      "id": "E13",
+      "code": "event_sand_tomb",
+      "category": "神秘现象",
+      "title": "沙下古墓",
+      "speaker": "沙漠商队向导",
+      "characterId": "caravan_leader",
+      "portrait": "🏺",
+      "text": "沙下商队的向导带话说，西南沙下死域新露出一座古墓——不是亡灵军团管的，是更古老的\"沙下智者\"时代的墓。入墓风险高，但若得旧王时代的兵器，比当今神器还利。",
+      "voice": "events/e13_sand_tomb_intro",
+      "branches": [
+        {
+          "id": "tomb_explore",
+          "label": "入墓探险",
+          "description": "高风险高回报",
+          "voice": "events/e13_tomb_explore",
+          "handler": "triggerBattle('ancient_undead'); if (win) { hero.equipment.add('sand_sage_staff'); flag.tomb_explored = true } if (Math.random() < 0.5) hero.hp -= 30",
+          "reward": "稀有装备\"沙下智者之杖\"（法伤 +20%）",
+          "penalty": "战斗伤亡；50% 概率掉血 30"
+        },
+        {
+          "id": "tomb_seal",
+          "label": "封墓保平安",
+          "description": "区域减怪",
+          "voice": "events/e13_tomb_seal",
+          "handler": "flag.tomb_sealed = true; enemy_2.activity *= 0.7",
+          "reward": "该区域亡灵活动 -30%",
+          "penalty": "错失装备"
+        },
+        {
+          "id": "tomb_rob",
+          "label": "派盗墓贼盗取",
+          "description": "失誓者标记",
+          "voice": "events/e13_tomb_rob",
+          "handler": "if (Math.random() < 0.5) { gold += 200 + rand(300); hero.equipment.add(randomCommon()) } else { triggerBattle('undead_revolt') }; flag.tomb_violator = true; oathBroken++",
+          "reward": "50% 获金与装备",
+          "penalty": "失誓者标记（绝祭祀破坏）"
+        }
+      ]
+    },
+    {
+      "id": "E14",
+      "code": "event_rift_whisper",
+      "category": "神秘现象",
+      "title": "裂隙低语",
+      "speaker": "深渊教团逃亡学徒",
+      "characterId": "ignis",
+      "portrait": "🕯️",
+      "text": "一名深渊教团的年轻学徒逃至城下，跪求庇护。他说他曾听见裂隙低语——魔王对他说过一句\"我不是灾，我是被遗弃的影\"。他恳求罗兰倾听一次，再决定是否剿灭教团。",
+      "voice": "events/e14_rift_whisper_intro",
+      "branches": [
+        {
+          "id": "rift_listen",
+          "label": "倾听学徒所言",
+          "description": "揭示魔王真相",
+          "voice": "events/e14_rift_listen",
+          "handler": "flag.riftListened = true; revealDemonTruth(); morale -= 3",
+          "reward": "揭示 SC-P3 魔王前传支线",
+          "penalty": "骑士团不悦（士气 -3）"
+        },
+        {
+          "id": "rift_dismiss",
+          "label": "拒绝倾听",
+          "description": "支线无法解锁",
+          "voice": "events/e14_rift_dismiss",
+          "handler": "flag.rift_refused = true",
+          "reward": "无",
+          "penalty": "魔王伏笔推迟至 SC-3"
+        },
+        {
+          "id": "rift_jail",
+          "label": "拘留学徒",
+          "description": "防泄密",
+          "voice": "events/e14_rift_jail",
+          "handler": "flag.rift_jailed = true; if (Math.random() < 0.1) queueEvent('cultist_raid')",
+          "reward": "无外交风险",
+          "penalty": "10% 概率触发教团劫狱"
+        }
+      ]
+    },
+    {
+      "id": "E15",
+      "code": "event_old_friend_letter",
+      "category": "英雄个人线",
+      "title": "旧友遗书",
+      "speaker": "信使",
+      "characterId": "roland",
+      "portrait": "✉️",
+      "text": "一封陈旧信件送达城堡——是你登基前一同长大的旧友留下的。他在边境之战中阵亡，临终前写了一封信：罗兰，我至死相信你能成王，但我也至死相信，剑选的不是最聪明的人，是最敢承担的人。这封信要不要公开？",
+      "voice": "events/e15_old_friend_intro",
+      "branches": [
+        {
+          "id": "letter_public",
+          "label": "公开朗读",
+          "description": "激励军心",
+          "voice": "events/e15_letter_public",
+          "handler": "reputation += 20; army.morale += 10; flag.letter_public = true",
+          "reward": "+20 声望 +10 士气",
+          "penalty": "罗兰台词多带\"我那位旧友曾言...\"10 回合"
+        },
+        {
+          "id": "letter_keep",
+          "label": "私藏",
+          "description": "独自承担",
+          "voice": "events/e15_letter_keep",
+          "handler": "hero.atk += 3; flag.letter_kept = true",
+          "reward": "+3 ATK",
+          "penalty": "无外在奖励"
+        },
+        {
+          "id": "letter_burn",
+          "label": "焚信",
+          "description": "失誓者标记",
+          "voice": "events/e15_letter_burn",
+          "handler": "reputation -= 15; flag.letter_burned = true; oathBroken++",
+          "reward": "无",
+          "penalty": "失誓者标记（不焚书卷）；声望 -15"
+        }
+      ]
+    },
+    {
+      "id": "E16",
+      "code": "event_glow_dream",
+      "category": "英雄个人线",
+      "title": "辉光之梦",
+      "speaker": "罗兰（梦境）+ 奥兰多（残影）",
+      "characterId": "roland",
+      "portrait": "🌌",
+      "text": "罗兰夜梦：他站在一片星辉之海中，对面是奥兰多的残影。残影说：孩子，你既承辉光，便有一个选择——继续走你的路，或借我一程。借一程者，得先王之力，但失自己一段记忆。",
+      "voice": "events/e16_glow_dream_intro",
+      "branches": [
+        {
+          "id": "dream_accept",
+          "label": "接受先王之力",
+          "description": "得力但失记忆",
+          "voice": "events/e16_dream_accept",
+          "handler": "hero.atk += 8; hero.maxHp += 30; hero.forgetRandomSkill(); flag.dreamAccepted = true",
+          "reward": "+8 ATK +30 maxHp",
+          "penalty": "随机遗忘 1 技能"
+        },
+        {
+          "id": "dream_refuse",
+          "label": "拒绝，走自己的路",
+          "description": "自食其力",
+          "voice": "events/e16_dream_refuse",
+          "handler": "reputation += 10; flag.dreamRefused = true",
+          "reward": "+10 声望",
+          "penalty": "失去先王加持"
+        },
+        {
+          "id": "dream_question",
+          "label": "反问先王为何留下剑魂",
+          "description": "揭示伏笔",
+          "voice": "events/e16_dream_question",
+          "handler": "flag.knowsEmperorEssence = true; revealEmperorEssence()",
+          "reward": "揭示第二伏笔",
+          "penalty": "无直接奖励"
+        }
+      ]
+    },
+    {
+      "id": "E17",
+      "code": "event_oath_night",
+      "category": "英雄个人线",
+      "title": "誓言之夜",
+      "speaker": "伊泽尔（骑士团长）",
+      "characterId": "ezel",
+      "portrait": "⚔️",
+      "text": "月圆之夜，伊泽尔率骑士团在城堡前点起火把，请罗兰重立\"三誓\"——不屠降者、不焚书卷、不绝祭祀。他说：王上，先王立誓在月圆之夜，今夜你也立一次，骑士团便再无迟疑。",
+      "voice": "events/e17_oath_intro",
+      "branches": [
+        {
+          "id": "oath_renew",
+          "label": "重立三誓",
+          "description": "全军+ATK+士气",
+          "voice": "events/e17_oath_renew",
+          "handler": "knights.atk += 5; knights.morale += 15; flag.oath_renewed = true",
+          "reward": "骑士团 +5 ATK +15 士气",
+          "penalty": "失誓分支惩罚 ×2"
+        },
+        {
+          "id": "oath_modify",
+          "label": "修订誓言加入\"护同盟者\"",
+          "description": "同盟好感+",
+          "voice": "events/e17_oath_modify",
+          "handler": "allAllies.favor += 10; flag.oath_modified = true",
+          "reward": "同盟好感 +10",
+          "penalty": "失誓标准变更（不援盟友=失誓）"
+        },
+        {
+          "id": "oath_skip",
+          "label": "不立",
+          "description": "骑士团失望",
+          "voice": "events/e17_oath_skip",
+          "handler": "knights.morale -= 5; flag.oath_skipped = true",
+          "reward": "无",
+          "penalty": "骑士团士气 -5"
+        }
+      ]
+    },
+    {
+      "id": "E18",
+      "code": "event_winter_solstice",
+      "category": "季节性",
+      "title": "冬至祭典",
+      "speaker": "城堡管家",
+      "characterId": "narrator",
+      "portrait": "❄️",
+      "text": "冬至将至，城堡管家请罗兰定夺今年的祭典——旧王时代，冬至是\"祈春\"之日，要办得热闹；可国库吃紧，节俭也是美德。臣民的目光在您身上。",
+      "voice": "events/e18_solstice_intro",
+      "branches": [
+        {
+          "id": "solstice_grand",
+          "label": "大办祭典",
+          "description": "民心+",
+          "voice": "events/e18_solstice_grand",
+          "handler": "gold -= 300; food -= 50; castle.population += 10; reputation += 15",
+          "reward": "+10 人口 +15 声望",
+          "penalty": "-300 金 -50 粮"
+        },
+        {
+          "id": "solstice_frugal",
+          "label": "节俭从简",
+          "description": "资源+",
+          "voice": "events/e18_solstice_frugal",
+          "handler": "gold += 200; food += 30; reputation -= 5",
+          "reward": "+200 金 +30 粮",
+          "penalty": "声望 -5"
+        },
+        {
+          "id": "solstice_shared",
+          "label": "与同盟国共庆",
+          "description": "同盟关系+",
+          "voice": "events/e18_solstice_shared",
+          "handler": "if (hasAlly) { allAllies.relation += 15; gold -= 100 }",
+          "reward": "同盟关系 +15",
+          "penalty": "-100 金（赠礼）"
+        }
+      ]
+    },
+    {
+      "id": "E19",
+      "code": "event_spring_flood",
+      "category": "季节性",
+      "title": "春汛洪水",
+      "speaker": "田官",
+      "characterId": "narrator",
+      "portrait": "🌊",
+      "text": "春汛突至，城下河堤告急。筑堤可保住即将成熟的麦田，疏导则保住下游村庄但失一部分农田。两难之际，田官问：王上，今年的粮靠田还是靠人？",
+      "voice": "events/e19_flood_intro",
+      "branches": [
+        {
+          "id": "flood_dike",
+          "label": "筑堤保田",
+          "description": "保粮失人",
+          "voice": "events/e19_flood_dike",
+          "handler": "gold -= 400; food += 80; castle.population -= 8",
+          "reward": "+80 粮食",
+          "penalty": "-400 金；下游村庄 -8 人口"
+        },
+        {
+          "id": "flood_divert",
+          "label": "疏导保人",
+          "description": "保人失粮",
+          "voice": "events/e19_flood_divert",
+          "handler": "food -= 100; castle.population += 15",
+          "reward": "+15 人口",
+          "penalty": "-100 粮"
+        },
+        {
+          "id": "flood_natural",
+          "label": "任由天灾",
+          "description": "严重损失",
+          "voice": "events/e19_flood_natural",
+          "handler": "food = max(0, food - 200); castle.population = max(0, population - 20)",
+          "reward": "省下开支",
+          "penalty": "-200 粮 -20 人口"
+        }
+      ]
+    },
+    {
+      "id": "E20",
+      "code": "event_missing_chain",
+      "category": "连锁事件",
+      "title": "连串失踪",
+      "speaker": "巡夜队长",
+      "characterId": "narrator",
+      "portrait": "🔦",
+      "text": "近月城堡周边村落连串失踪人口——不是被怪物掳走，尸首也无伤口。巡夜队长怀疑是某势力的人在暗中操作。罗兰可选择深入调查，或暂时搁置、加强守备。",
+      "voice": "events/e20_missing_intro",
+      "branches": [
+        {
+          "id": "missing_investigate",
+          "label": "派骑士团深入调查",
+          "description": "开启 E20b 连锁",
+          "voice": "events/e20_missing_investigate",
+          "handler": "army.remove('Knight', 5); flag.missing_investigated = true; queueEventDelayed('E20b', 3 + Math.floor(Math.random() * 3))",
+          "reward": "开启 E20b 连锁",
+          "penalty": "短期兵力 -5"
+        },
+        {
+          "id": "missing_ignore",
+          "label": "搁置，加强守备",
+          "description": "城堡防御+",
+          "voice": "events/e20_missing_ignore",
+          "handler": "castle.defense += 5; flag.missing_ignored = true",
+          "reward": "+5% 城堡防御",
+          "penalty": "10% 概率某势力突袭"
+        },
+        {
+          "id": "missing_blame",
+          "label": "嫁祸某势力",
+          "description": "转移矛盾",
+          "voice": "events/e20_missing_blame",
+          "handler": "targetFaction.relation -= 30; flag.missing_blamed = true",
+          "reward": "转移矛盾（暂）",
+          "penalty": "该势力关系 -30；后续真相揭穿声望 -20"
+        }
+      ]
+    },
+    {
+      "id": "E20b",
+      "code": "event_missing_reveal",
+      "category": "连锁事件",
+      "title": "暗影真凶",
+      "speaker": "调查骑士",
+      "characterId": "ezel",
+      "portrait": "🗡️",
+      "text": "调查骑士回报：王上，失踪案查明了——是 [随机某非玩家势力] 暗中操作，意图制造恐慌、瓦解我国后勤。但他们不是奉君主之命，是某位大臣自作主张。这给了我们一个外交筹码——可借机发难，也可借机拉拢。",
+      "voice": "events/e20b_missing_reveal_intro",
+      "triggerCondition": "flag.missing_investigated",
+      "branches": [
+        {
+          "id": "reveal_war",
+          "label": "借机宣战",
+          "description": "为民除害",
+          "voice": "events/e20b_reveal_war",
+          "handler": "declareWar(targetFaction); reputation += 10",
+          "reward": "+10 声望",
+          "penalty": "失去外交斡旋窗口"
+        },
+        {
+          "id": "reveal_blackmail",
+          "label": "借机勒索",
+          "description": "封口费",
+          "voice": "events/e20b_reveal_blackmail",
+          "handler": "targetFaction.relation -= 20; gold += 800",
+          "reward": "+800 金",
+          "penalty": "30% 概率触发报复突袭"
+        },
+        {
+          "id": "reveal_alliance",
+          "label": "借机拉拢，立约修好",
+          "description": "外交升级",
+          "voice": "events/e20b_reveal_alliance",
+          "handler": "targetFaction.relation += 20; if (targetFaction.relation >= 50) flag.secret_alliance = true; reputation -= 5",
+          "reward": "+20 关系",
+          "penalty": "声望 -5"
+        }
+      ]
+    }
+  ]
+}

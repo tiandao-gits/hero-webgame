@@ -56,3 +56,8 @@ coverage
 .temp
 .tmp
 *.swp
+
+# Voice generation temp files (generate-voice.py 运行副产物，不应提交)
+scripts/voice/generate-voice-report.json
+scripts/voice/failed-voices.txt
+scripts/voice/generate-voice.log

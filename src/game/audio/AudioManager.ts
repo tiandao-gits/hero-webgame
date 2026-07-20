@@ -1,4 +1,6 @@
-// 音效系统：使用 Web Audio API 程序化生成音效，无需外部音频文件
+import { getSfxUrl } from '../story/assetQueries'
+
+// 优先播放资源清单中的外部音效；资源尚未补齐时回退到 Web Audio 程序音。
 
 export type SoundType =
   | 'move'        // 英雄移动
@@ -8,8 +10,19 @@ export type SoundType =
   | 'defeat'      // 战争失败
   | 'castleCapture' // 城堡被占领
   | 'click'       // 点击
+  | 'hover'       // 鼠标悬停反馈
+  | 'battleMiss'  // 攻击未命中/被闪避
   | 'levelUp'     // 升级
   | 'recruit'     // 招募/归顺
+  | 'questNew'
+  | 'questComplete'
+  | 'shardCollect'
+  | 'swordReforge'
+  | 'warDeclare'
+  | 'attackCritical'
+  | 'castleBuild'
+  | 'diplomacySuccess'
+  | 'goldGain'
 
 class AudioManagerClass {
   private audioContext: AudioContext | null = null
@@ -41,6 +54,25 @@ class AudioManagerClass {
 
   isEnabled() {
     return this.enabled
+  }
+
+  private playExternal(type: SoundType): boolean {
+    if (!this.enabled || typeof Audio === 'undefined') return false
+    const keys: Partial<Record<SoundType, string>> = {
+      click: 'click', hover: 'hover', attack: 'battle_hit', battleMiss: 'battle_miss',
+      levelUp: 'level_up', recruit: 'hero_recruit',
+      questNew: 'quest_new', questComplete: 'quest_complete', shardCollect: 'shard_collect',
+      swordReforge: 'sword_reforge', warDeclare: 'war_declare',
+      attackCritical: 'battle_critical', castleBuild: 'castle_build',
+      diplomacySuccess: 'diplomacy_success', goldGain: 'gold_gain'
+    }
+    const url = getSfxUrl(keys[type])
+    if (!url) return false
+    const audio = new Audio(url)
+    // hover 音效太密集，单独降低音量
+    audio.volume = type === 'hover' ? 0.35 : 0.65
+    audio.play().catch(() => undefined)
+    return true
   }
 
   // 生成一个简单的振荡器音
@@ -124,6 +156,9 @@ class AudioManagerClass {
 
   // 播放指定类型音效
   play(type: SoundType) {
+    // hover 音效已彻底移除（用户反馈"很难听"），即使有残留调用也不发声
+    if (type === 'hover') return
+    if (this.playExternal(type)) return
     switch (type) {
       case 'move':
         // 短促的脚步声
@@ -132,6 +167,11 @@ class AudioManagerClass {
         break
       case 'click':
         this.playTone(600, 0.05, 'square', 0.08)
+        break
+      case 'battleMiss':
+        // 未命中：空气声 + 短促下行
+        this.playNoise(0.08, 0.06)
+        this.playSweep(600, 300, 0.12, 'sine', 0.08)
         break
       case 'attack':
         // 攻击：噪声 + 低频
@@ -177,6 +217,18 @@ class AudioManagerClass {
         this.playTone(440, 0.2, 'triangle', 0.15, 0)
         this.playTone(554, 0.2, 'triangle', 0.15, 0.05)
         this.playTone(659, 0.3, 'triangle', 0.18, 0.1)
+        break
+      case 'questNew':
+      case 'questComplete':
+      case 'shardCollect':
+      case 'swordReforge':
+      case 'warDeclare':
+      case 'attackCritical':
+      case 'castleBuild':
+      case 'diplomacySuccess':
+      case 'goldGain':
+        this.playTone(784, 0.18, 'triangle', 0.18)
+        this.playTone(1047, 0.28, 'sine', 0.2, 0.15)
         break
     }
   }

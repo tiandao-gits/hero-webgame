@@ -1,5 +1,5 @@
 import { Hero, Item } from '../../types/game'
-import { UNIT_CONFIGS } from '../config/units'
+import { getAttackRange, getAttackRangeClass, UNIT_CONFIGS } from '../config/units'
 import { calculateEquipmentBonuses } from '../config/items'
 
 export const BASE_ARMY_CAPACITY = 180
@@ -25,9 +25,22 @@ export function getLuckMultiplier(hero: Hero): number {
 }
 
 export function applyLuck(hero: Hero, amount: number): number {
-  const level = getSkillLevel(hero, 'luck')
-  const variance = 0.9 + Math.random() * (0.2 + level * 0.08)
+  // 幸运术只提高均值，随机波动固定为 ±10%，与技能说明保持同一口径。
+  const variance = 0.9 + Math.random() * 0.2
   return Math.max(0, Math.floor(amount * getLuckMultiplier(hero) * variance))
+}
+
+export function calculateUnitPower(unitType: string, offense = 1, defense = 1): number {
+  const unit = UNIT_CONFIGS[unitType]
+  if (!unit) return 10
+  const rangeFactors = [1, 1, 1.08, 1.18, 1.3, 1.42]
+  const range = Math.max(1, Math.min(5, getAttackRange(unitType)))
+  const effectiveHp = unit.hp * ((unit.defense * defense) + 20) / 20
+  const attackValue = unit.attack * offense * 4 * rangeFactors[range]
+  const mobility = 1 + Math.min(unit.speed, 12) * 0.025
+  const rangeClass = getAttackRangeClass(unitType)
+  const trait = unit.isBoss ? 1.25 : rangeClass === 'mage' ? 1.15 : unitType === 'Priest' ? 1.1 : 1
+  return Math.max(1, Math.round((effectiveHp * 0.55 + attackValue) * mobility * trait))
 }
 
 export function getItemPower(item: Item | null): number {
@@ -57,9 +70,6 @@ export function calculateArmyPower(hero: Hero): number {
   const offense = 1 + getSkillLevel(hero, 'offense') * 0.1
   const defense = 1 + getSkillLevel(hero, 'defense') * 0.1
   return hero.army.slots.reduce((sum, slot) => {
-    const unit = UNIT_CONFIGS[slot.unitType]
-    if (!unit) return sum
-    const perUnit = unit.hp + unit.attack * 2 * offense + unit.defense * 2 * defense + unit.speed
-    return sum + Math.floor(perUnit * slot.count)
+    return sum + calculateUnitPower(slot.unitType, offense, defense) * slot.count
   }, 0)
 }

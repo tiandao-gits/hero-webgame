@@ -1,4 +1,4 @@
-import { useRef, useEffect } from 'react'
+import { useRef, useEffect, useMemo } from 'react'
 import { Hero, Castle } from '../../types/game'
 
 type TerrainType = 'grass' | 'forest' | 'mountain' | 'road' | 'water' | 'stone' | 'valley' | 'cave' | 'crypt' | 'desert' | 'snow'
@@ -48,6 +48,66 @@ export function Minimap({
   const minimapPixelSize = 180
   const scale = minimapPixelSize / mapSize
 
+  // 中危 #9：地形 + 战争迷雾 + 城堡属于"几乎不变"的静态层，
+  // 拖动主地图时只需更新视口框；原实现每次重绘约 mapSize*mapSize*2 ≈ 12800 次
+  // fillRect，明显掉帧。把静态层缓存到 offscreen canvas，
+  // 每帧只需 drawImage + 几十个英雄/视口绘制即可。
+  // 仅当 terrainMap / mapSize / scale / fogOfWar / castles 真正变化时才重画静态层。
+  const staticLayerRef = useRef<HTMLCanvasElement | null>(null)
+  const staticSignatureRef = useRef<string>('')
+
+  const staticSignature = useMemo(() => {
+    const castleSig = castles.map(c => `${c.id}:${c.owner}:${c.position.x},${c.position.y}`).join('|')
+    return `${mapSize}:${scale}:${terrainMap.length}:${fogOfWar.size}:${castleSig}`
+  }, [mapSize, scale, terrainMap, fogOfWar, castles])
+
+  useEffect(() => {
+    if (staticSignatureRef.current === staticSignature && staticLayerRef.current) return
+    staticSignatureRef.current = staticSignature
+
+    let offscreen = staticLayerRef.current
+    if (!offscreen) {
+      offscreen = document.createElement('canvas')
+      offscreen.width = minimapPixelSize
+      offscreen.height = minimapPixelSize
+      staticLayerRef.current = offscreen
+    }
+    const sctx = offscreen.getContext('2d')
+    if (!sctx) return
+
+    sctx.clearRect(0, 0, minimapPixelSize, minimapPixelSize)
+
+    // Draw terrain
+    for (let y = 0; y < mapSize; y++) {
+      for (let x = 0; x < mapSize; x++) {
+        const terrain = terrainMap[y]?.[x] || 'grass'
+        sctx.fillStyle = TERRAIN_COLORS[terrain]
+        sctx.fillRect(x * scale, y * scale, Math.ceil(scale), Math.ceil(scale))
+      }
+    }
+
+    // Fog of war overlay
+    sctx.fillStyle = 'rgba(0, 0, 0, 0.65)'
+    for (let y = 0; y < mapSize; y++) {
+      for (let x = 0; x < mapSize; x++) {
+        if (!fogOfWar.has(`${x}-${y}`)) {
+          sctx.fillRect(x * scale, y * scale, Math.ceil(scale), Math.ceil(scale))
+        }
+      }
+    }
+
+    // Castles
+    castles.forEach(castle => {
+      if (fogOfWar.has(`${castle.position.x}-${castle.position.y}`)) {
+        sctx.fillStyle = castle.owner === 'player' ? '#ffd700' : castle.owner === 'enemy' ? '#ff4444' : '#aaaaaa'
+        const cx = castle.position.x * scale
+        const cy = castle.position.y * scale
+        sctx.fillRect(cx - 2, cy - 2, 5, 5)
+      }
+    })
+  }, [staticSignature, mapSize, scale, terrainMap, fogOfWar, castles, minimapPixelSize])
+
+  // 动态层：每帧重绘。把缓存的静态层贴回主 canvas，再叠加英雄 + 视口框。
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -56,34 +116,10 @@ export function Minimap({
 
     ctx.clearRect(0, 0, minimapPixelSize, minimapPixelSize)
 
-    // Draw terrain
-    for (let y = 0; y < mapSize; y++) {
-      for (let x = 0; x < mapSize; x++) {
-        const terrain = terrainMap[y]?.[x] || 'grass'
-        ctx.fillStyle = TERRAIN_COLORS[terrain]
-        ctx.fillRect(x * scale, y * scale, Math.ceil(scale), Math.ceil(scale))
-      }
+    // 贴入静态层
+    if (staticLayerRef.current) {
+      ctx.drawImage(staticLayerRef.current, 0, 0)
     }
-
-    // Fog of war overlay
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.65)'
-    for (let y = 0; y < mapSize; y++) {
-      for (let x = 0; x < mapSize; x++) {
-        if (!fogOfWar.has(`${x}-${y}`)) {
-          ctx.fillRect(x * scale, y * scale, Math.ceil(scale), Math.ceil(scale))
-        }
-      }
-    }
-
-    // Castles
-    castles.forEach(castle => {
-      if (fogOfWar.has(`${castle.position.x}-${castle.position.y}`)) {
-        ctx.fillStyle = castle.owner === 'player' ? '#ffd700' : castle.owner === 'enemy' ? '#ff4444' : '#aaaaaa'
-        const cx = castle.position.x * scale
-        const cy = castle.position.y * scale
-        ctx.fillRect(cx - 2, cy - 2, 5, 5)
-      }
-    })
 
     // Heroes
     heroes.forEach(hero => {
@@ -108,7 +144,7 @@ export function Minimap({
       ctx.lineWidth = 1.5
       ctx.strokeRect(vpX, vpY, vpW, vpH)
     }
-  }, [terrainMap, mapSize, scale, heroes, castles, fogOfWar, mapOffset, tileSize, containerWidth, containerHeight, minimapPixelSize, selectedHero])
+  }, [heroes, selectedHero, mapOffset, tileSize, containerWidth, containerHeight, scale, minimapPixelSize, fogOfWar, staticSignature])
 
   const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()

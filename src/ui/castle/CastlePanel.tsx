@@ -8,6 +8,7 @@ import { X, Hammer, UserPlus, Shield, Sword, ArrowLeftRight, Users, ArrowUp, Clo
 import { BuildingType, Hero } from '../../types/game'
 import { CostDisplay, canAfford } from '../feedback/CostDisplay'
 import { RESOURCE_ICONS } from '../../game/config/resources'
+import { describeMissingRecruitResources, getMaxRecruitable, getRecruitCost } from '../../game/utils/recruitmentRules'
 
 interface CastlePanelProps {
   onClose: () => void
@@ -53,7 +54,27 @@ function QuantitySelector({ value, max, onChange, compact = false }: QuantitySel
 }
 
 export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelProps) {
-  const { castles, resources, spendResources, updateCastle, addHero, heroes, addItemToInventory, selectedHero, isHeroNearCastle, upgradeUnit, rushConstruction, collectCastleGold, setTaxRate, addPendingActivity, purchasePotion, recycleUnits, upgradeEquipmentQuality, produceSiegeEquipment } = useGameStore()
+  // 中危 #11：细粒度 selector 替代全量订阅。
+  // 原写法 `const { ... } = useGameStore()` 会让 CastlePanel 在任何 store 字段
+  // （包括 aiTurnActive / mapOffset 等 UI 状态）变化时都重渲染。
+  const castles = useGameStore(s => s.castles)
+  const resources = useGameStore(s => s.resources)
+  const spendResources = useGameStore(s => s.spendResources)
+  const updateCastle = useGameStore(s => s.updateCastle)
+  const addHero = useGameStore(s => s.addHero)
+  const heroes = useGameStore(s => s.heroes)
+  const addItemToInventory = useGameStore(s => s.addItemToInventory)
+  const selectedHero = useGameStore(s => s.selectedHero)
+  const isHeroNearCastle = useGameStore(s => s.isHeroNearCastle)
+  const upgradeUnit = useGameStore(s => s.upgradeUnit)
+  const rushConstruction = useGameStore(s => s.rushConstruction)
+  const collectCastleGold = useGameStore(s => s.collectCastleGold)
+  const setTaxRate = useGameStore(s => s.setTaxRate)
+  const addPendingActivity = useGameStore(s => s.addPendingActivity)
+  const purchasePotion = useGameStore(s => s.purchasePotion)
+  const recycleUnits = useGameStore(s => s.recycleUnits)
+  const upgradeEquipmentQuality = useGameStore(s => s.upgradeEquipmentQuality)
+  const produceSiegeEquipment = useGameStore(s => s.produceSiegeEquipment)
   const [selectedTab, setSelectedTab] = useState<'buildings' | 'recruit' | 'train' | 'recycle' | 'craft' | 'shop' | 'garrison' | 'tax'>('buildings')
   const [shopHeroId, setShopHeroId] = useState<string>(selectedHero || '')
   const [craftView, setCraftView] = useState<'forge' | 'upgrade'>('forge')
@@ -61,9 +82,19 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
   const [recruitCounts, setRecruitCounts] = useState<Record<string, number>>({})
   const [recycleCounts, setRecycleCounts] = useState<Record<string, number>>({})
 
-  const playerCastle = castles.find(c => c.id === castleId && (c.owner === 'player' || c.factionId === 'player'))
-    ?? castles.find(c => c.owner === 'player' || c.factionId === 'player')
-  if (!playerCastle) return null
+  // 低危 #1：城堡易主静默切换。
+  // 原写法 `castles.find(c => c.id === castleId && player) ?? castles.find(c => player)`：
+  // 若面板打开期间指定城堡被敌方攻陷（owner 变 enemy），fallback 会静默把面板切到
+  // 另一座玩家城堡，后续操作（招募/制造/调度）会作用到错误目标上。
+  // 改为：找不到指定玩家城堡时关闭面板，让玩家重新打开正确的城堡。
+  const playerCastle = castleId
+    ? castles.find(c => c.id === castleId && (c.owner === 'player' || c.factionId === 'player'))
+    : castles.find(c => c.owner === 'player' || c.factionId === 'player')
+  if (!playerCastle) {
+    // 用 setTimeout 避免在 render 阶段调用父组件 onClose（React 警告）。
+    setTimeout(() => onClose(), 0)
+    return null
+  }
 
   const hasBuilding = (type: BuildingType) => playerCastle.buildings.some(b => b.type === type)
   const getBuildingLevel = (type: BuildingType) => playerCastle.buildings.find(b => b.type === type)?.level || 0
@@ -147,10 +178,9 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
     if (!unitConfig) return
 
     const recruitCount = Math.max(1, Math.floor(requestedCount))
-    // 招募消耗：金币 + 食物（每个士兵消耗2食物）
-    const cost = { gold: unitConfig.cost.gold * recruitCount, wood: 0, ore: 0, gems: 0, sulfur: 0, mercury: 0, food: recruitCount * 2 }
+    const cost = getRecruitCost(unitConfig, recruitCount)
     if (!canAfford(cost, resources)) {
-      ui.toast.error('资源不足（金币或食物），无法招募士兵')
+      ui.toast.error(`无法招募：${describeMissingRecruitResources(cost, resources)}`)
       return
     }
     if (!spendResources(cost)) return
@@ -587,11 +617,9 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
                         const requiredLevel = config.barracksLevel || 1
                         const barracksLevel = getBuildingLevel('barracks')
                         const unlocked = barracksLevel >= requiredLevel
-                        const maxByGold = config.cost.gold > 0 ? Math.floor(resources.gold / config.cost.gold) : 9999
-                        const maxByFood = Math.floor(resources.food / 2)
-                        const maxAffordable = Math.max(0, Math.min(9999, maxByGold, maxByFood))
+                        const maxAffordable = getMaxRecruitable(config, resources)
                         const recruitCount = Math.min(recruitCounts[unitType] ?? Math.min(5, Math.max(1, maxAffordable)), Math.max(1, maxAffordable))
-                        const cost = { gold: config.cost.gold * recruitCount, food: recruitCount * 2 }
+                        const cost = getRecruitCost(config, recruitCount)
                         const affordable = canAfford(cost, resources)
                         return (
                           <div
@@ -730,7 +758,7 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
                       </div>
                     ) : (
                       <div className="space-y-2">
-                        {playerCastle.garrison.slots.map((slot, idx) => {
+                        {playerCastle.garrison.slots.map((slot) => {
                           const target = getUpgradeTarget(slot.unitType)
                           const targetConfig = target ? UNIT_CONFIGS[target] : null
                           if (!targetConfig) return null
@@ -745,7 +773,9 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
 
                           return (
                             <UpgradeRow
-                              key={idx}
+                              // 低危 #2：原 key={idx} 在驻军顺序变化时会复用错位组件状态
+                              // （UpgradeRow 内部数量输入框会串行）。改用 unitType 作为稳定 key。
+                              key={slot.unitType}
                               sourceName={sourceConfig?.name || slot.unitType}
                               sourceIcon={sourceConfig?.icon || '⚔️'}
                               targetName={targetConfig.name}
@@ -875,16 +905,21 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
                       const template = allCraftable.find(t => t.id === templateId)
                       if (!template || !template.craftCost) return
                       const cost: any = { gold: template.craftCost.gold, wood: template.craftCost.wood || 0, ore: template.craftCost.ore || 0, gems: template.craftCost.gems || 0, sulfur: 0, mercury: 0, food: 0 }
+                      // P0 #5：先校验目标英雄存在 + 派系归属，再扣资源。
+                      // 原写法 spendResources 在前、heroes.find 在后——无英雄时资源白扣；
+                      // 且 heroes.find(...) || heroes[0] 无 factionId 过滤，
+                      // heroes[0] 可能是 AI 英雄，装备直接资敌。
+                      const targetHero = heroes.find(h => h.id === selectedHero && h.factionId === 'player')
+                        || heroes.find(h => h.factionId === 'player')
+                      if (!targetHero) {
+                        ui.toast.error('没有可用英雄来接收装备')
+                        return
+                      }
                       if (!canAfford(cost, resources)) {
                         ui.toast.error('资源不足，无法制造')
                         return
                       }
                       if (!spendResources(cost)) return
-                      const targetHero = heroes.find(h => h.id === selectedHero) || heroes[0]
-                      if (!targetHero) {
-                        ui.toast.error('没有可用英雄来接收装备')
-                        return
-                      }
                       const item = createItemFromTemplate(template)
                       addItemToInventory(targetHero.id, item)
                       ui.toast.success(`${template.name} 已制造，存入 ${targetHero.name} 的背包`)

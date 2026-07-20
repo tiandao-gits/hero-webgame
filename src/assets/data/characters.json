@@ -1,7 +1,8 @@
 {
-  "$schema": "characters.v1",
-  "description": "角色配置 - 含肖像、声音参数（Edge TTS voice 名称）、口吻设定。游戏运行时读取用于剧情演出",
-  "version": "1.0.0",
+  "$schema": "characters.v2",
+  "description": "角色配置 - 含肖像、声音参数（Edge TTS）、口吻设定、视觉特征锚点。游戏运行时读取用于剧情演出；语音生成时读取用于 TTS 参数",
+  "version": "2.0.0",
+  "source": "docs/story-script.md §5.1 角色声音总表 + §5.1.5 A 角色视觉特征锚点表",
   "ttsEngine": "edge-tts",
   "defaultLang": "zh-CN",
   "characters": [
@@ -11,16 +12,15 @@
       "title": "狮鹫王国继承人",
       "portrait": "👑",
       "portraitImage": "portraits/roland",
+      "visualAnchor": "young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight",
       "faction": "player",
       "tone": "坚定、略带自省",
       "voice": {
         "edgeVoice": "zh-CN-YunxiNeural",
-        "rate": "+5%",
+        "rate": "+0%",
         "pitch": "+0Hz",
         "volume": "+0%",
-        "style": "narrative-relaxed",
-        "gender": "male",
-        "description": "年轻王者，思辨坚定。云希音色偏成熟稳重，适合坚定而内省的台词"
+        "gender": "male"
       },
       "sampleLine": "剑会回应改变这片土地的人——那便从我脚下的路开始。"
     },
@@ -30,16 +30,15 @@
       "title": "摄政官",
       "portrait": "⚜️",
       "portraitImage": "portraits/adrian",
+      "visualAnchor": "elderly regent with long white beard, dark purple and gold ceremonial robes, ancient signet ring",
       "faction": "player",
       "tone": "苍老、郑重，偶带迟疑",
       "voice": {
-        "edgeVoice": "zh-CN-YunyangNeural",
-        "rate": "-10%",
-        "pitch": "-15Hz",
+        "edgeVoice": "zh-CN-YunjianNeural",
+        "rate": "-5%",
+        "pitch": "-5Hz",
         "volume": "+0%",
-        "style": "narration-professional",
-        "gender": "male",
-        "description": "千年侍从，苍老稳重。云扬音色成熟醇厚，慢速低沉适配音色"
+        "gender": "male"
       },
       "sampleLine": "北境三股暗影正在合拢，孩子。你不是来夺权的，你是来缝合大陆的。"
     },
@@ -49,35 +48,33 @@
       "title": "狮鹫骑士团团长",
       "portrait": "🛡️",
       "portraitImage": "portraits/ezel",
+      "visualAnchor": "knight commander in polished silver plate armor with griffin crest, red cape, battle scar on cheek",
       "faction": "player",
       "tone": "直率、骑士本分",
       "voice": {
-        "edgeVoice": "zh-CN-YunjianNeural",
+        "edgeVoice": "zh-CN-YunyangNeural",
         "rate": "+0%",
         "pitch": "+0Hz",
         "volume": "+0%",
-        "style": "narrative-default",
-        "gender": "male",
-        "description": "军人直率，云健音色阳刚有力"
+        "gender": "male"
       },
       "sampleLine": "罗兰，誓言立国三百年，不是为了让你今天破誓换个兵种。"
     },
     {
       "id": "lich_king",
       "name": "巫妖之王",
-      "title": "三灾之一 · 沙下智者",
+      "title": "三灾之一 · 寒霜低语者",
       "portrait": "💀",
       "portraitImage": "portraits/lich_king",
+      "visualAnchor": "ancient lich king, skeletal face, glowing blue eye sockets, tattered dark purple robes, frozen bone crown",
       "faction": "enemy_2",
-      "tone": "空洞、以'吾等'自称，回避本名",
+      "tone": "空洞、\"吾等\"，回避本名",
       "voice": {
-        "edgeVoice": "zh-CN-YunyangNeural",
-        "rate": "-20%",
+        "edgeVoice": "zh-CN-YunjianNeural",
+        "rate": "-15%",
         "pitch": "-30Hz",
-        "volume": "-10%",
-        "style": "chat-shadow",
-        "gender": "male",
-        "description": "巫妖空洞回响，慢速低沉+音量降低制造空洞感"
+        "volume": "-5%",
+        "gender": "male"
       },
       "sampleLine": "凡躯的君王啊，你收走的每一片寒霜，都是吾从英雄王尸骨上剥下的。"
     },
@@ -87,16 +84,15 @@
       "title": "死亡骑士",
       "portrait": "⚔️",
       "portraitImage": "portraits/karthus",
+      "visualAnchor": "death knight in blackened armor with frost patterns, cold blue glowing eyes, tattered grey cloak",
       "faction": "enemy_2",
       "tone": "沉默、字少而重，偶现残忆",
       "voice": {
-        "edgeVoice": "zh-CN-YunyangNeural",
-        "rate": "-15%",
-        "pitch": "-20Hz",
+        "edgeVoice": "zh-CN-YunjianNeural",
+        "rate": "-20%",
+        "pitch": "-15Hz",
         "volume": "-5%",
-        "style": "narration-professional",
-        "gender": "male",
-        "description": "死亡骑士，缓慢低沉，偶有迟疑"
+        "gender": "male"
       },
       "sampleLine": "……我曾为王持剑。如今……记不清了。杀了我罢。"
     },
@@ -104,18 +100,17 @@
       "id": "dragon_emperor",
       "name": "赤焰龙皇",
       "title": "三灾之一 · 焰主",
-      "portrait": "🐲",
+      "portrait": "🐉",
       "portraitImage": "portraits/dragon_emperor",
+      "visualAnchor": "massive ancient red dragon, molten lava scales, furnace-burning eyes, sharp backward-curving horns",
       "faction": "enemy_1",
       "tone": "傲慢、炽烈，背后藏悲",
       "voice": {
-        "edgeVoice": "zh-CN-YunjianNeural",
-        "rate": "+10%",
-        "pitch": "+15Hz",
-        "volume": "+20%",
-        "style": "narration-sports",
-        "gender": "male",
-        "description": "龙皇炽烈傲慢，高音+音量提升气势"
+        "edgeVoice": "zh-CN-YunyangNeural",
+        "rate": "+5%",
+        "pitch": "-5Hz",
+        "volume": "+10%",
+        "gender": "male"
       },
       "sampleLine": "本皇焚过百座王城。你的狮鹫，不过是下一道加餐的炭火。"
     },
@@ -123,18 +118,17 @@
       "id": "vera",
       "name": "薇拉",
       "title": "暗影女王",
-      "portrait": "👑",
+      "portrait": "🌙",
       "portraitImage": "portraits/vera",
+      "visualAnchor": "young shadow queen, long dark hair with silver streaks, black and silver gown with dragon scale shoulders",
       "faction": "enemy_1",
       "tone": "隐忍、欲言又止",
       "voice": {
-        "edgeVoice": "zh-CN-XiaoyiNeural",
+        "edgeVoice": "zh-CN-XiaomoNeural",
         "rate": "-5%",
-        "pitch": "-5Hz",
+        "pitch": "+0Hz",
         "volume": "+0%",
-        "style": "narrative-default",
-        "gender": "female",
-        "description": "暗影女王隐忍。晓伊音色沉稳女性，低音慢速更显隐忍"
+        "gender": "female"
       },
       "sampleLine": "龙皇要盟约，我便给。族人不死，比什么都重要。"
     },
@@ -144,16 +138,15 @@
       "title": "大主教",
       "portrait": "🕯️",
       "portraitImage": "portraits/seraphim",
+      "visualAnchor": "sinister archbishop, gaunt face, red and black ceremonial robes with dragon cult symbols, tall mitre",
       "faction": "enemy_1",
       "tone": "阴鸷、教条",
       "voice": {
         "edgeVoice": "zh-CN-YunyangNeural",
-        "rate": "-10%",
-        "pitch": "-10Hz",
+        "rate": "-5%",
+        "pitch": "-5Hz",
         "volume": "+0%",
-        "style": "narration-professional",
-        "gender": "male",
-        "description": "阴鸷主教，缓慢低沉"
+        "gender": "male"
       },
       "sampleLine": "血祭乃封印之基。停止献祭的那天，便是龙皇挣脱之时——你想看到的，是这个吗？"
     },
@@ -163,16 +156,15 @@
       "title": "三灾之一 · 辉光下的暗影",
       "portrait": "👹",
       "portraitImage": "portraits/abyss_demon",
+      "visualAnchor": "demonic lord, shadowy form, glowing purple eyes, twisted upward horns, cracked obsidian skin",
       "faction": "enemy_3",
       "tone": "回响、蛊惑，初露孤独",
       "voice": {
         "edgeVoice": "zh-CN-YunjianNeural",
-        "rate": "-15%",
-        "pitch": "-25Hz",
+        "rate": "-10%",
+        "pitch": "-20Hz",
         "volume": "+5%",
-        "style": "chat-shadow",
-        "gender": "male",
-        "description": "魔王回响蛊惑，慢速低沉制造回响感"
+        "gender": "male"
       },
       "sampleLine": "魔王在裂隙那端低语——他允诺，把这片大陆烧成献给你我的祭坛。"
     },
@@ -182,16 +174,15 @@
       "title": "大祭司",
       "portrait": "🔮",
       "portraitImage": "portraits/ignis",
+      "visualAnchor": "blind high priest, eyes scarred shut with ritual scars, deep red ceremonial robes, glowing purple staff",
       "faction": "enemy_3",
       "tone": "盲目、虔诚到令人不安",
       "voice": {
-        "edgeVoice": "zh-CN-YunxiNeural",
-        "rate": "+5%",
-        "pitch": "+5Hz",
-        "volume": "+0%",
-        "style": "narrative-relaxed",
-        "gender": "male",
-        "description": "盲眼大祭司，略带激动地传道"
+        "edgeVoice": "zh-CN-YunyangNeural",
+        "rate": "+0%",
+        "pitch": "+0Hz",
+        "volume": "+5%",
+        "gender": "male"
       },
       "sampleLine": "魔王不是灾，魔王是答案。你听不见裂隙的回响，是因为你还闭着眼睛。"
     },
@@ -201,16 +192,15 @@
       "title": "流亡铸剑师",
       "portrait": "⚒️",
       "portraitImage": "portraits/grim",
+      "visualAnchor": "burly blacksmith, burn scars on face, leather apron over grey shirt, holding blacksmith hammer",
       "faction": "neutral",
       "tone": "粗豪、悔恨",
       "voice": {
         "edgeVoice": "zh-CN-YunjianNeural",
         "rate": "+0%",
         "pitch": "-10Hz",
-        "volume": "+10%",
-        "style": "narration-sports",
-        "gender": "male",
-        "description": "粗豪铸剑师，悔恨中带力"
+        "volume": "+0%",
+        "gender": "male"
       },
       "sampleLine": "我屠过村子，也救过村子。罗兰，给我一条路走——我不要做炼狱武士长了。"
     },
@@ -220,16 +210,15 @@
       "title": "奥兰多之剑魂",
       "portrait": "👑",
       "portraitImage": "portraits/emperor_soul",
+      "visualAnchor": "translucent spectral king, ancient crown floating above head, glowing golden-white form, spectral sword from chest",
       "faction": "neutral",
       "tone": "远古、慈悲而威严，渐显温度",
       "voice": {
-        "edgeVoice": "zh-CN-YunyangNeural",
-        "rate": "-15%",
-        "pitch": "-10Hz",
-        "volume": "+5%",
-        "style": "narration-professional",
-        "gender": "male",
-        "description": "千年剑魂，威严慈悲，慢速制造远古感"
+        "edgeVoice": "zh-CN-YunjianNeural",
+        "rate": "-10%",
+        "pitch": "-5Hz",
+        "volume": "+0%",
+        "gender": "male"
       },
       "sampleLine": "吾以剑魂之姿守望千年。重铸吾身者，须先决定：以吾之力镇世，还是与吾共分这山河？"
     },
@@ -239,73 +228,69 @@
       "title": "海外军团统帅",
       "portrait": "🌊",
       "portraitImage": "portraits/foreign_commander",
+      "visualAnchor": "foreign commander, exotic high cheekbones, deep green and bronze foreign armor, peculiar helmet",
       "faction": "foreign",
       "tone": "冷峻、外来者，存旧忆",
       "voice": {
         "edgeVoice": "zh-CN-YunyangNeural",
         "rate": "-5%",
-        "pitch": "-15Hz",
+        "pitch": "-5Hz",
         "volume": "+0%",
-        "style": "chat-shadow",
-        "gender": "male",
-        "description": "异界统帅冷峻，低沉慢速"
+        "gender": "male"
       },
-      "sampleLine": "你们的王座之争，不过是给我们的登陆铺了红毯。南方，从现在起姓'异界'。"
+      "sampleLine": "你们的王座之争，不过是给我们的登陆铺了红毯。南方，从现在起姓\"异界\"。"
     },
     {
       "id": "blind_prophet",
       "name": "盲眼先知",
-      "title": "谜语人",
-      "portrait": "👁️",
+      "title": "谜语先知",
+      "portrait": "🔮",
       "portraitImage": "portraits/blind_prophet",
+      "visualAnchor": "ancient blind prophetess, white blindfold, long grey hair, tattered grey robes, carved wooden staff",
       "faction": "neutral",
       "tone": "谜语、押韵",
       "voice": {
-        "edgeVoice": "zh-CN-XiaomoNeural",
-        "rate": "-15%",
-        "pitch": "-10Hz",
+        "edgeVoice": "zh-CN-XiaochenNeural",
+        "rate": "-5%",
+        "pitch": "+0Hz",
         "volume": "+0%",
-        "style": "narration-professional",
-        "gender": "female",
-        "description": "盲眼先知谜语，低沉女声慢速"
+        "gender": "female"
       },
       "sampleLine": "三灾未醒时，剑已在等主。莫问归路远，问心能承苦。"
     },
     {
       "id": "caravan_leader",
-      "name": "沙下商队领队",
-      "title": "沙漠商人",
+      "name": "商队领队",
+      "title": "沙下商队",
       "portrait": "🐫",
       "portraitImage": "portraits/caravan_leader",
+      "visualAnchor": "desert caravan leader, tan turban, earth-toned merchant robes, leather satchel, brass compass",
       "faction": "neutral",
-      "tone": "世故、带沙漠口音",
+      "tone": "世故、带着沙漠口音",
       "voice": {
-        "edgeVoice": "zh-CN-YunxiNeural",
-        "rate": "+10%",
+        "edgeVoice": "zh-CN-YunyangNeural",
+        "rate": "+0%",
         "pitch": "+0Hz",
         "volume": "+0%",
-        "style": "chat-casual",
-        "gender": "male",
-        "description": "沙下商队领队，世故快语"
+        "gender": "male"
       },
       "sampleLine": "客官，沙下有智者的旧梦，也有死人的新怨——你想买哪一种？"
     },
     {
       "id": "narrator",
       "name": "旁白",
-      "title": "旁白",
+      "title": "全知视角",
       "portrait": "📜",
-      "portraitImage": null,
+      "portraitImage": "portraits/narrator",
+      "visualAnchor": "",
       "faction": "neutral",
-      "tone": "中立、叙事",
+      "tone": "全知视角、沉稳",
       "voice": {
-        "edgeVoice": "zh-CN-XiaoxiaoNeural",
+        "edgeVoice": "zh-CN-YunjianNeural",
         "rate": "-5%",
         "pitch": "+0Hz",
         "volume": "+0%",
-        "style": "narration-professional",
-        "gender": "female",
-        "description": "旁白叙事，晓晓音色温和清晰"
+        "gender": "male"
       },
       "sampleLine": "风自狮鹫崖的海面吹上城墙，吹动了你加冕披风的金边。"
     }

@@ -17,6 +17,10 @@ import { createMixedMonsterArmy, MixedArmySlot } from './game/armyGeneration'
 import { createHeroActions } from './game/heroActions'
 import { createCastleActions } from './game/castleActions'
 import { createDiplomacyActions } from './game/diplomacyActions'
+import { applyHeroExperience } from './game/progression'
+import { getNarrativeScene } from '../game/story/storyData'
+import { areTaskPrerequisitesMet, isTaskComplete } from '../game/story/taskRules'
+import { getNextStoryBeat } from '../game/story/storyProgression'
 import {
   createEnemyCastle,
   createInitialCastle,
@@ -158,6 +162,9 @@ export interface GameStore extends GameState {
   handleBattleResult: (heroId: string, damage: number) => void
   // 动画状态
   showHeroDeathAnimation: boolean
+  // 阵亡动画数据快照：触发动画时保存死亡英雄与目标城堡
+  // （英雄随后即从 heroes 数组移除，组件不能再反查，必须消费此快照）
+  deathAnimation: { hero: Hero; castle: Castle } | null
   setShowHeroDeathAnimation: (show: boolean) => void
   // 当前战斗目标（用于战斗结束后清理地图实体）
   currentBattleEntityId: string | null
@@ -248,6 +255,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   gameOver: null,
   allianceRequests: [],
 showHeroDeathAnimation: false,
+deathAnimation: null,
 currentBattleEntityId: null,
 currentBattleCastleId: null,
 turnNotifications: [],
@@ -267,6 +275,10 @@ castleBattlePrompt: null,
   currentDungeonId: null,
   claimedTaskIds: [],
   narrativeScene: null,
+  storyFlags: {},
+  reputation: 0,
+  oathBroken: 0,
+  pendingStoryEvents: {},
   monstersKilled: 0,
   resourcesCollected: 0,
   exploredTiles: {},
@@ -295,6 +307,9 @@ castleBattlePrompt: null,
     forcePassable(12, 65)
     forcePassable(12, 64)
     forcePassable(12, 66)
+    forcePassable(68, 65)
+    forcePassable(68, 64)
+    forcePassable(68, 66)
 
     // 战略据点之间必须存在至少一条可达走廊，否则持久战争任务会创建成功却永远无法行军。
     const strategicCorridorPositions: Position[] = []
@@ -316,6 +331,7 @@ castleBattlePrompt: null,
     }
     carveCorridor({ x: 64, y: 12 }, { x: 10, y: 10 })
     carveCorridor({ x: 12, y: 64 }, { x: 10, y: 10 })
+    carveCorridor({ x: 68, y: 64 }, { x: 10, y: 10 })
 
     // 连通性检查：若玩家起点可达格子太少，则沿边缘再清理一圈保证通行
     if (reachableCount(terrain as any, { x: 10, y: 10 }) < MAP_SIZE * MAP_SIZE * 0.5) {
@@ -329,9 +345,11 @@ castleBattlePrompt: null,
     const castle = createInitialCastle()
     const enemyCastle1 = createEnemyCastle('castle_enemy_1', 'enemy_1', 65, 12)
     const enemyCastle2 = createEnemyCastle('castle_enemy_2', 'enemy_2', 12, 65)
+    const enemyCastle3 = createEnemyCastle('castle_enemy_3', 'enemy_3', 68, 65)
     // 英雄出生在城堡相邻格而不是城堡本身，且这些格子已经被强制为可通行。
     const eh1Pos = { x: 64, y: 12 }
     const eh2Pos = { x: 12, y: 64 }
+    const eh3Pos = { x: 68, y: 64 }
     // 生成地图实体，并传入玩家位置和战力以生成周边弱怪
     const playerPower = calculateHeroPower(hero)
     const entities = generateMapEntities(terrain, hero.position, playerPower, [
@@ -339,8 +357,10 @@ castleBattlePrompt: null,
       castle.position,
       enemyCastle1.position,
       enemyCastle2.position,
+      enemyCastle3.position,
       eh1Pos,
       eh2Pos,
+      eh3Pos,
       ...strategicCorridorPositions
     ])
     const factions = createInitialFactions()
@@ -399,11 +419,36 @@ castleBattlePrompt: null,
       ] },
       inventory: []
     }
+    const enemyHero3: Hero = {
+      id: 'hero_enemy_3',
+      name: '大祭司伊格尼斯',
+      factionId: 'enemy_3',
+      level: 2,
+      exp: 0,
+      hp: 125,
+      maxHp: 125,
+      mana: 18,
+      maxMana: 18,
+      attributes: { attack: 3, defense: 3, mana: 18, knowledge: 7 },
+      skills: [],
+      skillPoints: 0,
+      equipment: { weapon: null, armor: null, accessory: null },
+      potions: [],
+      buffs: [],
+      actionPoints: 5,
+      maxActionPoints: 5,
+      position: eh3Pos,
+      army: { slots: [
+        { unitType: 'Infernal', count: 5, followingHero: true },
+        { unitType: 'RiftMage', count: 1, followingHero: true }
+      ] },
+      inventory: []
+    }
 
     // ★ 重新计算所有势力的真实战力（替代 createInitialFactions 中硬编码的 100/150/120）
     // 此前硬编码值远低于实际战力（英雄+驻军），导致外交面板开局就显示过低
-    const allHeroes = [hero, enemyHero1, enemyHero2]
-    const allCastles = [castle, enemyCastle1, enemyCastle2]
+    const allHeroes = [hero, enemyHero1, enemyHero2, enemyHero3]
+    const allCastles = [castle, enemyCastle1, enemyCastle2, enemyCastle3]
     const factionsWithRealPower = factions.map(faction => ({
       ...faction,
       power: calculateFactionPower(
@@ -416,8 +461,8 @@ castleBattlePrompt: null,
       turn: 1,
       phase: 'player',
       resources: initialResources,
-      heroes: [hero, enemyHero1, enemyHero2],
-      castles: [castle, enemyCastle1, enemyCastle2],
+      heroes: allHeroes,
+      castles: allCastles,
       mapEntities: entities,
       selectedHero: hero.id,
       gamePhase: 'map',
@@ -433,23 +478,16 @@ castleBattlePrompt: null,
       killedBosses: [],
       hasEmperorSword: false,
       lastMonsterRefreshTurn: 0,
-claimedTaskIds: [],
+      claimedTaskIds: [],
 turnNotifications: [],
 aiTurnActive: false,
 recruitPrompt: null,
 battleRewards: null,
-      narrativeScene: {
-        id: 'story_prologue',
-        title: '狮鹫王国的黎明',
-        speaker: '王国摄政官',
-        portrait: '👑',
-        text: '罗兰，狮鹫城堡已在你的身后。北境的暗影王国与亡灵军团正在扩军，赤焰龙皇、巫妖之王和深渊魔王也各自率领混编军团盘踞地图三角。先完成资源探索与边境清剿任务，再根据势力关系决定结盟或开战，帝王之剑只会回应真正改变这张地图的人。',
-        mandatory: true,
-        choices: [
-          { id: 'prologue_ready', label: '接受使命', description: '获得 500 金币作为远征军费。' },
-          { id: 'prologue_people', label: '先安顿百姓', description: '获得 100 食物，稳固领地。' }
-        ]
-      },
+      narrativeScene: getNarrativeScene('story_prologue'),
+      storyFlags: {},
+      reputation: 0,
+      oathBroken: 0,
+      pendingStoryEvents: {},
       monstersKilled: 0,
       resourcesCollected: 0,
       pendingActivityLog: [],
@@ -690,6 +728,27 @@ battleRewards: null,
         }
 
         // 玩家英雄：正常触发战斗界面或招募提示
+        const bossSceneById: Record<string, string> = {
+          bosslichking: 'story_boss_lich',
+          bossreddragon: 'story_boss_dragon',
+          bossdemonlord: 'story_boss_demon',
+          bossemperorsoul: 'story_boss_emperor'
+        }
+        const bossSceneId = isBoss ? bossSceneById[unitConfig?.id || ''] : undefined
+        if (bossSceneId && !cur.storyFlags[`scene_${bossSceneId}`]) {
+          const scene = getNarrativeScene(bossSceneId)
+          if (scene) {
+            set({
+              narrativeScene: scene,
+              storyFlags: {
+                ...cur.storyFlags,
+                [`scene_${bossSceneId}`]: true,
+                pendingBattleEntityId: entity.id
+              }
+            })
+            return true
+          }
+        }
         const monsterArmy = entity.data.army as MixedArmySlot[] | undefined
         // 混编队伍必须完整进入战斗，不能用旧的单兵种收编弹窗吞掉其余兵种。
         if (!isBoss && (!monsterArmy || monsterArmy.length <= 1) && heroPower >= monsterPower * 3 && Math.random() < 0.8) {
@@ -894,8 +953,9 @@ battleRewards: null,
         return { ...entity, data: { ...data, originalArmy: newArmy } }
       } else if (data.ownerFactionId === 'player') {
 // 玩家附属地朝贡：金币 100*level*tributeLevel，食物 8*level*tributeLevel
-const tributeGold = 100 * data.level * (data.tributeLevel || 1)
-const tributeFood = 8 * data.level * (data.tributeLevel || 1)
+        const swordAllianceMultiplier = state.hasEmperorSword && state.storyFlags.soulMerged ? 1.15 : 1
+        const tributeGold = Math.floor(100 * data.level * (data.tributeLevel || 1) * swordAllianceMultiplier)
+        const tributeFood = Math.floor(8 * data.level * (data.tributeLevel || 1) * swordAllianceMultiplier)
         production.gold += tributeGold
         production.food += tributeFood
         if (!playerTributeMessage) {
@@ -1005,21 +1065,12 @@ const tributeFood = 8 * data.level * (data.tributeLevel || 1)
       mapEntities: updatedMapEntities,
       castles: updatedCastles,
       gameOver,
-      narrativeScene: gameOver && !state.narrativeScene ? {
-        id: `story_game_${gameOver}_${state.turn}`,
-        title: gameOver === 'win' ? '帝王归来' : '王国陷落',
-        speaker: gameOver === 'win' ? '王国史官' : '最后的守城官',
-        portrait: gameOver === 'win' ? '🏆' : '🔥',
-        text: gameOver === 'win'
-          ? '三大威胁已经消散，帝王之剑重现于世。各方势力承认了你的统治，大陆迎来新的秩序。'
-          : '最后的城堡与英雄都已倒下。王国的旗帜沉入火海，但这段失败将成为下一次远征的教训。',
-        mandatory: true,
-        choices: [{ id: 'story_epilogue', label: gameOver === 'win' ? '接受加冕' : '铭记失败', description: '结束本段不可跳过的结局剧情。' }]
-      } : state.narrativeScene
+      narrativeScene: state.narrativeScene
     })
 
     // 建造完成提示（写入待报告活动日志，下一回合开始时在回合报告中显示）
     constructionMessages.forEach(msg => get().addPendingActivity(msg))
+    if (constructionMessages.length > 0) AudioManager.play('castleBuild')
 
     // 食物耗尽逃亡提示
     if (desertionMessage) {
@@ -1091,7 +1142,8 @@ const tributeFood = 8 * data.level * (data.tributeLevel || 1)
 
       // 第10回合起，每回合10%概率触发不可跳过的剧情式随机事件。
       if (newTurn >= 10 && Math.random() < 0.1 && !get().narrativeScene) {
-        get().queueNarrativeScene(createRandomNarrative(newTurn, get()))
+        const event = createRandomNarrative(newTurn, get())
+        if (event) get().queueNarrativeScene(event)
       }
 
       // AI 行动完成，关闭遮罩并切回玩家回合
@@ -1102,6 +1154,7 @@ const tributeFood = 8 * data.level * (data.tributeLevel || 1)
       // 保留一个很短的报告展示窗口，让玩家能看清 AI 本回合的真实行动与侦察结果。
       setTimeout(() => {
         set({ aiTurnActive: false, phase: 'player', gamePhase: 'map', factions: refreshedFactions })
+        get().checkTasks()
 
         // ★ 自动存档：在新玩家回合开始时写入自动存档槽位（每回合一次）
         // 此时状态已更新为新回合（turn 已 +1，资源/英雄已结算，AI 行动已完成）
@@ -1289,14 +1342,8 @@ const tributeFood = 8 * data.level * (data.tributeLevel || 1)
       return 'lose'
     }
 
-    // 检查其他派系是否失败
-    const enemyFactions = state.factions.filter(f => !f.isPlayer)
-    const allEnemiesDefeated = enemyFactions.every(faction =>
-      !state.castles.some(castle => castle.factionId === faction.id) &&
-      !state.heroes.some(hero => hero.factionId === faction.id)
-    )
-
-    if (allEnemiesDefeated) {
+    // 胜利由终章任务和结局演出收束；提前消灭旧势力会进入“异军突起”，不能直接结算。
+    if (state.storyFlags.endingResolved) {
       return 'win'
     }
 
@@ -1340,8 +1387,8 @@ const tributeFood = 8 * data.level * (data.tributeLevel || 1)
       })
       const updatedGarrison = { ...nearestCastle.garrison, slots: mergedSlots }
 
-      // 触发死亡动画
-      set({ showHeroDeathAnimation: true })
+      // 触发死亡动画（保存快照：英雄即将从 heroes 移除，组件无法反查）
+      set({ showHeroDeathAnimation: true, deathAnimation: { hero, castle: nearestCastle } })
 
       // 移除英雄，并自动选择下一个玩家英雄（如果没有则清空）
       const remainingHeroes = state.heroes.filter(h => h.id !== heroId)
@@ -1368,9 +1415,11 @@ const tributeFood = 8 * data.level * (data.tributeLevel || 1)
     }
   },
 
-  // 设置英雄死亡动画显示状态
+  // 设置英雄死亡动画显示状态（关闭时一并清空快照，避免下次动画残留旧数据）
   setShowHeroDeathAnimation: (show: boolean) => {
-    set({ showHeroDeathAnimation: show })
+    set(show
+      ? { showHeroDeathAnimation: true }
+      : { showHeroDeathAnimation: false, deathAnimation: null })
   },
 
   // 设置当前战斗目标实体 ID
@@ -1885,6 +1934,10 @@ const tributeFood = 8 * data.level * (data.tributeLevel || 1)
     const state = get()
     const dungeon = state.dungeons.find(d => d.id === dungeonId)
     if (!dungeon) return
+    if (dungeonId === 'dungeon_3' && !['bossreddragon', 'bosslichking', 'bossdemonlord'].every(id => state.killedBosses.includes(id))) {
+      ui.toast.info('魂渊封印需要寒霜、炎核与深渊三道本源碎片才能开启')
+      return
+    }
 
     const hero = state.heroes.find(h => h.id === heroId)
     if (!hero) return
@@ -1980,45 +2033,45 @@ const tributeFood = 8 * data.level * (data.tributeLevel || 1)
     } else {
       ui.toast.info(`你从地下城「${dungeon.name}」撤回主地图`)
     }
+    get().checkTasks()
   },
 
   // 检查任务完成情况（不发放奖励，玩家可在任务面板手动领取）
   checkTasks: () => {
     const state = get()
-    const updatedTasks = state.tasks.map(task => {
-      if (task.completed) return task
-
-      let done = false
-      switch (task.id) {
-        case 'task_1': // 收集3个资源点
-          done = state.resourcesCollected >= 3
-          break
-        case 'task_2': // 击败5个怪物
-          done = state.monstersKilled >= 5
-          break
-        case 'task_3': // 与敌对势力停战（任一非玩家派系与玩家处于 peace 且有 peaceTurns）
-          done = state.factions.some(f =>
-            !f.isPlayer &&
-            f.diplomacyStatus.player === 'peace' &&
-            (f.peaceTurns.player || 0) > 0
-          )
-          break
-        case 'task_4': // 击败任意一个 Boss
-          done = state.killedBosses.length >= 1
-          break
-        case 'task_5': // 击败三大 Boss，获得帝王之剑
-          done = state.killedBosses.length >= 3
-          break
-      }
-
-      if (done && !task.completed) {
+    const completedPass = state.tasks.map(task => {
+      if (task.completed || !task.available) return task
+      const done = isTaskComplete(task, state)
+      if (done) {
         ui.toast.success(`任务完成：「${task.title}」可前往任务面板领取奖励`)
+        AudioManager.play('questComplete')
       }
-
       return done ? { ...task, completed: true } : task
     })
+    const updatedTasks = completedPass.map(task => ({
+      ...task,
+      available: task.available || areTaskPrerequisitesMet(task, completedPass, state)
+    }))
+    const storyFlags = { ...state.storyFlags }
+    updatedTasks.forEach(task => {
+      const completionFlag = task.storyFlags?.setOnComplete
+      if (task.completed && typeof completionFlag === 'string') {
+        storyFlags[completionFlag] = true
+      }
+    })
 
-    set({ tasks: updatedTasks })
+    let narrativeScene = state.narrativeScene
+    let gameOver = state.gameOver
+    if (!narrativeScene) {
+      const beat = getNextStoryBeat({ ...state, tasks: updatedTasks, storyFlags }, updatedTasks)
+      if (beat) {
+        narrativeScene = beat.scene
+        storyFlags[beat.marker] = true
+        if (beat.outcome) gameOver = beat.outcome
+        AudioManager.play('questNew')
+      }
+    }
+    set({ tasks: updatedTasks, storyFlags, narrativeScene, gameOver })
   },
 
   // 领取任务奖励
@@ -2045,7 +2098,7 @@ const tributeFood = 8 * data.level * (data.tributeLevel || 1)
       claimedTaskIds: [...state.claimedTaskIds, taskId],
       heroes: state.heroes.map(h =>
         h.id === state.selectedHero && expGain > 0
-          ? { ...h, exp: h.exp + expGain }
+          ? applyHeroExperience(h, expGain)
           : h
       ),
       narrativeScene: {

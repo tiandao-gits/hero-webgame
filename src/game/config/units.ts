@@ -3,7 +3,7 @@
 // 兵种类别：怪物 / 势力兵种
 export type UnitCategory = 'monster' | 'faction'
 // 势力标识
-export type FactionId = 'player' | 'enemy_1' | 'enemy_2' | 'neutral'
+export type FactionId = 'player' | 'enemy_1' | 'enemy_2' | 'enemy_3' | 'neutral'
 
 export interface UnitConfig {
   id: string
@@ -204,6 +204,50 @@ export const UNIT_CONFIGS: Record<string, UnitConfig> = {
     description: '亡灵军团强大亡灵法师',
     category: 'faction',
     faction: 'enemy_2',
+    barracksLevel: 5
+  },
+
+  // ========== 敌方势力3（深渊教团）特殊高级兵种 ==========
+  Infernal: {
+    id: 'infernal',
+    name: '炽炎魔',
+    hp: 30,
+    attack: 12,
+    defense: 8,
+    speed: 6,
+    cost: { gold: 200, resources: { sulfur: 1 } },
+    icon: '🔥',
+    description: '深渊教团的低阶火焰兵，擅长快速压迫',
+    category: 'faction',
+    faction: 'enemy_3',
+    barracksLevel: 2
+  },
+  AbyssWarrior: {
+    id: 'abysswarrior',
+    name: '炼狱武士',
+    hp: 120,
+    attack: 28,
+    defense: 24,
+    speed: 7,
+    cost: { gold: 1500, resources: { ore: 4, sulfur: 2 } },
+    icon: '🗡️',
+    description: '重甲突进的深渊精锐，承担正面突破',
+    category: 'faction',
+    faction: 'enemy_3',
+    barracksLevel: 5
+  },
+  RiftMage: {
+    id: 'riftmage',
+    name: '裂隙法师',
+    hp: 75,
+    attack: 32,
+    defense: 14,
+    speed: 5,
+    cost: { gold: 1400, resources: { gems: 2, mercury: 2 } },
+    icon: '🌀',
+    description: '操纵裂隙火焰的远程法师，召唤受法力与持续回合限制',
+    category: 'faction',
+    faction: 'enemy_3',
     barracksLevel: 5
   },
 
@@ -759,6 +803,19 @@ export const UNIT_CONFIGS: Record<string, UnitConfig> = {
     description: '来自深渊的终极Boss，毁灭的化身',
     category: 'monster',
     isBoss: true
+  },
+  BossEmperorSoul: {
+    id: 'bossemperorsoul',
+    name: '帝王魂魄',
+    hp: 1200,
+    attack: 50,
+    defense: 30,
+    speed: 8,
+    cost: { gold: 15000 },
+    icon: '⚜️',
+    description: '魂渊深处守护辉光誓约的帝王残魂，半血后进入辉光共鸣阶段',
+    category: 'monster',
+    isBoss: true
   }
 }
 
@@ -794,11 +851,12 @@ export const ATTACK_RANGES: Record<string, number> = {
   // 英雄类（骑兵/飞行/冲锋）2 格
   Griffin: 2, Griffin_2: 2, Griffin_3: 2,
   Cavalier: 2, Angel: 2, ShadowKnight: 2, DeathKnight: 2,
+  Infernal: 2, AbyssWarrior: 2,
   Phoenix: 2, Chimera: 2, Wyvern: 2, Dragon: 2, BossRedDragon: 2, BossDemonLord: 2,
   // 弓箭 3 格
   archer: 3, archer_2: 3, archer_3: 4, Ghost: 3,
   // 法师与特殊远程 4 格
-  Priest: 4, Necromancer: 4, Lich: 4, Witch: 4, Medusa: 4, Cyclops: 4, BossLichKing: 4,
+  Priest: 4, Necromancer: 4, Lich: 4, RiftMage: 4, Witch: 4, Medusa: 4, Cyclops: 4, BossLichKing: 4, BossEmperorSoul: 4,
   // 攻城 5 格
   Golem: 1,
   // 攻城机器（投石车/弩车远程 5 格，攻城塔近战 1 格）

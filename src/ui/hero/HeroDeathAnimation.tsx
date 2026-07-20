@@ -1,51 +1,45 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useGameStore } from '../../stores/gameStore'
 
+// 与 GameMap 的格子像素尺寸保持一致（GameMap.tsx 内 TILE_SIZE = 40）
+const TILE_SIZE = 40
+
 export function HeroDeathAnimation() {
-  const { heroes, castles, showHeroDeathAnimation, setShowHeroDeathAnimation } = useGameStore()
+  // 动画所需数据全部来自 store 快照：英雄死亡时已被移出 heroes 数组，
+  // 不能在此反查（此前 heroes.find(h => h.hp <= 0) 永远找不到，动画从未播放）
+  const showHeroDeathAnimation = useGameStore(s => s.showHeroDeathAnimation)
+  const deathAnimation = useGameStore(s => s.deathAnimation)
+  const setShowHeroDeathAnimation = useGameStore(s => s.setShowHeroDeathAnimation)
   const [animationPhase, setAnimationPhase] = useState<'death' | 'return' | 'complete'>('death')
-  const [deathHero, setDeathHero] = useState<any>(null)
-  const [targetCastle, setTargetCastle] = useState<any>(null)
+  const timersRef = useRef<number[]>([])
 
   useEffect(() => {
-    if (showHeroDeathAnimation && heroes.length > 0) {
-      // 找到最近死亡的英雄（hp为0的）
-      const deadHero = heroes.find(h => h.hp <= 0)
-      if (deadHero) {
-        setDeathHero(deadHero)
-        
-        // 找到最近的城堡
-        const nearestCastle = castles
-          .filter(c => c.owner === 'player')
-          .sort((a, b) => {
-            const distA = Math.abs(a.position.x - deadHero.position.x) + Math.abs(a.position.y - deadHero.position.y)
-            const distB = Math.abs(b.position.x - deadHero.position.x) + Math.abs(b.position.y - deadHero.position.y)
-            return distA - distB
-          })[0]
-        
-        if (nearestCastle) {
-          setTargetCastle(nearestCastle)
-          setAnimationPhase('death')
-          
-          // 1.5秒后开始返回动画
-          setTimeout(() => {
-            setAnimationPhase('return')
-          }, 1500)
-          
-          // 3秒后完成动画
-          setTimeout(() => {
-            setAnimationPhase('complete')
-            setTimeout(() => {
-              setShowHeroDeathAnimation(false)
-            }, 500)
-          }, 3000)
-        }
-      }
-    }
-  }, [showHeroDeathAnimation, heroes, castles, setShowHeroDeathAnimation])
+    if (!showHeroDeathAnimation || !deathAnimation) return
+    setAnimationPhase('death')
 
-  if (!showHeroDeathAnimation || !deathHero || !targetCastle) return null
+    // 1.5秒后开始返回动画
+    timersRef.current.push(window.setTimeout(() => {
+      setAnimationPhase('return')
+    }, 1500))
+
+    // 3秒后完成动画，再停留 0.5 秒关闭
+    timersRef.current.push(window.setTimeout(() => {
+      setAnimationPhase('complete')
+      timersRef.current.push(window.setTimeout(() => {
+        setShowHeroDeathAnimation(false)
+      }, 500))
+    }, 3000))
+
+    // 卸载或动画重开时清理所有定时器，避免卸载后 setState / 多组定时器交错
+    return () => {
+      timersRef.current.forEach(id => window.clearTimeout(id))
+      timersRef.current = []
+    }
+  }, [showHeroDeathAnimation, deathAnimation, setShowHeroDeathAnimation])
+
+  if (!showHeroDeathAnimation || !deathAnimation) return null
+  const { hero: deathHero, castle: targetCastle } = deathAnimation
 
   return (
     <AnimatePresence>
@@ -60,11 +54,11 @@ export function HeroDeathAnimation() {
           <motion.div
             className="absolute"
             style={{
-              left: `${deathHero.position.x * 64}px`,
-              top: `${deathHero.position.y * 64}px`,
+              left: `${deathHero.position.x * TILE_SIZE}px`,
+              top: `${deathHero.position.y * TILE_SIZE}px`,
             }}
             initial={{ scale: 1, opacity: 1 }}
-            animate={{ 
+            animate={{
               scale: [1, 1.5, 0],
               opacity: [1, 1, 0],
               rotate: [0, 180, 360]
@@ -91,13 +85,13 @@ export function HeroDeathAnimation() {
                 key={index}
                 className="absolute"
                 style={{
-                  left: `${deathHero.position.x * 64}px`,
-                  top: `${deathHero.position.y * 64}px`,
+                  left: `${deathHero.position.x * TILE_SIZE}px`,
+                  top: `${deathHero.position.y * TILE_SIZE}px`,
                 }}
                 initial={{ scale: 0.5, opacity: 1 }}
                 animate={{
-                  left: `${targetCastle.position.x * 64}px`,
-                  top: `${targetCastle.position.y * 64}px`,
+                  left: `${targetCastle.position.x * TILE_SIZE}px`,
+                  top: `${targetCastle.position.y * TILE_SIZE}px`,
                   scale: [0.5, 1, 0.5],
                   opacity: [1, 1, 0]
                 }}
@@ -110,13 +104,13 @@ export function HeroDeathAnimation() {
                 <div className="text-4xl">{getUnitIcon(slot.unitType)}</div>
               </motion.div>
             ))}
-            
+
             {/* 城堡接收特效 */}
             <motion.div
               className="absolute"
               style={{
-                left: `${targetCastle.position.x * 64}px`,
-                top: `${targetCastle.position.y * 64}px`,
+                left: `${targetCastle.position.x * TILE_SIZE}px`,
+                top: `${targetCastle.position.y * TILE_SIZE}px`,
               }}
               initial={{ scale: 0, opacity: 0 }}
               animate={{

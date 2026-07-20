@@ -34,7 +34,9 @@ export function GlobalFeedback() {
 
       {/* 确认对话框 */}
       {confirm.open && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[210]">
+        // 低危 #5：z-index 提高到 300，高于 NarrativeDialog(260) 和 AITurnOverlay(250)，
+        // 否则在剧情/AI 回合期间触发的 confirm 会被完全遮挡，玩家无法点击。
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[300]">
           <div className="bg-gradient-to-b from-stone-800 to-medieval-dark medieval-border rounded-lg w-[400px] flex flex-col">
             <div className="flex items-center justify-between p-3 border-b-2 border-medieval-gold">
               <h3 className="text-medieval-gold font-medieval text-base">{confirm.title}</h3>

@@ -1,0 +1,6163 @@
+{
+  "$schema": "dialog-voice.v3",
+  "description": "剧情语音生成清单 + 运行时索引（v3 真正解析 story-script.md，多轮对话拆分）。数据来源：docs/story-script.md §5（主线场景）+ §6（随机事件）",
+  "version": "3.0.0",
+  "source": "docs/story-script.md",
+  "ttsEngine": "edge-tts",
+  "format": "mp3",
+  "sampleRate": 24000,
+  "basePath": "assets/voice",
+  "generatedAt": "2026-07-19",
+  "fieldSchema": {
+    "voiceId": "语音唯一标识（canonical）。命名规则：scenes/<sc_slug>_d<N>_s<M>（dialogs）| scenes/<sc_slug>_<branch_id>_s<M>（分支）| events/e<N>_<branch>_s<M> | endings/<end_id>_s<M>",
+    "legacyVoiceId": "v2 格式迁移匹配的旧 voice_id（向后兼容）",
+    "compatAlias": "分支 line 1 的旧式 voice_id（无 _s1 后缀），用于向后兼容 narrative-scenes.json / random-events.json 中 choices[].voice 引用。始终添加到 index 作为别名",
+    "characterId": "说话人角色 ID（对应 characters.json，旁白为 narrator）",
+    "edgeVoice": "Edge TTS 语音名称",
+    "rate": "语速（如 +5%、-20%）",
+    "pitch": "音调（如 -5Hz、-35Hz）",
+    "volume": "音量（如 +5%、+10%）",
+    "emotion": "情感标注（neutral/calm/serious/determined/sad/angry/fearful/hesitant/mysterious/passionate/solemn/narrative）",
+    "text": "实际朗读文本（表情/动作描述不朗读，仅作情感参考）",
+    "outputPath": "生成 mp3 的输出路径（相对于 src/assets/）。分支 line 1 使用旧式路径以匹配磁盘已有文件",
+    "source": "解析来源元数据（sceneId / segmentType / segmentId / lineIndex / speaker / emotionHint）"
+  },
+  "runtimeIndexSchema": {
+    "index[voiceId]": "{ path: 相对 src/assets/ 的 mp3 路径, character: 说话人角色 ID }。含三向映射：canonical（新式 _s<M>）、legacy（v2 迁移）、compat（旧式无后缀，narrative-scenes.json / random-events.json 引用）"
+  },
+  "playbackSequenceSchema": {
+    "playbackSequences[<sceneId>.<segmentId>]": "该段落多轮对话的 voice_id 有序列表，运行时按序播放。sceneId 对应 narrative-scenes.json 的 scene.id（已做 storyIdAlias 映射）"
+  },
+  "emotionReference": "docs/story-script.md §5.1.5 C 情感标注参考表",
+  "stats": {
+    "total": 195,
+    "scenes": 101,
+    "endings": 9,
+    "events": 85,
+    "preservedFromLegacy": 0,
+    "textModified": 0,
+    "newlyAdded": 195,
+    "obsolete": 0,
+    "playbackSequences": 148
+  },
+  "voices": [
+    {
+      "voiceId": "scenes/sc0_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "风自狮鹫崖的海面吹上城墙，吹动了你加冕披风的金边。今夜你正式登基。北境的暗影王国、西南的亡灵军团、东南的深渊教团，三家同时扩军；赤焰龙皇、巫妖之王、深渊魔王各率混编军团盘踞地图三角。",
+      "outputPath": "voice/scenes/sc0_d1_s1.mp3",
+      "source": {
+        "sceneId": "story_prologue",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/sc0_d1_s2",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "adrian",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "-5Hz",
+      "volume": "+0%",
+      "emotion": "solemn",
+      "text": "孩子，三百年前先王奥兰多留下那句\"剑在则王在\"——可他没说，剑魂若不愿认你呢？今夜你眼中那点星辉，或许是个征兆，或许是……罢了。出征前，王国有两件事想听你的意思。",
+      "outputPath": "voice/scenes/sc0_d1_s2.mp3",
+      "source": {
+        "sceneId": "story_prologue",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 2,
+        "speaker": "摄政官阿德里安",
+        "emotionHint": "垂下眼"
+      }
+    },
+    {
+      "voiceId": "scenes/sc0_prologue_ready_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sc0_prologue_ready",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "给我军费，剑锋自会开路。",
+      "outputPath": "voice/scenes/sc0_prologue_ready.mp3",
+      "source": {
+        "sceneId": "story_prologue",
+        "segmentType": "branch",
+        "segmentId": "prologue_ready",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "接受使命，领兵出征"
+      }
+    },
+    {
+      "voiceId": "scenes/sc0_prologue_ready_s2",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "adrian",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "-5Hz",
+      "volume": "+0%",
+      "emotion": "solemn",
+      "text": "务实如你，倒像先王年轻时的模样。",
+      "outputPath": "voice/scenes/sc0_prologue_ready_s2.mp3",
+      "source": {
+        "sceneId": "story_prologue",
+        "segmentType": "branch",
+        "segmentId": "prologue_ready",
+        "lineIndex": 2,
+        "speaker": "摄政官阿德里安",
+        "emotionHint": null,
+        "branchLabel": "接受使命，领兵出征"
+      }
+    },
+    {
+      "voiceId": "scenes/sc0_prologue_people_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sc0_prologue_people",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "没有粮仓的远征，只是送死。",
+      "outputPath": "voice/scenes/sc0_prologue_people.mp3",
+      "source": {
+        "sceneId": "story_prologue",
+        "segmentType": "branch",
+        "segmentId": "prologue_people",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "先安顿百姓"
+      }
+    },
+    {
+      "voiceId": "scenes/sc0_prologue_people_s2",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "adrian",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "-5Hz",
+      "volume": "+0%",
+      "emotion": "solemn",
+      "text": "仁政先于王政，孩子，你比先王更早想通这件事。",
+      "outputPath": "voice/scenes/sc0_prologue_people_s2.mp3",
+      "source": {
+        "sceneId": "story_prologue",
+        "segmentType": "branch",
+        "segmentId": "prologue_people",
+        "lineIndex": 2,
+        "speaker": "摄政官阿德里安",
+        "emotionHint": null,
+        "branchLabel": "先安顿百姓"
+      }
+    },
+    {
+      "voiceId": "scenes/sc0_prologue_lore_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sc0_prologue_lore",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "摄政官，那把剑…真的还能找回来吗？",
+      "outputPath": "voice/scenes/sc0_prologue_lore.mp3",
+      "source": {
+        "sceneId": "story_prologue",
+        "segmentType": "branch",
+        "segmentId": "prologue_lore",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "追问古剑传说"
+      }
+    },
+    {
+      "voiceId": "scenes/sc0_prologue_lore_s2",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "adrian",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "-5Hz",
+      "volume": "+0%",
+      "emotion": "solemn",
+      "text": "……",
+      "outputPath": "voice/scenes/sc0_prologue_lore_s2.mp3",
+      "source": {
+        "sceneId": "story_prologue",
+        "segmentType": "branch",
+        "segmentId": "prologue_lore",
+        "lineIndex": 2,
+        "speaker": "摄政官阿德里安",
+        "emotionHint": "迟疑",
+        "branchLabel": "追问古剑传说"
+      }
+    },
+    {
+      "voiceId": "scenes/sc1_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "摄政官展开一张旧地图，边角已经磨损。狮鹫骑士团团长伊泽尔推门进来，铠甲还带着边境的霜。",
+      "outputPath": "voice/scenes/sc1_d1_s1.mp3",
+      "source": {
+        "sceneId": "story_act1",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/sc1_d1_s2",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "adrian",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "-5Hz",
+      "volume": "+0%",
+      "emotion": "solemn",
+      "text": "探马回报，三股暗影之外，南方八支部落各自为政，谁先拢住他们，谁就多一分底气。",
+      "outputPath": "voice/scenes/sc1_d1_s2.mp3",
+      "source": {
+        "sceneId": "story_act1",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 2,
+        "speaker": "摄政官阿德里安",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/sc1_d1_s3",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "ezel",
+      "edgeVoice": "zh-CN-YunyangNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "serious",
+      "text": "罗兰，你登基三月，三种决议都已备好，只等你一句话。你要从哪一手开始？",
+      "outputPath": "voice/scenes/sc1_d1_s3.mp3",
+      "source": {
+        "sceneId": "story_act1",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 3,
+        "speaker": "伊泽尔",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/sc1_act1_internal_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sc1_act1_internal",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "先把家底做实。",
+      "outputPath": "voice/scenes/sc1_act1_internal.mp3",
+      "source": {
+        "sceneId": "story_act1",
+        "segmentType": "branch",
+        "segmentId": "act1_internal",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "稳固内政，厚植根基"
+      }
+    },
+    {
+      "voiceId": "scenes/sc1_act1_diplo_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sc1_act1_diplo",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "先礼后兵。",
+      "outputPath": "voice/scenes/sc1_act1_diplo.mp3",
+      "source": {
+        "sceneId": "story_act1",
+        "segmentType": "branch",
+        "segmentId": "act1_diplo",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "主动外联，试探诸国"
+      }
+    },
+    {
+      "voiceId": "scenes/sc1_act1_raid_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sc1_act1_raid",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "用剑说话最实在。",
+      "outputPath": "voice/scenes/sc1_act1_raid.mp3",
+      "source": {
+        "sceneId": "story_act1",
+        "segmentType": "branch",
+        "segmentId": "act1_raid",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "出兵试探边境"
+      }
+    },
+    {
+      "voiceId": "scenes/sc1_act1_raid_s2",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "ezel",
+      "edgeVoice": "zh-CN-YunyangNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "serious",
+      "text": "破誓容易，补誓难，罗兰。",
+      "outputPath": "voice/scenes/sc1_act1_raid_s2.mp3",
+      "source": {
+        "sceneId": "story_act1",
+        "segmentType": "branch",
+        "segmentId": "act1_raid",
+        "lineIndex": 2,
+        "speaker": "伊泽尔",
+        "emotionHint": null,
+        "branchLabel": "出兵试探边境"
+      }
+    },
+    {
+      "voiceId": "scenes/sct1_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "夜，城堡阳台，月未圆。摄政官推门，端来一碗温酒。",
+      "outputPath": "voice/scenes/sct1_d1_s1.mp3",
+      "source": {
+        "sceneId": "story_transition_1",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/sct1_d1_s2",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "朝贡已成，盟友已立，按理我该轻松。可那夜登基时摄政官说\"剑魂若不愿认你\"——这话像根刺，扎在心口三月不化。",
+      "outputPath": "voice/scenes/sct1_d1_s2.mp3",
+      "source": {
+        "sceneId": "story_transition_1",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 2,
+        "speaker": "罗兰",
+        "emotionHint": "独白"
+      }
+    },
+    {
+      "voiceId": "scenes/sct1_d1_s3",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "adrian",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "-5Hz",
+      "volume": "+0%",
+      "emotion": "solemn",
+      "text": "孩子，今夜不必想那么多。先王也曾在这阳台上站过整夜——他第二天告诉我，他不是想明白的，是走明白的。剑选其主，从来不靠想，靠走。",
+      "outputPath": "voice/scenes/sct1_d1_s3.mp3",
+      "source": {
+        "sceneId": "story_transition_1",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 3,
+        "speaker": "摄政官阿德里安",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/sct1_d1_s4",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "罗兰接过酒，望向东方火光。",
+      "outputPath": "voice/scenes/sct1_d1_s4.mp3",
+      "source": {
+        "sceneId": "story_transition_1",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 4,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/sct1_d1_s5",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "那么我先去走巫妖那一程。",
+      "outputPath": "voice/scenes/sct1_d1_s5.mp3",
+      "source": {
+        "sceneId": "story_transition_1",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 5,
+        "speaker": "罗兰",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/sct1_t1_resolve_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sct1_t1_resolve",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "走明白的，比想明白的更稳。",
+      "outputPath": "voice/scenes/sct1_t1_resolve.mp3",
+      "source": {
+        "sceneId": "story_transition_1",
+        "segmentType": "branch",
+        "segmentId": "t1_resolve",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "立誓出征，先走巫妖"
+      }
+    },
+    {
+      "voiceId": "scenes/sct1_t1_doubt_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sct1_t1_doubt",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "若剑魂不认我，我做的这一切算什么？",
+      "outputPath": "voice/scenes/sct1_t1_doubt.mp3",
+      "source": {
+        "sceneId": "story_transition_1",
+        "segmentType": "branch",
+        "segmentId": "t1_doubt",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "自问是否够格"
+      }
+    },
+    {
+      "voiceId": "scenes/sct1_t1_pray_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sct1_t1_pray",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "calm",
+      "text": "……",
+      "outputPath": "voice/scenes/sct1_t1_pray.mp3",
+      "source": {
+        "sceneId": "story_transition_1",
+        "segmentType": "branch",
+        "segmentId": "t1_pray",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": "silent",
+        "branchLabel": "默祷先王"
+      }
+    },
+    {
+      "voiceId": "scenes/sct2_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "城堡书房，烛火跳动。摄政官盯着桌上的本源碎片，像在看一个旧友。伊泽尔推门进来。",
+      "outputPath": "voice/scenes/sct2_d1_s1.mp3",
+      "source": {
+        "sceneId": "story_transition_2",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/sct2_d1_s2",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "adrian",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "-5Hz",
+      "volume": "+0%",
+      "emotion": "solemn",
+      "text": "孩子，这碎片里……有记忆。寒霜里是哈伦没死前的智者梦，炎核里是龙皇守火口的日子，深渊之核……先王不愿提它，说那是他的错。",
+      "outputPath": "voice/scenes/sct2_d1_s2.mp3",
+      "source": {
+        "sceneId": "story_transition_2",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 2,
+        "speaker": "摄政官阿德里安",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/sct2_d1_s3",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "ezel",
+      "edgeVoice": "zh-CN-YunyangNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "serious",
+      "text": "罗兰，骑士团有消息——卡尔萨斯残部派人传话，说想见你一面，谈\"沙下智者\"的事。还带话——薇拉女王也派了密使，要谈\"龙皇盟约的真相\"。",
+      "outputPath": "voice/scenes/sct2_d1_s3.mp3",
+      "source": {
+        "sceneId": "story_transition_2",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 3,
+        "speaker": "伊泽尔",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/sct2_d1_s4",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "adrian",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "-5Hz",
+      "volume": "+0%",
+      "emotion": "solemn",
+      "text": "碎片集齐三块前，你有时间挑一处走。但去之前，听老臣一句——三灾不是没理由作恶的。",
+      "outputPath": "voice/scenes/sct2_d1_s4.mp3",
+      "source": {
+        "sceneId": "story_transition_2",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 4,
+        "speaker": "摄政官阿德里安",
+        "emotionHint": "低声"
+      }
+    },
+    {
+      "voiceId": "scenes/sct2_t2_lich_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sct2_t2_lich",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "走一趟沙下旧居，揭开巫妖前传。",
+      "outputPath": "voice/scenes/sct2_t2_lich.mp3",
+      "source": {
+        "sceneId": "story_transition_2",
+        "segmentType": "branch",
+        "segmentId": "t2_lich",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "前往见卡尔萨斯残部"
+      }
+    },
+    {
+      "voiceId": "scenes/sct2_t2_dragon_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sct2_t2_dragon",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "走一趟焰峰祭坛，揭开龙皇前传。",
+      "outputPath": "voice/scenes/sct2_t2_dragon.mp3",
+      "source": {
+        "sceneId": "story_transition_2",
+        "segmentType": "branch",
+        "segmentId": "t2_dragon",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "前往见薇拉密使"
+      }
+    },
+    {
+      "voiceId": "scenes/sct2_t2_regent_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sct2_t2_regent",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "你为何活了一千年？",
+      "outputPath": "voice/scenes/sct2_t2_regent.mp3",
+      "source": {
+        "sceneId": "story_transition_2",
+        "segmentType": "branch",
+        "segmentId": "t2_regent",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "留下问摄政官身世"
+      }
+    },
+    {
+      "voiceId": "scenes/sct2_t2_regent_s2",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "adrian",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "-5Hz",
+      "volume": "+0%",
+      "emotion": "solemn",
+      "text": "我曾随先王巡礼……",
+      "outputPath": "voice/scenes/sct2_t2_regent_s2.mp3",
+      "source": {
+        "sceneId": "story_transition_2",
+        "segmentType": "branch",
+        "segmentId": "t2_regent",
+        "lineIndex": 2,
+        "speaker": "摄政官阿德里安",
+        "emotionHint": null,
+        "branchLabel": "留下问摄政官身世"
+      }
+    },
+    {
+      "voiceId": "scenes/sct2_t2_rest_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sct2_t2_rest",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "这些事打完再说。",
+      "outputPath": "voice/scenes/sct2_t2_rest.mp3",
+      "source": {
+        "sceneId": "story_transition_2",
+        "segmentType": "branch",
+        "segmentId": "t2_rest",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "不听，直接走主线"
+      }
+    },
+    {
+      "voiceId": "scenes/sct3_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "铸剑炉前，三碎片 + 魂魄之光浮动。",
+      "outputPath": "voice/scenes/sct3_d1_s1.mp3",
+      "source": {
+        "sceneId": "story_transition_3",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/sct3_d1_s2",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "碎片归位，魂魄已收。可重铸不是把碎铁敲回去——是要决定，这把剑为谁而铸。",
+      "outputPath": "voice/scenes/sct3_d1_s2.mp3",
+      "source": {
+        "sceneId": "story_transition_3",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 2,
+        "speaker": "罗兰",
+        "emotionHint": "独白"
+      }
+    },
+    {
+      "voiceId": "scenes/sct3_d1_s3",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "adrian",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "-5Hz",
+      "volume": "+0%",
+      "emotion": "solemn",
+      "text": "孩子，你曾问过我\"剑魂若不愿认你\"。今夜，我答你——剑魂不是不愿，是在等。等你决定，是用它镇世，还是与它共治。",
+      "outputPath": "voice/scenes/sct3_d1_s3.mp3",
+      "source": {
+        "sceneId": "story_transition_3",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 3,
+        "speaker": "摄政官阿德里安",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/sct3_d1_s4",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "ezel",
+      "edgeVoice": "zh-CN-YunyangNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "serious",
+      "text": "罗兰，南方海雾之地传来消息——有什么东西，在海雾里等了很久。",
+      "outputPath": "voice/scenes/sct3_d1_s4.mp3",
+      "source": {
+        "sceneId": "story_transition_3",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 4,
+        "speaker": "伊泽尔",
+        "emotionHint": "推门，面色凝重"
+      }
+    },
+    {
+      "voiceId": "scenes/sct3_t3_king_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sct3_t3_king",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "剑为镇世而铸，不为扬名。",
+      "outputPath": "voice/scenes/sct3_t3_king.mp3",
+      "source": {
+        "sceneId": "story_transition_3",
+        "segmentType": "branch",
+        "segmentId": "t3_king",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "立志为镇世之王"
+      }
+    },
+    {
+      "voiceId": "scenes/sct3_t3_republic_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sct3_t3_republic",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "剑不应只属于一人。",
+      "outputPath": "voice/scenes/sct3_t3_republic.mp3",
+      "source": {
+        "sceneId": "story_transition_3",
+        "segmentType": "branch",
+        "segmentId": "t3_republic",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "立志为共治之约"
+      }
+    },
+    {
+      "voiceId": "scenes/sct3_t3_warning_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sct3_t3_warning",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "海雾里有什么？我要去看看。",
+      "outputPath": "voice/scenes/sct3_t3_warning.mp3",
+      "source": {
+        "sceneId": "story_transition_3",
+        "segmentType": "branch",
+        "segmentId": "t3_warning",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "警惕南方异动"
+      }
+    },
+    {
+      "voiceId": "scenes/scp1_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "沙漠绿洲，残破的石塔下。卡尔萨斯站着不动，盯着塔门。",
+      "outputPath": "voice/scenes/scp1_d1_s1.mp3",
+      "source": {
+        "sceneId": "story_pre_lich",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/scp1_d1_s2",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "karthus",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-20%",
+      "pitch": "-15Hz",
+      "volume": "-5%",
+      "emotion": "hesitant",
+      "text": "……这里曾是哈伦的居所。三百年前，他是\"沙下智者\"，治沙、医人、写书。后来他妻子死了，他开始研究\"复活\"。",
+      "outputPath": "voice/scenes/scp1_d1_s2.mp3",
+      "source": {
+        "sceneId": "story_pre_lich",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 2,
+        "speaker": "卡尔萨斯",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/scp1_d1_s3",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "沙下老者推门。",
+      "outputPath": "voice/scenes/scp1_d1_s3.mp3",
+      "source": {
+        "sceneId": "story_pre_lich",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 3,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/scp1_d1_s4",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "caravan_leader",
+      "edgeVoice": "zh-CN-YunyangNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "neutral",
+      "text": "客官，您来迟了。哈伦早死了——可他的魂没死。被钉在命匣里。他曾哀求巫妖之王放他走，巫妖之王答他：\"你不许死，你不许忘，你不许停。\"",
+      "outputPath": "voice/scenes/scp1_d1_s4.mp3",
+      "source": {
+        "sceneId": "story_pre_lich",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 4,
+        "speaker": "沙下商队老者",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/scp1_d1_s5",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "karthus",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-20%",
+      "pitch": "-15Hz",
+      "volume": "-5%",
+      "emotion": "hesitant",
+      "text": "他不是不记恨。他是不能记恨。命匣在，他便只能\"吾等\"。",
+      "outputPath": "voice/scenes/scp1_d1_s5.mp3",
+      "source": {
+        "sceneId": "story_pre_lich",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 5,
+        "speaker": "卡尔萨斯",
+        "emotionHint": "低头"
+      }
+    },
+    {
+      "voiceId": "scenes/scp1_p1_free_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/scp1_p1_free",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "我战时不杀他，战后为他解咒。",
+      "outputPath": "voice/scenes/scp1_p1_free.mp3",
+      "source": {
+        "sceneId": "story_pre_lich",
+        "segmentType": "branch",
+        "segmentId": "p1_free",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "答应打碎命匣释放哈伦"
+      }
+    },
+    {
+      "voiceId": "scenes/scp1_p1_kill_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/scp1_p1_kill",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "他若不杀，便不会乱。",
+      "outputPath": "voice/scenes/scp1_p1_kill.mp3",
+      "source": {
+        "sceneId": "story_pre_lich",
+        "segmentType": "branch",
+        "segmentId": "p1_kill",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "拒绝，仍以剑问罪"
+      }
+    },
+    {
+      "voiceId": "scenes/scp1_p1_doubt_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/scp1_p1_doubt",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "若他还有一丝人性呢？",
+      "outputPath": "voice/scenes/scp1_p1_doubt.mp3",
+      "source": {
+        "sceneId": "story_pre_lich",
+        "segmentType": "branch",
+        "segmentId": "p1_doubt",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "询问哈伦是否还能救"
+      }
+    },
+    {
+      "voiceId": "scenes/scp2_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "焰峰高地，火山口旁。薇拉密使低声开口。",
+      "outputPath": "voice/scenes/scp2_d1_s1.mp3",
+      "source": {
+        "sceneId": "story_pre_dragon",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/scp2_d1_s2",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "vera",
+      "edgeVoice": "zh-CN-XiaomoNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "hesitant",
+      "text": "罗兰，本该是我姑祖母来见你，但她被困在教廷。三百年前，我们狮鹫王室分了两支——我这一支被龙皇要走了盟约，你那一支留在了崖上。",
+      "outputPath": "voice/scenes/scp2_d1_s2.mp3",
+      "source": {
+        "sceneId": "story_pre_dragon",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 2,
+        "speaker": "薇拉密使",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/scp2_d1_s3",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "caravan_leader",
+      "edgeVoice": "zh-CN-YunyangNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "neutral",
+      "text": "龙皇曾是\"焰主\"，守这火山口千年。后来教廷来了，要献祭——血祭能让封印更稳，但龙皇会被堕化。先王奥兰多曾反对，但教廷不听。龙皇堕化那夜，他烧了七座城，可烧的第一座，是教廷的祭坛。",
+      "outputPath": "voice/scenes/scp2_d1_s3.mp3",
+      "source": {
+        "sceneId": "story_pre_dragon",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 3,
+        "speaker": "焰峰部落老祭司",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/scp2_d1_s4",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "vera",
+      "edgeVoice": "zh-CN-XiaomoNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "hesitant",
+      "text": "我们不是不能倒戈，罗兰。但龙皇封印在我族血脉里——他死，我们也死。除非……",
+      "outputPath": "voice/scenes/scp2_d1_s4.mp3",
+      "source": {
+        "sceneId": "story_pre_dragon",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 4,
+        "speaker": "薇拉密使",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/scp2_p2_promise_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/scp2_p2_promise",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "我会找不杀龙皇也能解放薇拉一族的方法。",
+      "outputPath": "voice/scenes/scp2_p2_promise.mp3",
+      "source": {
+        "sceneId": "story_pre_dragon",
+        "segmentType": "branch",
+        "segmentId": "p2_promise",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "答应寻找\"两全之法\""
+      }
+    },
+    {
+      "voiceId": "scenes/scp2_p2_kill_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/scp2_p2_kill",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "薇拉，我知道你心疼族人，但龙皇不能留。",
+      "outputPath": "voice/scenes/scp2_p2_kill.mp3",
+      "source": {
+        "sceneId": "story_pre_dragon",
+        "segmentType": "branch",
+        "segmentId": "p2_kill",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "拒绝，\"两全之法\"不存在"
+      }
+    },
+    {
+      "voiceId": "scenes/scp2_p2_research_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/scp2_p2_research",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "给我时间，我去查典籍。",
+      "outputPath": "voice/scenes/scp2_p2_research.mp3",
+      "source": {
+        "sceneId": "story_pre_dragon",
+        "segmentType": "branch",
+        "segmentId": "p2_research",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "提议先研究封印"
+      }
+    },
+    {
+      "voiceId": "scenes/scp3_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "南方海雾之地，裂隙边缘。伊格尼斯盲眼向海。",
+      "outputPath": "voice/scenes/scp3_d1_s1.mp3",
+      "source": {
+        "sceneId": "story_pre_demon",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/scp3_d1_s2",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "ignis",
+      "edgeVoice": "zh-CN-YunyangNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+5%",
+      "emotion": "passionate",
+      "text": "罗兰，你不该来这里。可你来了，便听我一言。魔王不是灾，魔王是辉光下的暗影——他被压在裂隙里一千年，因为创世时他被诸神选作\"影子\"。",
+      "outputPath": "voice/scenes/scp3_d1_s2.mp3",
+      "source": {
+        "sceneId": "story_pre_demon",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 2,
+        "speaker": "大祭司伊格尼斯",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/scp3_d1_s3",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "渔夫跪地。",
+      "outputPath": "voice/scenes/scp3_d1_s3.mp3",
+      "source": {
+        "sceneId": "story_pre_demon",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 3,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/scp3_d1_s4",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "caravan_leader",
+      "edgeVoice": "zh-CN-YunyangNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "neutral",
+      "text": "客官，海雾里常传来\"另一种语言\"的声音。我家祖父说，他爷爷那辈听见的是哀求，现在听见的是叫好。",
+      "outputPath": "voice/scenes/scp3_d1_s4.mp3",
+      "source": {
+        "sceneId": "story_pre_demon",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 4,
+        "speaker": "海雾之地渔夫",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/scp3_d1_s5",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "ignis",
+      "edgeVoice": "zh-CN-YunyangNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+5%",
+      "emotion": "passionate",
+      "text": "魔王堕化前，曾对先王奥兰多一句话——\"你照了我的光，便也要照我的影。\"先王没答。所以他等了三百年，等一个能答的人。",
+      "outputPath": "voice/scenes/scp3_d1_s5.mp3",
+      "source": {
+        "sceneId": "story_pre_demon",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 5,
+        "speaker": "大祭司伊格尼斯",
+        "emotionHint": "低声"
+      }
+    },
+    {
+      "voiceId": "scenes/scp3_p3_acknowledge_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/scp3_p3_acknowledge",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "光与影本就该共生。我若胜魔王，会给他一个位置。",
+      "outputPath": "voice/scenes/scp3_p3_acknowledge.mp3",
+      "source": {
+        "sceneId": "story_pre_demon",
+        "segmentType": "branch",
+        "segmentId": "p3_acknowledge",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "承认暗影也是大陆一部分"
+      }
+    },
+    {
+      "voiceId": "scenes/scp3_p3_seal_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/scp3_p3_seal",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "暗影不能上桌，只能锁。",
+      "outputPath": "voice/scenes/scp3_p3_seal.mp3",
+      "source": {
+        "sceneId": "story_pre_demon",
+        "segmentType": "branch",
+        "segmentId": "p3_seal",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "坚持重新封印"
+      }
+    },
+    {
+      "voiceId": "scenes/scp3_p3_ask_origin_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/scp3_p3_ask_origin",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "魔王，你听见海外之声了吗？",
+      "outputPath": "voice/scenes/scp3_p3_ask_origin.mp3",
+      "source": {
+        "sceneId": "story_pre_demon",
+        "segmentType": "branch",
+        "segmentId": "p3_ask_origin",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "询问魔王与异界的关系"
+      }
+    },
+    {
+      "voiceId": "scenes/scb1_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "lich_king",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-15%",
+      "pitch": "-30Hz",
+      "volume": "-5%",
+      "emotion": "mysterious",
+      "text": "凡躯的君王啊。你收走的每一片寒霜，都是吾从英雄王尸骨上剥下的。寒霜碎片就嵌在吾的命匣里——但你若以为夺下它便算赢，便太小看这千年的雪了。",
+      "outputPath": "voice/scenes/scb1_d1_s1.mp3",
+      "source": {
+        "sceneId": "story_boss_lich",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "巫妖之王",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/scb1_boss_lich_parley_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/scb1_boss_lich_parley",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "吾等为何不杀英雄王？说出魂渊真相。",
+      "outputPath": "voice/scenes/scb1_boss_lich_parley.mp3",
+      "source": {
+        "sceneId": "story_boss_lich",
+        "segmentType": "branch",
+        "segmentId": "boss_lich_parley",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "质问亡灵秘术，逼问魂渊线索"
+      }
+    },
+    {
+      "voiceId": "scenes/scb1_boss_lich_fight_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/scb1_boss_lich_fight",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "碎片我要，命匣也要砸。",
+      "outputPath": "voice/scenes/scb1_boss_lich_fight.mp3",
+      "source": {
+        "sceneId": "story_boss_lich",
+        "segmentType": "branch",
+        "segmentId": "boss_lich_fight",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "不作多言，以剑问罪"
+      }
+    },
+    {
+      "voiceId": "scenes/scb2_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "dragon_emperor",
+      "edgeVoice": "zh-CN-YunyangNeural",
+      "rate": "+5%",
+      "pitch": "-5Hz",
+      "volume": "+10%",
+      "emotion": "angry",
+      "text": "本皇焚过百座王城。你的狮鹫，不过是下一道加餐的炭火。炎核碎片在吾心口燃烧——想要它，先熬过这场火。",
+      "outputPath": "voice/scenes/scb2_d1_s1.mp3",
+      "source": {
+        "sceneId": "story_boss_dragon",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "赤焰龙皇",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/scb2_boss_dragon_parley_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/scb2_boss_dragon_parley",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "你曾是守火口的焰主。谁让你堕化的？",
+      "outputPath": "voice/scenes/scb2_boss_dragon_parley.mp3",
+      "source": {
+        "sceneId": "story_boss_dragon",
+        "segmentType": "branch",
+        "segmentId": "boss_dragon_parley",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "嘲讽其孤军，诱其说出暗影盟约"
+      }
+    },
+    {
+      "voiceId": "scenes/scb2_boss_dragon_fight_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/scb2_boss_dragon_fight",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "你这把老骨头，今日便烧成灰。",
+      "outputPath": "voice/scenes/scb2_boss_dragon_fight.mp3",
+      "source": {
+        "sceneId": "story_boss_dragon",
+        "segmentType": "branch",
+        "segmentId": "boss_dragon_fight",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "正面强攻"
+      }
+    },
+    {
+      "voiceId": "scenes/scb3_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "abyss_demon",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-10%",
+      "pitch": "-20Hz",
+      "volume": "+5%",
+      "emotion": "mysterious",
+      "text": "魔王在裂隙那端低语——他允诺，把这片大陆烧成献给你我的祭坛。深渊之核就在吾掌心。过来拿。",
+      "outputPath": "voice/scenes/scb3_d1_s1.mp3",
+      "source": {
+        "sceneId": "story_boss_demon",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "深渊魔王",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/scb3_boss_demon_parley_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/scb3_boss_demon_parley",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "我照了你的光，也照你的影。但暗影不该上桌。",
+      "outputPath": "voice/scenes/scb3_boss_demon_parley.mp3",
+      "source": {
+        "sceneId": "story_boss_demon",
+        "segmentType": "branch",
+        "segmentId": "boss_demon_parley",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "反问裂隙另一端是谁"
+      }
+    },
+    {
+      "voiceId": "scenes/scb3_boss_demon_fight_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/scb3_boss_demon_fight",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "我不答神的问题，我只拔剑。",
+      "outputPath": "voice/scenes/scb3_boss_demon_fight.mp3",
+      "source": {
+        "sceneId": "story_boss_demon",
+        "segmentType": "branch",
+        "segmentId": "boss_demon_fight",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "以剑封喉"
+      }
+    },
+    {
+      "voiceId": "scenes/sc2_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "emperor_soul",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-10%",
+      "pitch": "-5Hz",
+      "volume": "+0%",
+      "emotion": "solemn",
+      "text": "三片本源归位，地心的封印开始松动。魂渊就在你脚下——但门后是我沉睡千年的剑魂。进来，或者带着碎片另寻他法，都由你。",
+      "outputPath": "voice/scenes/sc2_d1_s1.mp3",
+      "source": {
+        "sceneId": "story_soul_abyss",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "帝王魂魄",
+        "emotionHint": "远响"
+      }
+    },
+    {
+      "voiceId": "scenes/sc2_soul_enter_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sc2_soul_enter",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "祭告是仪式，剑是答案。",
+      "outputPath": "voice/scenes/sc2_soul_enter.mp3",
+      "source": {
+        "sceneId": "story_soul_abyss",
+        "segmentType": "branch",
+        "segmentId": "soul_enter",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "携碎片直入魂渊"
+      }
+    },
+    {
+      "voiceId": "scenes/sc2_soul_pray_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sc2_soul_pray",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "我要让先王知道，我来了。",
+      "outputPath": "voice/scenes/sc2_soul_pray.mp3",
+      "source": {
+        "sceneId": "story_soul_abyss",
+        "segmentType": "branch",
+        "segmentId": "soul_pray",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "先祭告英灵，求剑魂庇佑"
+      }
+    },
+    {
+      "voiceId": "scenes/sc3_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "魂渊深处，无光，只有剑魂自照。",
+      "outputPath": "voice/scenes/sc3_d1_s1.mp3",
+      "source": {
+        "sceneId": "story_boss_emperor",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/sc3_d1_s2",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "emperor_soul",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-10%",
+      "pitch": "-5Hz",
+      "volume": "+0%",
+      "emotion": "solemn",
+      "text": "吾以剑魂之姿守望千年。三灾合力将吾封入地心，只为阻止有人重握全大陆的本源。",
+      "outputPath": "voice/scenes/sc3_d1_s2.mp3",
+      "source": {
+        "sceneId": "story_boss_emperor",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 2,
+        "speaker": "帝王魂魄",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/sc3_d1_s3",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "emperor_soul",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-10%",
+      "pitch": "-5Hz",
+      "volume": "+0%",
+      "emotion": "solemn",
+      "text": "但孩子，你既走到这里，便该知道一个真相——吾从未被封。是吾自己选择留下。",
+      "outputPath": "voice/scenes/sc3_d1_s3.mp3",
+      "source": {
+        "sceneId": "story_boss_emperor",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 3,
+        "speaker": "帝王魂魄",
+        "emotionHint": "停顿，光晕变柔"
+      }
+    },
+    {
+      "voiceId": "scenes/sc3_d1_s4",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "摄政官阿德里安推门——他不该出现在地下城，可他来了。",
+      "outputPath": "voice/scenes/sc3_d1_s4.mp3",
+      "source": {
+        "sceneId": "story_boss_emperor",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 4,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/sc3_d1_s5",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "adrian",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "-5Hz",
+      "volume": "+0%",
+      "emotion": "solemn",
+      "text": "罗兰，他说的是真的。先王临终托我守这剑魂，等一位\"能答两难之人\"。三百年我等的就是你。",
+      "outputPath": "voice/scenes/sc3_d1_s5.mp3",
+      "source": {
+        "sceneId": "story_boss_emperor",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 5,
+        "speaker": "摄政官阿德里安",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/sc3_d1_s6",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "emperor_soul",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-10%",
+      "pitch": "-5Hz",
+      "volume": "+0%",
+      "emotion": "solemn",
+      "text": "孩子，重铸吾身不是修复剑——是选择继任者。奥兰多之后无人能承辉光血脉，但你的眼中有星。迎战前，你尚有一丝余地——也可在此放下剑，让大陆自行走完它的命运。",
+      "outputPath": "voice/scenes/sc3_d1_s6.mp3",
+      "source": {
+        "sceneId": "story_boss_emperor",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 6,
+        "speaker": "帝王魂魄",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/sc3_emperor_fight_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sc3_emperor_fight",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "剑选其主，今日便战。",
+      "outputPath": "voice/scenes/sc3_emperor_fight.mp3",
+      "source": {
+        "sceneId": "story_boss_emperor",
+        "segmentType": "branch",
+        "segmentId": "emperor_fight",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "以镇世之志迎战"
+      }
+    },
+    {
+      "voiceId": "scenes/sc3_emperor_resonate_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sc3_emperor_resonate",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "我已知三灾之名，魂魄你松一松。",
+      "outputPath": "voice/scenes/sc3_emperor_resonate.mp3",
+      "source": {
+        "sceneId": "story_boss_emperor",
+        "segmentType": "branch",
+        "segmentId": "emperor_resonate",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "以三灾之秘共鸣，削弱剑魂"
+      }
+    },
+    {
+      "voiceId": "scenes/sc3_emperor_pray_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sc3_emperor_pray",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "先王，让我试试看。",
+      "outputPath": "voice/scenes/sc3_emperor_pray.mp3",
+      "source": {
+        "sceneId": "story_boss_emperor",
+        "segmentType": "branch",
+        "segmentId": "emperor_pray",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "以祭告之诚降伏"
+      }
+    },
+    {
+      "voiceId": "scenes/sc3_emperor_regent_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sc3_emperor_regent",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "阿德里安，你为何活了一千年？",
+      "outputPath": "voice/scenes/sc3_emperor_regent.mp3",
+      "source": {
+        "sceneId": "story_boss_emperor",
+        "segmentType": "branch",
+        "segmentId": "emperor_regent",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "询问摄政官真实身份"
+      }
+    },
+    {
+      "voiceId": "scenes/sc3_emperor_refuse_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sc3_emperor_refuse",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "这把剑，我不铸了。",
+      "outputPath": "voice/scenes/sc3_emperor_refuse.mp3",
+      "source": {
+        "sceneId": "story_boss_emperor",
+        "segmentType": "branch",
+        "segmentId": "emperor_refuse",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "放下剑，让大陆自走"
+      }
+    },
+    {
+      "voiceId": "scenes/sc35_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "adrian",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "-5Hz",
+      "volume": "+0%",
+      "emotion": "solemn",
+      "text": "罗兰，你既已知，老臣便不再瞒。三百年前，先王临终握着我的手说——\"阿德里安，剑魂会等一个人。你替我守到他来。\"我便守了。守了王城陷落、守了三灾分治、守了你父亲战死、守了你长大。我活一千年不是诅咒，是誓言。剑魂认了你，老臣的誓言便满了。今后，你不必再叫我摄政官——叫我阿德里安就好。",
+      "outputPath": "voice/scenes/sc35_d1_s1.mp3",
+      "source": {
+        "sceneId": "story_regent_truth",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "摄政官阿德里安",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/sc35_d1_s2",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "阿德里安……你比任何王都更像王。",
+      "outputPath": "voice/scenes/sc35_d1_s2.mp3",
+      "source": {
+        "sceneId": "story_regent_truth",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 2,
+        "speaker": "罗兰",
+        "emotionHint": "低头"
+      }
+    },
+    {
+      "voiceId": "scenes/sc4_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "emperor_soul",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-10%",
+      "pitch": "-5Hz",
+      "volume": "+0%",
+      "emotion": "solemn",
+      "text": "剑身可铸，剑魂难驯。你既胜我，便握有取舍之权：将吾净化，收为镇世之器；或与吾融合，让本源与你共治山河。此念，将决定这片大陆此后百年的模样。",
+      "outputPath": "voice/scenes/sc4_d1_s1.mp3",
+      "source": {
+        "sceneId": "story_soul_recover",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "帝王魂魄",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/sc4_soul_purify_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sc4_soul_purify",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "你守了千年，该歇了。",
+      "outputPath": "voice/scenes/sc4_soul_purify.mp3",
+      "source": {
+        "sceneId": "story_soul_recover",
+        "segmentType": "branch",
+        "segmentId": "soul_purify",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "净化魂魄，镇世之剑"
+      }
+    },
+    {
+      "voiceId": "scenes/sc4_soul_merge_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sc4_soul_merge",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "我不要你歇，我要你同行。",
+      "outputPath": "voice/scenes/sc4_soul_merge.mp3",
+      "source": {
+        "sceneId": "story_soul_recover",
+        "segmentType": "branch",
+        "segmentId": "soul_merge",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "与魂魄融合，共治之剑"
+      }
+    },
+    {
+      "voiceId": "scenes/sc5_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "emperor_soul",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-10%",
+      "pitch": "-5Hz",
+      "volume": "+0%",
+      "emotion": "solemn",
+      "text": "孩子，最后一锤。这把剑将重归完整——但选何处铸，将决定它的归宿。",
+      "outputPath": "voice/scenes/sc5_d1_s1.mp3",
+      "source": {
+        "sceneId": "story_reforge",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "帝王魂魄",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/sc5_d1_s2",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "adrian",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "-5Hz",
+      "volume": "+0%",
+      "emotion": "solemn",
+      "text": "王座之上铸剑，王权永固；野外祭坛铸剑，与山河共约。",
+      "outputPath": "voice/scenes/sc5_d1_s2.mp3",
+      "source": {
+        "sceneId": "story_reforge",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 2,
+        "speaker": "摄政官阿德里安",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/sc5_reforge_castle_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sc5_reforge_castle",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "以王之名，铸此剑。",
+      "outputPath": "voice/scenes/sc5_reforge_castle.mp3",
+      "source": {
+        "sceneId": "story_reforge",
+        "segmentType": "branch",
+        "segmentId": "reforge_castle",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "于狮鹫城堡加冕式重铸"
+      }
+    },
+    {
+      "voiceId": "scenes/sc5_reforge_field_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sc5_reforge_field",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "以约之名，铸此剑。",
+      "outputPath": "voice/scenes/sc5_reforge_field.mp3",
+      "source": {
+        "sceneId": "story_reforge",
+        "segmentType": "branch",
+        "segmentId": "reforge_field",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "于古战场露天重铸，诸国共睹"
+      }
+    },
+    {
+      "voiceId": "scenes/sc6_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "剑已重铸。大陆的版图尚未定笔——仍有旗号未伏，或有暗流未显。史官铺开空白的卷轴，等你的下一笔。",
+      "outputPath": "voice/scenes/sc6_d1_s1.mp3",
+      "source": {
+        "sceneId": "story_endgame_branch",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/sc7a_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "adrian",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "-5Hz",
+      "volume": "+0%",
+      "emotion": "solemn",
+      "text": "王上，剑已成，但大陆未尽。八支部落、三家敌国，未服者尚多。你既要镇世，便要一一平定——或者，与他们立下共治之约。",
+      "outputPath": "voice/scenes/sc7a_d1_s1.mp3",
+      "source": {
+        "sceneId": "story_unify_intro",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "摄政官阿德里安",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/sc7a_unify_solo_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sc7a_unify_solo",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "剑已成，山河自归。",
+      "outputPath": "voice/scenes/sc7a_unify_solo.mp3",
+      "source": {
+        "sceneId": "story_unify_intro",
+        "segmentType": "branch",
+        "segmentId": "unify_solo",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "御驾亲征，单人统一"
+      }
+    },
+    {
+      "voiceId": "scenes/sc7a_unify_allied_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sc7a_unify_allied",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "山河不应一人之力。",
+      "outputPath": "voice/scenes/sc7a_unify_allied.mp3",
+      "source": {
+        "sceneId": "story_unify_intro",
+        "segmentType": "branch",
+        "segmentId": "unify_allied",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "号令同盟，公约共治"
+      }
+    },
+    {
+      "voiceId": "scenes/sc7b_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "foreign_commander",
+      "edgeVoice": "zh-CN-YunyangNeural",
+      "rate": "-5%",
+      "pitch": "-5Hz",
+      "volume": "+0%",
+      "emotion": "serious",
+      "text": "你们的王座之争，不过是给我们的登陆铺了红毯。南方，从现在起姓\"异界\"。这片大陆的结局，得先过了我们这关。",
+      "outputPath": "voice/scenes/sc7b_d1_s1.mp3",
+      "source": {
+        "sceneId": "story_uprising_intro",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "异界统帅",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "scenes/sc7b_uprising_solo_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sc7b_uprising_solo",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "外来者，到此为止。",
+      "outputPath": "voice/scenes/sc7b_uprising_solo.mp3",
+      "source": {
+        "sceneId": "story_uprising_intro",
+        "segmentType": "branch",
+        "segmentId": "uprising_solo",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "独力平叛"
+      }
+    },
+    {
+      "voiceId": "scenes/sc7b_uprising_allied_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "scenes/sc7b_uprising_allied",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "异军来犯，请诸国共御外侮。",
+      "outputPath": "voice/scenes/sc7b_uprising_allied.mp3",
+      "source": {
+        "sceneId": "story_uprising_intro",
+        "segmentType": "branch",
+        "segmentId": "uprising_allied",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "盟军协战"
+      }
+    },
+    {
+      "voiceId": "endings/end_monarch_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "endings/end_monarch",
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "你以一剑平定了所有旗号。狮鹫旗下的王座，从此再无第二声号令。大陆在你手中，成为一个名字——但夜深时，你常听见摄政官那一句\"剑魂若不愿认你\"。",
+      "outputPath": "voice/endings/end_monarch.mp3",
+      "source": {
+        "sceneId": "gameOver",
+        "segmentType": "branch",
+        "segmentId": "end_monarch",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null,
+        "branchLabel": "swordReforged"
+      }
+    },
+    {
+      "voiceId": "endings/end_republic_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "endings/end_republic",
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "你重铸的不只是剑，还有诸国共治的契约。帝王之剑悬于议会穹顶，再不专属于一人。薇拉、伊格尼斯、卡尔萨斯——他们的旗，也插在你议会的座席上。",
+      "outputPath": "voice/endings/end_republic.mp3",
+      "source": {
+        "sceneId": "gameOver",
+        "segmentType": "branch",
+        "segmentId": "end_republic",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null,
+        "branchLabel": "swordReforged"
+      }
+    },
+    {
+      "voiceId": "endings/end_uprising_monarch_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "endings/end_uprising_monarch",
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "外来者尽数沉入南方海沟。经此一役，你的王权比统一时更不可撼动——也比你登基时更孤独。海雾里再没有声音，但你常去那片海岸站着。",
+      "outputPath": "voice/endings/end_uprising_monarch.mp3",
+      "source": {
+        "sceneId": "gameOver",
+        "segmentType": "branch",
+        "segmentId": "end_uprising_monarch",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null,
+        "branchLabel": "swordReforged"
+      }
+    },
+    {
+      "voiceId": "endings/end_uprising_republic_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "endings/end_uprising_republic",
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "你与盟友并肩把异界军团赶下海。共御外侮的友谊，铸成了联邦的基石。异界统帅临死前说\"我们等了三百年，等的就是一个能答你的人\"——你答了。",
+      "outputPath": "voice/endings/end_uprising_republic.mp3",
+      "source": {
+        "sceneId": "gameOver",
+        "segmentType": "branch",
+        "segmentId": "end_uprising_republic",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null,
+        "branchLabel": "swordReforged"
+      }
+    },
+    {
+      "voiceId": "endings/end_purify_mercy_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "endings/end_purify_mercy",
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "你不仅重铸了剑，还重铸了三灾。哈伦的命匣碎了，龙皇回火口守火，魔王的暗影在裂隙里有了位置。剑选的不只是王，是缝合者。",
+      "outputPath": "voice/endings/end_purify_mercy.mp3",
+      "source": {
+        "sceneId": "gameOver",
+        "segmentType": "branch",
+        "segmentId": "end_purify_mercy",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null,
+        "branchLabel": "soulPurified"
+      }
+    },
+    {
+      "voiceId": "endings/end_refusal_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "endings/end_refusal",
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "你在魂渊深处放下了剑。大陆没了王，但也没了三灾。三百年后，史官只写了一句：\"有王弃剑，国自安。\"罗兰这个名字，再没人提起。",
+      "outputPath": "voice/endings/end_refusal.mp3",
+      "source": {
+        "sceneId": "gameOver",
+        "segmentType": "branch",
+        "segmentId": "end_refusal",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null,
+        "branchLabel": "flag.refusedSword"
+      }
+    },
+    {
+      "voiceId": "endings/end_regent_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "endings/end_regent",
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "摄政官阿德里安随你走完了最后一段。登基台上，他不肯坐——他说\"老臣守的是剑，不是王座\"。你把他的名字刻在剑柄背面，与奥兰多并列。",
+      "outputPath": "voice/endings/end_regent.mp3",
+      "source": {
+        "sceneId": "gameOver",
+        "segmentType": "branch",
+        "segmentId": "end_regent",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null,
+        "branchLabel": "flag.regentRevealed"
+      }
+    },
+    {
+      "voiceId": "endings/end_lonely_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "endings/end_lonely",
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "大陆再无对手，也无臣民。你赢了，却只剩剑与回声。摄政官的那句\"剑魂若不愿认你\"，终于成了你夜里的回响。",
+      "outputPath": "voice/endings/end_lonely.mp3",
+      "source": {
+        "sceneId": "gameOver",
+        "segmentType": "branch",
+        "segmentId": "end_lonely",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null,
+        "branchLabel": "Q_tribute"
+      }
+    },
+    {
+      "voiceId": "endings/end_defeat_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "endings/end_defeat",
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "摄政官倒在城门下，手握的剑坯滚落尘埃——剑魂仍在等下一个走明白的人。",
+      "outputPath": "voice/endings/end_defeat.mp3",
+      "source": {
+        "sceneId": "gameOver",
+        "segmentType": "branch",
+        "segmentId": "end_defeat",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null,
+        "branchLabel": "玩家城堡/英雄全灭"
+      }
+    },
+    {
+      "voiceId": "events/e1_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "黄昏时分，一支挂着旧狮鹫纹章的商队在城堡外驻足。领队是个戴皮帽的中年人，满脸风沙。",
+      "outputPath": "voice/events/e1_d1_s1.mp3",
+      "source": {
+        "sceneId": "event_caravan",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e1_d1_s2",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "caravan_leader",
+      "edgeVoice": "zh-CN-YunyangNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "neutral",
+      "text": "罗兰大人，我们从西北海岸而来，本想走旧商道——可边境怪物营地堵了路。护送要垫付路费，征我们的税则立竿见影。但您若税我们，这条商道往后便不再走了。",
+      "outputPath": "voice/events/e1_d1_s2.mp3",
+      "source": {
+        "sceneId": "event_caravan",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 2,
+        "speaker": "商队领队",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e1_caravan_guard_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e1_caravan_guard",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "出资护送。",
+      "outputPath": "voice/events/e1_caravan_guard.mp3",
+      "source": {
+        "sceneId": "event_caravan",
+        "segmentType": "branch",
+        "segmentId": "event_caravan_guard",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "出资护送"
+      }
+    },
+    {
+      "voiceId": "events/e1_caravan_tax_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e1_caravan_tax",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "征收通行税。",
+      "outputPath": "voice/events/e1_caravan_tax.mp3",
+      "source": {
+        "sceneId": "event_caravan",
+        "segmentType": "branch",
+        "segmentId": "event_caravan_tax",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "征收通行税"
+      }
+    },
+    {
+      "voiceId": "events/e2_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "城堡居民区出现疫病，医师警告它可能蔓延到罗兰的部队。立即隔离代价高昂，放任则会损失城堡人口与现有兵力。",
+      "outputPath": "voice/events/e2_d1_s1.mp3",
+      "source": {
+        "sceneId": "event_plague",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e2_plague_quarantine_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e2_plague_quarantine",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "立即隔离。",
+      "outputPath": "voice/events/e2_plague_quarantine.mp3",
+      "source": {
+        "sceneId": "event_plague",
+        "segmentType": "branch",
+        "segmentId": "event_plague_quarantine",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "立即隔离"
+      }
+    },
+    {
+      "voiceId": "events/e2_plague_ignore_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e2_plague_ignore",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "维持生产。",
+      "outputPath": "voice/events/e2_plague_ignore.mp3",
+      "source": {
+        "sceneId": "event_plague",
+        "segmentType": "branch",
+        "segmentId": "event_plague_ignore",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "维持生产"
+      }
+    },
+    {
+      "voiceId": "events/e3_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "某邻近势力的使者抵达城堡，试探你对边境驻军的态度。礼遇改善与该势力关系，羞辱则可能让真实地图上的这支势力立即宣战。",
+      "outputPath": "voice/events/e3_d1_s1.mp3",
+      "source": {
+        "sceneId": "event_envoy",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e3_envoy_welcome_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e3_envoy_welcome",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "设宴款待。",
+      "outputPath": "voice/events/e3_envoy_welcome.mp3",
+      "source": {
+        "sceneId": "event_envoy",
+        "segmentType": "branch",
+        "segmentId": "event_envoy_welcome",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "设宴款待"
+      }
+    },
+    {
+      "voiceId": "events/e3_envoy_insult_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e3_envoy_insult",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "逐出使者。",
+      "outputPath": "voice/events/e3_envoy_insult.mp3",
+      "source": {
+        "sceneId": "event_envoy",
+        "segmentType": "branch",
+        "segmentId": "event_envoy_insult",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "逐出使者"
+      }
+    },
+    {
+      "voiceId": "events/e4_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "城堡周边村落组织了枪兵义勇军，希望加入罗兰的队伍。能否全部接纳，取决于英雄领导术提供的真实带兵上限。",
+      "outputPath": "voice/events/e4_d1_s1.mp3",
+      "source": {
+        "sceneId": "event_volunteers",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e4_volunteers_accept_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e4_volunteers_accept",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "编入军队。",
+      "outputPath": "voice/events/e4_volunteers_accept.mp3",
+      "source": {
+        "sceneId": "event_volunteers",
+        "segmentType": "branch",
+        "segmentId": "event_volunteers_accept",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "编入军队"
+      }
+    },
+    {
+      "voiceId": "events/e4_volunteers_pay_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e4_volunteers_pay",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "安排守备。",
+      "outputPath": "voice/events/e4_volunteers_pay.mp3",
+      "source": {
+        "sceneId": "event_volunteers",
+        "segmentType": "branch",
+        "segmentId": "event_volunteers_pay",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "安排守备"
+      }
+    },
+    {
+      "voiceId": "events/e5_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "一位被故国放逐的铸剑师来到城下，愿为你重锻一件兵器。他手艺精湛，但索价不菲——且 drunken 时偶尔会锻出残次。",
+      "outputPath": "voice/events/e5_d1_s1.mp3",
+      "source": {
+        "sceneId": "event_smith",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e5_smith_forge_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e5_smith_forge",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "委托锻造。",
+      "outputPath": "voice/events/e5_smith_forge.mp3",
+      "source": {
+        "sceneId": "event_smith",
+        "segmentType": "branch",
+        "segmentId": "event_smith_forge",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "委托锻造（花 400 金）"
+      }
+    },
+    {
+      "voiceId": "events/e5_smith_refuse_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e5_smith_refuse",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "婉拒。",
+      "outputPath": "voice/events/e5_smith_refuse.mp3",
+      "source": {
+        "sceneId": "event_smith",
+        "segmentType": "branch",
+        "segmentId": "event_smith_refuse",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "婉拒"
+      }
+    },
+    {
+      "voiceId": "events/e6_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "盲眼先知在城门口喃喃。",
+      "outputPath": "voice/events/e6_d1_s1.mp3",
+      "source": {
+        "sceneId": "event_oracle",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e6_d1_s2",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "blind_prophet",
+      "edgeVoice": "zh-CN-XiaochenNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "mysterious",
+      "text": "三灾之核各有命门，魂渊之门需本源引路。你愿否以虔诚换一线天机？",
+      "outputPath": "voice/events/e6_d1_s2.mp3",
+      "source": {
+        "sceneId": "event_oracle",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 2,
+        "speaker": "盲眼先知",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e6_oracle_ask_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e6_oracle_ask",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "求问天机。",
+      "outputPath": "voice/events/e6_oracle_ask.mp3",
+      "source": {
+        "sceneId": "event_oracle",
+        "segmentType": "branch",
+        "segmentId": "event_oracle_ask",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "求问天机"
+      }
+    },
+    {
+      "voiceId": "events/e6_oracle_dismiss_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e6_oracle_dismiss",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "不屑一顾。",
+      "outputPath": "voice/events/e6_oracle_dismiss.mp3",
+      "source": {
+        "sceneId": "event_oracle",
+        "segmentType": "branch",
+        "segmentId": "event_oracle_dismiss",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "不屑一顾"
+      }
+    },
+    {
+      "voiceId": "events/e7_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "蝗群自南方压境，粮田告急。开仓赈灾可保住收成，却要动用国库；坐视则粮仓与人口同遭蚕食。",
+      "outputPath": "voice/events/e7_d1_s1.mp3",
+      "source": {
+        "sceneId": "event_locust",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e7_locust_relief_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e7_locust_relief",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "开仓赈灾。",
+      "outputPath": "voice/events/e7_locust_relief.mp3",
+      "source": {
+        "sceneId": "event_locust",
+        "segmentType": "branch",
+        "segmentId": "event_locust_relief",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "开仓赈灾"
+      }
+    },
+    {
+      "voiceId": "events/e7_locust_ignore_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e7_locust_ignore",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "无视天灾。",
+      "outputPath": "voice/events/e7_locust_ignore.mp3",
+      "source": {
+        "sceneId": "event_locust",
+        "segmentType": "branch",
+        "segmentId": "event_locust_ignore",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "无视天灾"
+      }
+    },
+    {
+      "voiceId": "events/e8_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "巡逻队俘获一名敌方势力斥候。招募他可添一员向导，却会触怒其主君；处决则立威，但那家势力必视为挑衅。",
+      "outputPath": "voice/events/e8_d1_s1.mp3",
+      "source": {
+        "sceneId": "event_scout",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e8_scout_recruit_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e8_scout_recruit",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "招为向导。",
+      "outputPath": "voice/events/e8_scout_recruit.mp3",
+      "source": {
+        "sceneId": "event_scout",
+        "segmentType": "branch",
+        "segmentId": "event_scout_recruit",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "招为向导"
+      }
+    },
+    {
+      "voiceId": "events/e8_scout_execute_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e8_scout_execute",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "就地处决。",
+      "outputPath": "voice/events/e8_scout_execute.mp3",
+      "source": {
+        "sceneId": "event_scout",
+        "segmentType": "branch",
+        "segmentId": "event_scout_execute",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "就地处决"
+      }
+    },
+    {
+      "voiceId": "events/e9_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "城郊出现崇拜深渊魔王的秘密祭典，正在献祭牲畜、聚拢亡命徒。捣毁可除患，却要动武；旁观则诸国视你默许邪祀。",
+      "outputPath": "voice/events/e9_d1_s1.mp3",
+      "source": {
+        "sceneId": "event_cult",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e9_cult_raid_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e9_cult_raid",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "带队捣毁。",
+      "outputPath": "voice/events/e9_cult_raid.mp3",
+      "source": {
+        "sceneId": "event_cult",
+        "segmentType": "branch",
+        "segmentId": "event_cult_raid",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "带队捣毁"
+      }
+    },
+    {
+      "voiceId": "events/e9_cult_ignore_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e9_cult_ignore",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "佯作不知。",
+      "outputPath": "voice/events/e9_cult_ignore.mp3",
+      "source": {
+        "sceneId": "event_cult",
+        "segmentType": "branch",
+        "segmentId": "event_cult_ignore",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "佯作不知"
+      }
+    },
+    {
+      "voiceId": "events/e10_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "一名流浪商人兜售\"折价军资\"，言明童叟无欺。眼力好的能捡漏，莽撞的恐遇骗局。",
+      "outputPath": "voice/events/e10_d1_s1.mp3",
+      "source": {
+        "sceneId": "event_merchant",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e10_merchant_buy_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e10_merchant_buy",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "购入折价物资。",
+      "outputPath": "voice/events/e10_merchant_buy.mp3",
+      "source": {
+        "sceneId": "event_merchant",
+        "segmentType": "branch",
+        "segmentId": "event_merchant_buy",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "购入折价物资"
+      }
+    },
+    {
+      "voiceId": "events/e10_merchant_pass_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e10_merchant_pass",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "谨慎回避。",
+      "outputPath": "voice/events/e10_merchant_pass.mp3",
+      "source": {
+        "sceneId": "event_merchant",
+        "segmentType": "branch",
+        "segmentId": "event_merchant_pass",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "谨慎回避"
+      }
+    },
+    {
+      "voiceId": "events/e11_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "一位披着旧王纹章斗篷的流浪者倒在城门下，怀中抱着一颗微微发光的水晶。",
+      "outputPath": "voice/events/e11_d1_s1.mp3",
+      "source": {
+        "sceneId": "event_glow_echo",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e11_d1_s2",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "王上……您的眼里也有这光。",
+      "outputPath": "voice/events/e11_d1_s2.mp3",
+      "source": {
+        "sceneId": "event_glow_echo",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 2,
+        "speaker": "无名流浪者",
+        "emotionHint": "临终前"
+      }
+    },
+    {
+      "voiceId": "events/e11_d1_s3",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "水晶触手即温，是辉光残响——旧王血脉的征兆。",
+      "outputPath": "voice/events/e11_d1_s3.mp3",
+      "source": {
+        "sceneId": "event_glow_echo",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 3,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e11_glow_touch_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e11_glow_touch",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "触摸水晶，感知血脉。",
+      "outputPath": "voice/events/e11_glow_touch.mp3",
+      "source": {
+        "sceneId": "event_glow_echo",
+        "segmentType": "branch",
+        "segmentId": "glow_touch",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "触摸水晶，感知血脉"
+      }
+    },
+    {
+      "voiceId": "events/e11_glow_seal_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e11_glow_seal",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "封存水晶，留待后用。",
+      "outputPath": "voice/events/e11_glow_seal.mp3",
+      "source": {
+        "sceneId": "event_glow_echo",
+        "segmentType": "branch",
+        "segmentId": "glow_seal",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "封存水晶，留待后用"
+      }
+    },
+    {
+      "voiceId": "events/e11_glow_avoid_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e11_glow_avoid",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "退避不受。",
+      "outputPath": "voice/events/e11_glow_avoid.mp3",
+      "source": {
+        "sceneId": "event_glow_echo",
+        "segmentType": "branch",
+        "segmentId": "glow_avoid",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "退避不受"
+      }
+    },
+    {
+      "voiceId": "events/e12_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "南方海雾之地的渔夫连夜奔来城堡，跪地说。",
+      "outputPath": "voice/events/e12_d1_s1.mp3",
+      "source": {
+        "sceneId": "event_sea_mist",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e12_d1_s2",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "caravan_leader",
+      "edgeVoice": "zh-CN-YunyangNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "neutral",
+      "text": "海雾里传来歌声，不是我们的语言，但旋律像极了旧王登基的颂歌。祖父说，他爷爷那辈也听过一次——后来就有了三灾。",
+      "outputPath": "voice/events/e12_d1_s2.mp3",
+      "source": {
+        "sceneId": "event_sea_mist",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 2,
+        "speaker": "海雾渔夫",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e12_mist_explore_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e12_mist_explore",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "派船查探。",
+      "outputPath": "voice/events/e12_mist_explore.mp3",
+      "source": {
+        "sceneId": "event_sea_mist",
+        "segmentType": "branch",
+        "segmentId": "mist_explore",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "派船查探"
+      }
+    },
+    {
+      "voiceId": "events/e12_mist_burn_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e12_mist_burn",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "焚港封海，防患未然。",
+      "outputPath": "voice/events/e12_mist_burn.mp3",
+      "source": {
+        "sceneId": "event_sea_mist",
+        "segmentType": "branch",
+        "segmentId": "mist_burn",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "焚港封海，防患未然"
+      }
+    },
+    {
+      "voiceId": "events/e12_mist_record_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e12_mist_record",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "仅记录在册，不动。",
+      "outputPath": "voice/events/e12_mist_record.mp3",
+      "source": {
+        "sceneId": "event_sea_mist",
+        "segmentType": "branch",
+        "segmentId": "mist_record",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "仅记录在册，不动"
+      }
+    },
+    {
+      "voiceId": "events/e13_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "沙下商队的向导带话说，西南沙下死域新露出一座古墓——不是亡灵军团管的，是更古老的\"沙下智者\"时代的墓。入墓风险高，但若得旧王时代的兵器，比当今神器还利。",
+      "outputPath": "voice/events/e13_d1_s1.mp3",
+      "source": {
+        "sceneId": "event_sand_tomb",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e13_tomb_explore_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e13_tomb_explore",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "入墓探险。",
+      "outputPath": "voice/events/e13_tomb_explore.mp3",
+      "source": {
+        "sceneId": "event_sand_tomb",
+        "segmentType": "branch",
+        "segmentId": "tomb_explore",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "入墓探险"
+      }
+    },
+    {
+      "voiceId": "events/e13_tomb_seal_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e13_tomb_seal",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "封墓保平安。",
+      "outputPath": "voice/events/e13_tomb_seal.mp3",
+      "source": {
+        "sceneId": "event_sand_tomb",
+        "segmentType": "branch",
+        "segmentId": "tomb_seal",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "封墓保平安"
+      }
+    },
+    {
+      "voiceId": "events/e13_tomb_rob_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e13_tomb_rob",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "派盗墓贼盗取。",
+      "outputPath": "voice/events/e13_tomb_rob.mp3",
+      "source": {
+        "sceneId": "event_sand_tomb",
+        "segmentType": "branch",
+        "segmentId": "tomb_rob",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "派盗墓贼盗取"
+      }
+    },
+    {
+      "voiceId": "events/e14_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "一名深渊教团的年轻学徒逃至城下，跪求庇护。",
+      "outputPath": "voice/events/e14_d1_s1.mp3",
+      "source": {
+        "sceneId": "event_rift_whisper",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e14_d1_s2",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "我曾听见裂隙低语——魔王对我说过一句\"我不是灾，我是被遗弃的影\"。我恳求您倾听一次，再决定是否剿灭教团。",
+      "outputPath": "voice/events/e14_d1_s2.mp3",
+      "source": {
+        "sceneId": "event_rift_whisper",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 2,
+        "speaker": "深渊教团逃亡学徒",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e14_rift_listen_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e14_rift_listen",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "倾听学徒所言。",
+      "outputPath": "voice/events/e14_rift_listen.mp3",
+      "source": {
+        "sceneId": "event_rift_whisper",
+        "segmentType": "branch",
+        "segmentId": "rift_listen",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "倾听学徒所言"
+      }
+    },
+    {
+      "voiceId": "events/e14_rift_dismiss_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e14_rift_dismiss",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "拒绝倾听。",
+      "outputPath": "voice/events/e14_rift_dismiss.mp3",
+      "source": {
+        "sceneId": "event_rift_whisper",
+        "segmentType": "branch",
+        "segmentId": "rift_dismiss",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "拒绝倾听"
+      }
+    },
+    {
+      "voiceId": "events/e14_rift_jail_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e14_rift_jail",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "拘留学徒以防泄密。",
+      "outputPath": "voice/events/e14_rift_jail.mp3",
+      "source": {
+        "sceneId": "event_rift_whisper",
+        "segmentType": "branch",
+        "segmentId": "rift_jail",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "拘留学徒以防泄密"
+      }
+    },
+    {
+      "voiceId": "events/e15_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "一封陈旧信件送达城堡——是你登基前一同长大的旧友留下的。他在边境之战中阵亡，临终前写了一封信。",
+      "outputPath": "voice/events/e15_d1_s1.mp3",
+      "source": {
+        "sceneId": "event_old_friend_letter",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e15_d1_s2",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "罗兰，我至死相信你能成王，但我也至死相信，剑选的不是最聪明的人，是最敢承担的人。这封信要不要公开？",
+      "outputPath": "voice/events/e15_d1_s2.mp3",
+      "source": {
+        "sceneId": "event_old_friend_letter",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 2,
+        "speaker": "旧友",
+        "emotionHint": "遗书"
+      }
+    },
+    {
+      "voiceId": "events/e15_letter_public_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e15_letter_public",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "公开朗读，激励军心。",
+      "outputPath": "voice/events/e15_letter_public.mp3",
+      "source": {
+        "sceneId": "event_old_friend_letter",
+        "segmentType": "branch",
+        "segmentId": "letter_public",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "公开朗读，激励军心"
+      }
+    },
+    {
+      "voiceId": "events/e15_letter_keep_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e15_letter_keep",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "私藏，独自承担。",
+      "outputPath": "voice/events/e15_letter_keep.mp3",
+      "source": {
+        "sceneId": "event_old_friend_letter",
+        "segmentType": "branch",
+        "segmentId": "letter_keep",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "私藏，独自承担"
+      }
+    },
+    {
+      "voiceId": "events/e15_letter_burn_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e15_letter_burn",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "焚信，不愿回首。",
+      "outputPath": "voice/events/e15_letter_burn.mp3",
+      "source": {
+        "sceneId": "event_old_friend_letter",
+        "segmentType": "branch",
+        "segmentId": "letter_burn",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "焚信，不愿回首"
+      }
+    },
+    {
+      "voiceId": "events/e16_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "罗兰夜梦：他站在一片星辉之海中，对面是奥兰多的残影。",
+      "outputPath": "voice/events/e16_d1_s1.mp3",
+      "source": {
+        "sceneId": "event_glow_dream",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e16_d1_s2",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "emperor_soul",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-10%",
+      "pitch": "-5Hz",
+      "volume": "+0%",
+      "emotion": "solemn",
+      "text": "孩子，你既承辉光，便有一个选择——继续走你的路，或借我一程。借一程者，得先王之力，但失自己一段记忆。",
+      "outputPath": "voice/events/e16_d1_s2.mp3",
+      "source": {
+        "sceneId": "event_glow_dream",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 2,
+        "speaker": "奥兰多",
+        "emotionHint": "残影"
+      }
+    },
+    {
+      "voiceId": "events/e16_dream_accept_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e16_dream_accept",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "接受先王之力。",
+      "outputPath": "voice/events/e16_dream_accept.mp3",
+      "source": {
+        "sceneId": "event_glow_dream",
+        "segmentType": "branch",
+        "segmentId": "dream_accept",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "接受先王之力"
+      }
+    },
+    {
+      "voiceId": "events/e16_dream_refuse_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e16_dream_refuse",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "拒绝，走自己的路。",
+      "outputPath": "voice/events/e16_dream_refuse.mp3",
+      "source": {
+        "sceneId": "event_glow_dream",
+        "segmentType": "branch",
+        "segmentId": "dream_refuse",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "拒绝，走自己的路"
+      }
+    },
+    {
+      "voiceId": "events/e16_dream_question_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e16_dream_question",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "反问先王\"为何留下剑魂\"。",
+      "outputPath": "voice/events/e16_dream_question.mp3",
+      "source": {
+        "sceneId": "event_glow_dream",
+        "segmentType": "branch",
+        "segmentId": "dream_question",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "反问先王\"为何留下剑魂\""
+      }
+    },
+    {
+      "voiceId": "events/e17_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "月圆之夜，伊泽尔率骑士团在城堡前点起火把，请罗兰重立\"三誓\"——不屠降者、不焚书卷、不绝祭祀。",
+      "outputPath": "voice/events/e17_d1_s1.mp3",
+      "source": {
+        "sceneId": "event_oath_night",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e17_d1_s2",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "ezel",
+      "edgeVoice": "zh-CN-YunyangNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "serious",
+      "text": "王上，先王立誓在月圆之夜，今夜你也立一次，骑士团便再无迟疑。",
+      "outputPath": "voice/events/e17_d1_s2.mp3",
+      "source": {
+        "sceneId": "event_oath_night",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 2,
+        "speaker": "伊泽尔",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e17_oath_renew_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e17_oath_renew",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "重立三誓。",
+      "outputPath": "voice/events/e17_oath_renew.mp3",
+      "source": {
+        "sceneId": "event_oath_night",
+        "segmentType": "branch",
+        "segmentId": "oath_renew",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "重立三誓"
+      }
+    },
+    {
+      "voiceId": "events/e17_oath_modify_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e17_oath_modify",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "修订誓言，加入\"护同盟者\"。",
+      "outputPath": "voice/events/e17_oath_modify.mp3",
+      "source": {
+        "sceneId": "event_oath_night",
+        "segmentType": "branch",
+        "segmentId": "oath_modify",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "修订誓言，加入\"护同盟者\""
+      }
+    },
+    {
+      "voiceId": "events/e17_oath_skip_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e17_oath_skip",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "不立，认为誓言是束缚。",
+      "outputPath": "voice/events/e17_oath_skip.mp3",
+      "source": {
+        "sceneId": "event_oath_night",
+        "segmentType": "branch",
+        "segmentId": "oath_skip",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "不立，认为誓言是束缚"
+      }
+    },
+    {
+      "voiceId": "events/e18_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "冬至将至，城堡管家请罗兰定夺今年的祭典——旧王时代，冬至是\"祈春\"之日，要办得热闹；可国库吃紧，节俭也是美德。臣民的目光在您身上。",
+      "outputPath": "voice/events/e18_d1_s1.mp3",
+      "source": {
+        "sceneId": "event_winter_solstice",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e18_solstice_grand_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e18_solstice_grand",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "大办祭典。",
+      "outputPath": "voice/events/e18_solstice_grand.mp3",
+      "source": {
+        "sceneId": "event_winter_solstice",
+        "segmentType": "branch",
+        "segmentId": "solstice_grand",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "大办祭典"
+      }
+    },
+    {
+      "voiceId": "events/e18_solstice_frugal_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e18_solstice_frugal",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "节俭从简。",
+      "outputPath": "voice/events/e18_solstice_frugal.mp3",
+      "source": {
+        "sceneId": "event_winter_solstice",
+        "segmentType": "branch",
+        "segmentId": "solstice_frugal",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "节俭从简"
+      }
+    },
+    {
+      "voiceId": "events/e18_solstice_shared_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e18_solstice_shared",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "与同盟国共庆。",
+      "outputPath": "voice/events/e18_solstice_shared.mp3",
+      "source": {
+        "sceneId": "event_winter_solstice",
+        "segmentType": "branch",
+        "segmentId": "solstice_shared",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "与同盟国共庆"
+      }
+    },
+    {
+      "voiceId": "events/e19_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "春汛突至，城下河堤告急。筑堤可保住即将成熟的麦田，疏导则保住下游村庄但失一部分农田。两难之际，田官问——",
+      "outputPath": "voice/events/e19_d1_s1.mp3",
+      "source": {
+        "sceneId": "event_spring_flood",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e19_d1_s2",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "王上，今年的粮靠田还是靠人？",
+      "outputPath": "voice/events/e19_d1_s2.mp3",
+      "source": {
+        "sceneId": "event_spring_flood",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 2,
+        "speaker": "田官",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e19_flood_dike_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e19_flood_dike",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "筑堤保田。",
+      "outputPath": "voice/events/e19_flood_dike.mp3",
+      "source": {
+        "sceneId": "event_spring_flood",
+        "segmentType": "branch",
+        "segmentId": "flood_dike",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "筑堤保田"
+      }
+    },
+    {
+      "voiceId": "events/e19_flood_divert_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e19_flood_divert",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "疏导保人。",
+      "outputPath": "voice/events/e19_flood_divert.mp3",
+      "source": {
+        "sceneId": "event_spring_flood",
+        "segmentType": "branch",
+        "segmentId": "flood_divert",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "疏导保人"
+      }
+    },
+    {
+      "voiceId": "events/e19_flood_natural_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e19_flood_natural",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "任由天灾。",
+      "outputPath": "voice/events/e19_flood_natural.mp3",
+      "source": {
+        "sceneId": "event_spring_flood",
+        "segmentType": "branch",
+        "segmentId": "flood_natural",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "任由天灾"
+      }
+    },
+    {
+      "voiceId": "events/e20_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "近月城堡周边村落连串失踪人口——不是被怪物掳走，尸首也无伤口。巡夜队长怀疑是某势力的人在暗中操作。罗兰可选择深入调查，或暂时搁置、加强守备。",
+      "outputPath": "voice/events/e20_d1_s1.mp3",
+      "source": {
+        "sceneId": "event_missing_chain",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e20_missing_investigate_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e20_missing_investigate",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "派骑士团深入调查。",
+      "outputPath": "voice/events/e20_missing_investigate.mp3",
+      "source": {
+        "sceneId": "event_missing_chain",
+        "segmentType": "branch",
+        "segmentId": "missing_investigate",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "派骑士团深入调查"
+      }
+    },
+    {
+      "voiceId": "events/e20_missing_ignore_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e20_missing_ignore",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "搁置，加强守备。",
+      "outputPath": "voice/events/e20_missing_ignore.mp3",
+      "source": {
+        "sceneId": "event_missing_chain",
+        "segmentType": "branch",
+        "segmentId": "missing_ignore",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "搁置，加强守备"
+      }
+    },
+    {
+      "voiceId": "events/e20_missing_blame_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e20_missing_blame",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "嫁祸某势力。",
+      "outputPath": "voice/events/e20_missing_blame.mp3",
+      "source": {
+        "sceneId": "event_missing_chain",
+        "segmentType": "branch",
+        "segmentId": "missing_blame",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "嫁祸某势力"
+      }
+    },
+    {
+      "voiceId": "events/e20b_d1_s1",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "调查骑士回报。",
+      "outputPath": "voice/events/e20b_d1_s1.mp3",
+      "source": {
+        "sceneId": "event_missing_reveal",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 1,
+        "speaker": "旁白",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e20b_d1_s2",
+      "legacyVoiceId": null,
+      "compatAlias": null,
+      "characterId": "narrator",
+      "edgeVoice": "zh-CN-YunjianNeural",
+      "rate": "-5%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "narrative",
+      "text": "王上，失踪案查明了——是 [随机某非玩家势力] 暗中操作，意图制造恐慌、瓦解我国后勤。但他们不是奉君主之命，是某位大臣自作主张。这给了我们一个外交筹码——可借机发难，也可借机拉拢。",
+      "outputPath": "voice/events/e20b_d1_s2.mp3",
+      "source": {
+        "sceneId": "event_missing_reveal",
+        "segmentType": "dialog",
+        "segmentId": "dialogs-1",
+        "lineIndex": 2,
+        "speaker": "调查骑士",
+        "emotionHint": null
+      }
+    },
+    {
+      "voiceId": "events/e20b_reveal_war_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e20b_reveal_war",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "借机宣战。",
+      "outputPath": "voice/events/e20b_reveal_war.mp3",
+      "source": {
+        "sceneId": "event_missing_reveal",
+        "segmentType": "branch",
+        "segmentId": "reveal_war",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "借机宣战"
+      }
+    },
+    {
+      "voiceId": "events/e20b_reveal_blackmail_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e20b_reveal_blackmail",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "借机勒索。",
+      "outputPath": "voice/events/e20b_reveal_blackmail.mp3",
+      "source": {
+        "sceneId": "event_missing_reveal",
+        "segmentType": "branch",
+        "segmentId": "reveal_blackmail",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "借机勒索"
+      }
+    },
+    {
+      "voiceId": "events/e20b_reveal_alliance_s1",
+      "legacyVoiceId": null,
+      "compatAlias": "events/e20b_reveal_alliance",
+      "characterId": "roland",
+      "edgeVoice": "zh-CN-YunxiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "volume": "+0%",
+      "emotion": "determined",
+      "text": "借机拉拢，立约修好。",
+      "outputPath": "voice/events/e20b_reveal_alliance.mp3",
+      "source": {
+        "sceneId": "event_missing_reveal",
+        "segmentType": "branch",
+        "segmentId": "reveal_alliance",
+        "lineIndex": 1,
+        "speaker": "罗兰",
+        "emotionHint": null,
+        "branchLabel": "借机拉拢，立约修好"
+      }
+    }
+  ],
+  "playbackSequences": {
+    "story_prologue.dialogs-1": [
+      "scenes/sc0_d1_s1",
+      "scenes/sc0_d1_s2"
+    ],
+    "story_prologue.prologue_ready": [
+      "scenes/sc0_prologue_ready_s1",
+      "scenes/sc0_prologue_ready_s2"
+    ],
+    "story_prologue.prologue_people": [
+      "scenes/sc0_prologue_people_s1",
+      "scenes/sc0_prologue_people_s2"
+    ],
+    "story_prologue.prologue_lore": [
+      "scenes/sc0_prologue_lore_s1",
+      "scenes/sc0_prologue_lore_s2"
+    ],
+    "story_act1.dialogs-1": [
+      "scenes/sc1_d1_s1",
+      "scenes/sc1_d1_s2",
+      "scenes/sc1_d1_s3"
+    ],
+    "story_act1.act1_internal": [
+      "scenes/sc1_act1_internal_s1"
+    ],
+    "story_act1.act1_diplo": [
+      "scenes/sc1_act1_diplo_s1"
+    ],
+    "story_act1.act1_raid": [
+      "scenes/sc1_act1_raid_s1",
+      "scenes/sc1_act1_raid_s2"
+    ],
+    "story_transition_1.dialogs-1": [
+      "scenes/sct1_d1_s1",
+      "scenes/sct1_d1_s2",
+      "scenes/sct1_d1_s3",
+      "scenes/sct1_d1_s4",
+      "scenes/sct1_d1_s5"
+    ],
+    "story_transition_1.t1_resolve": [
+      "scenes/sct1_t1_resolve_s1"
+    ],
+    "story_transition_1.t1_doubt": [
+      "scenes/sct1_t1_doubt_s1"
+    ],
+    "story_transition_1.t1_pray": [
+      "scenes/sct1_t1_pray_s1"
+    ],
+    "story_transition_2.dialogs-1": [
+      "scenes/sct2_d1_s1",
+      "scenes/sct2_d1_s2",
+      "scenes/sct2_d1_s3",
+      "scenes/sct2_d1_s4"
+    ],
+    "story_transition_2.t2_lich": [
+      "scenes/sct2_t2_lich_s1"
+    ],
+    "story_transition_2.t2_dragon": [
+      "scenes/sct2_t2_dragon_s1"
+    ],
+    "story_transition_2.t2_regent": [
+      "scenes/sct2_t2_regent_s1",
+      "scenes/sct2_t2_regent_s2"
+    ],
+    "story_transition_2.t2_rest": [
+      "scenes/sct2_t2_rest_s1"
+    ],
+    "story_transition_3.dialogs-1": [
+      "scenes/sct3_d1_s1",
+      "scenes/sct3_d1_s2",
+      "scenes/sct3_d1_s3",
+      "scenes/sct3_d1_s4"
+    ],
+    "story_transition_3.t3_king": [
+      "scenes/sct3_t3_king_s1"
+    ],
+    "story_transition_3.t3_republic": [
+      "scenes/sct3_t3_republic_s1"
+    ],
+    "story_transition_3.t3_warning": [
+      "scenes/sct3_t3_warning_s1"
+    ],
+    "story_pre_lich.dialogs-1": [
+      "scenes/scp1_d1_s1",
+      "scenes/scp1_d1_s2",
+      "scenes/scp1_d1_s3",
+      "scenes/scp1_d1_s4",
+      "scenes/scp1_d1_s5"
+    ],
+    "story_pre_lich.p1_free": [
+      "scenes/scp1_p1_free_s1"
+    ],
+    "story_pre_lich.p1_kill": [
+      "scenes/scp1_p1_kill_s1"
+    ],
+    "story_pre_lich.p1_doubt": [
+      "scenes/scp1_p1_doubt_s1"
+    ],
+    "story_pre_dragon.dialogs-1": [
+      "scenes/scp2_d1_s1",
+      "scenes/scp2_d1_s2",
+      "scenes/scp2_d1_s3",
+      "scenes/scp2_d1_s4"
+    ],
+    "story_pre_dragon.p2_promise": [
+      "scenes/scp2_p2_promise_s1"
+    ],
+    "story_pre_dragon.p2_kill": [
+      "scenes/scp2_p2_kill_s1"
+    ],
+    "story_pre_dragon.p2_research": [
+      "scenes/scp2_p2_research_s1"
+    ],
+    "story_pre_demon.dialogs-1": [
+      "scenes/scp3_d1_s1",
+      "scenes/scp3_d1_s2",
+      "scenes/scp3_d1_s3",
+      "scenes/scp3_d1_s4",
+      "scenes/scp3_d1_s5"
+    ],
+    "story_pre_demon.p3_acknowledge": [
+      "scenes/scp3_p3_acknowledge_s1"
+    ],
+    "story_pre_demon.p3_seal": [
+      "scenes/scp3_p3_seal_s1"
+    ],
+    "story_pre_demon.p3_ask_origin": [
+      "scenes/scp3_p3_ask_origin_s1"
+    ],
+    "story_boss_lich.dialogs-1": [
+      "scenes/scb1_d1_s1"
+    ],
+    "story_boss_lich.boss_lich_parley": [
+      "scenes/scb1_boss_lich_parley_s1"
+    ],
+    "story_boss_lich.boss_lich_fight": [
+      "scenes/scb1_boss_lich_fight_s1"
+    ],
+    "story_boss_dragon.dialogs-1": [
+      "scenes/scb2_d1_s1"
+    ],
+    "story_boss_dragon.boss_dragon_parley": [
+      "scenes/scb2_boss_dragon_parley_s1"
+    ],
+    "story_boss_dragon.boss_dragon_fight": [
+      "scenes/scb2_boss_dragon_fight_s1"
+    ],
+    "story_boss_demon.dialogs-1": [
+      "scenes/scb3_d1_s1"
+    ],
+    "story_boss_demon.boss_demon_parley": [
+      "scenes/scb3_boss_demon_parley_s1"
+    ],
+    "story_boss_demon.boss_demon_fight": [
+      "scenes/scb3_boss_demon_fight_s1"
+    ],
+    "story_soul_abyss.dialogs-1": [
+      "scenes/sc2_d1_s1"
+    ],
+    "story_soul_abyss.soul_enter": [
+      "scenes/sc2_soul_enter_s1"
+    ],
+    "story_soul_abyss.soul_pray": [
+      "scenes/sc2_soul_pray_s1"
+    ],
+    "story_boss_emperor.dialogs-1": [
+      "scenes/sc3_d1_s1",
+      "scenes/sc3_d1_s2",
+      "scenes/sc3_d1_s3",
+      "scenes/sc3_d1_s4",
+      "scenes/sc3_d1_s5",
+      "scenes/sc3_d1_s6"
+    ],
+    "story_boss_emperor.emperor_fight": [
+      "scenes/sc3_emperor_fight_s1"
+    ],
+    "story_boss_emperor.emperor_resonate": [
+      "scenes/sc3_emperor_resonate_s1"
+    ],
+    "story_boss_emperor.emperor_pray": [
+      "scenes/sc3_emperor_pray_s1"
+    ],
+    "story_boss_emperor.emperor_regent": [
+      "scenes/sc3_emperor_regent_s1"
+    ],
+    "story_boss_emperor.emperor_refuse": [
+      "scenes/sc3_emperor_refuse_s1"
+    ],
+    "story_regent_truth.dialogs-1": [
+      "scenes/sc35_d1_s1",
+      "scenes/sc35_d1_s2"
+    ],
+    "story_soul_decision.dialogs-1": [
+      "scenes/sc4_d1_s1"
+    ],
+    "story_soul_decision.soul_purify": [
+      "scenes/sc4_soul_purify_s1"
+    ],
+    "story_soul_decision.soul_merge": [
+      "scenes/sc4_soul_merge_s1"
+    ],
+    "story_sword_reforge.dialogs-1": [
+      "scenes/sc5_d1_s1",
+      "scenes/sc5_d1_s2"
+    ],
+    "story_sword_reforge.reforge_castle": [
+      "scenes/sc5_reforge_castle_s1"
+    ],
+    "story_sword_reforge.reforge_field": [
+      "scenes/sc5_reforge_field_s1"
+    ],
+    "story_endgame_branch.dialogs-1": [
+      "scenes/sc6_d1_s1"
+    ],
+    "story_unify.dialogs-1": [
+      "scenes/sc7a_d1_s1"
+    ],
+    "story_unify.unify_solo": [
+      "scenes/sc7a_unify_solo_s1"
+    ],
+    "story_unify.unify_allied": [
+      "scenes/sc7a_unify_allied_s1"
+    ],
+    "story_uprising.dialogs-1": [
+      "scenes/sc7b_d1_s1"
+    ],
+    "story_uprising.uprising_solo": [
+      "scenes/sc7b_uprising_solo_s1"
+    ],
+    "story_uprising.uprising_allied": [
+      "scenes/sc7b_uprising_allied_s1"
+    ],
+    "gameOver.end_monarch": [
+      "endings/end_monarch_s1"
+    ],
+    "gameOver.end_republic": [
+      "endings/end_republic_s1"
+    ],
+    "gameOver.end_uprising_monarch": [
+      "endings/end_uprising_monarch_s1"
+    ],
+    "gameOver.end_uprising_republic": [
+      "endings/end_uprising_republic_s1"
+    ],
+    "gameOver.end_purify_mercy": [
+      "endings/end_purify_mercy_s1"
+    ],
+    "gameOver.end_refusal": [
+      "endings/end_refusal_s1"
+    ],
+    "gameOver.end_regent": [
+      "endings/end_regent_s1"
+    ],
+    "gameOver.end_lonely": [
+      "endings/end_lonely_s1"
+    ],
+    "gameOver.end_defeat": [
+      "endings/end_defeat_s1"
+    ],
+    "event_caravan.dialogs-1": [
+      "events/e1_d1_s1",
+      "events/e1_d1_s2"
+    ],
+    "event_caravan.event_caravan_guard": [
+      "events/e1_caravan_guard_s1"
+    ],
+    "event_caravan.event_caravan_tax": [
+      "events/e1_caravan_tax_s1"
+    ],
+    "event_plague.dialogs-1": [
+      "events/e2_d1_s1"
+    ],
+    "event_plague.event_plague_quarantine": [
+      "events/e2_plague_quarantine_s1"
+    ],
+    "event_plague.event_plague_ignore": [
+      "events/e2_plague_ignore_s1"
+    ],
+    "event_envoy.dialogs-1": [
+      "events/e3_d1_s1"
+    ],
+    "event_envoy.event_envoy_welcome": [
+      "events/e3_envoy_welcome_s1"
+    ],
+    "event_envoy.event_envoy_insult": [
+      "events/e3_envoy_insult_s1"
+    ],
+    "event_volunteers.dialogs-1": [
+      "events/e4_d1_s1"
+    ],
+    "event_volunteers.event_volunteers_accept": [
+      "events/e4_volunteers_accept_s1"
+    ],
+    "event_volunteers.event_volunteers_pay": [
+      "events/e4_volunteers_pay_s1"
+    ],
+    "event_smith.dialogs-1": [
+      "events/e5_d1_s1"
+    ],
+    "event_smith.event_smith_forge": [
+      "events/e5_smith_forge_s1"
+    ],
+    "event_smith.event_smith_refuse": [
+      "events/e5_smith_refuse_s1"
+    ],
+    "event_oracle.dialogs-1": [
+      "events/e6_d1_s1",
+      "events/e6_d1_s2"
+    ],
+    "event_oracle.event_oracle_ask": [
+      "events/e6_oracle_ask_s1"
+    ],
+    "event_oracle.event_oracle_dismiss": [
+      "events/e6_oracle_dismiss_s1"
+    ],
+    "event_locust.dialogs-1": [
+      "events/e7_d1_s1"
+    ],
+    "event_locust.event_locust_relief": [
+      "events/e7_locust_relief_s1"
+    ],
+    "event_locust.event_locust_ignore": [
+      "events/e7_locust_ignore_s1"
+    ],
+    "event_scout.dialogs-1": [
+      "events/e8_d1_s1"
+    ],
+    "event_scout.event_scout_recruit": [
+      "events/e8_scout_recruit_s1"
+    ],
+    "event_scout.event_scout_execute": [
+      "events/e8_scout_execute_s1"
+    ],
+    "event_cult.dialogs-1": [
+      "events/e9_d1_s1"
+    ],
+    "event_cult.event_cult_raid": [
+      "events/e9_cult_raid_s1"
+    ],
+    "event_cult.event_cult_ignore": [
+      "events/e9_cult_ignore_s1"
+    ],
+    "event_merchant.dialogs-1": [
+      "events/e10_d1_s1"
+    ],
+    "event_merchant.event_merchant_buy": [
+      "events/e10_merchant_buy_s1"
+    ],
+    "event_merchant.event_merchant_pass": [
+      "events/e10_merchant_pass_s1"
+    ],
+    "event_glow_echo.dialogs-1": [
+      "events/e11_d1_s1",
+      "events/e11_d1_s2",
+      "events/e11_d1_s3"
+    ],
+    "event_glow_echo.glow_touch": [
+      "events/e11_glow_touch_s1"
+    ],
+    "event_glow_echo.glow_seal": [
+      "events/e11_glow_seal_s1"
+    ],
+    "event_glow_echo.glow_avoid": [
+      "events/e11_glow_avoid_s1"
+    ],
+    "event_sea_mist.dialogs-1": [
+      "events/e12_d1_s1",
+      "events/e12_d1_s2"
+    ],
+    "event_sea_mist.mist_explore": [
+      "events/e12_mist_explore_s1"
+    ],
+    "event_sea_mist.mist_burn": [
+      "events/e12_mist_burn_s1"
+    ],
+    "event_sea_mist.mist_record": [
+      "events/e12_mist_record_s1"
+    ],
+    "event_sand_tomb.dialogs-1": [
+      "events/e13_d1_s1"
+    ],
+    "event_sand_tomb.tomb_explore": [
+      "events/e13_tomb_explore_s1"
+    ],
+    "event_sand_tomb.tomb_seal": [
+      "events/e13_tomb_seal_s1"
+    ],
+    "event_sand_tomb.tomb_rob": [
+      "events/e13_tomb_rob_s1"
+    ],
+    "event_rift_whisper.dialogs-1": [
+      "events/e14_d1_s1",
+      "events/e14_d1_s2"
+    ],
+    "event_rift_whisper.rift_listen": [
+      "events/e14_rift_listen_s1"
+    ],
+    "event_rift_whisper.rift_dismiss": [
+      "events/e14_rift_dismiss_s1"
+    ],
+    "event_rift_whisper.rift_jail": [
+      "events/e14_rift_jail_s1"
+    ],
+    "event_old_friend_letter.dialogs-1": [
+      "events/e15_d1_s1",
+      "events/e15_d1_s2"
+    ],
+    "event_old_friend_letter.letter_public": [
+      "events/e15_letter_public_s1"
+    ],
+    "event_old_friend_letter.letter_keep": [
+      "events/e15_letter_keep_s1"
+    ],
+    "event_old_friend_letter.letter_burn": [
+      "events/e15_letter_burn_s1"
+    ],
+    "event_glow_dream.dialogs-1": [
+      "events/e16_d1_s1",
+      "events/e16_d1_s2"
+    ],
+    "event_glow_dream.dream_accept": [
+      "events/e16_dream_accept_s1"
+    ],
+    "event_glow_dream.dream_refuse": [
+      "events/e16_dream_refuse_s1"
+    ],
+    "event_glow_dream.dream_question": [
+      "events/e16_dream_question_s1"
+    ],
+    "event_oath_night.dialogs-1": [
+      "events/e17_d1_s1",
+      "events/e17_d1_s2"
+    ],
+    "event_oath_night.oath_renew": [
+      "events/e17_oath_renew_s1"
+    ],
+    "event_oath_night.oath_modify": [
+      "events/e17_oath_modify_s1"
+    ],
+    "event_oath_night.oath_skip": [
+      "events/e17_oath_skip_s1"
+    ],
+    "event_winter_solstice.dialogs-1": [
+      "events/e18_d1_s1"
+    ],
+    "event_winter_solstice.solstice_grand": [
+      "events/e18_solstice_grand_s1"
+    ],
+    "event_winter_solstice.solstice_frugal": [
+      "events/e18_solstice_frugal_s1"
+    ],
+    "event_winter_solstice.solstice_shared": [
+      "events/e18_solstice_shared_s1"
+    ],
+    "event_spring_flood.dialogs-1": [
+      "events/e19_d1_s1",
+      "events/e19_d1_s2"
+    ],
+    "event_spring_flood.flood_dike": [
+      "events/e19_flood_dike_s1"
+    ],
+    "event_spring_flood.flood_divert": [
+      "events/e19_flood_divert_s1"
+    ],
+    "event_spring_flood.flood_natural": [
+      "events/e19_flood_natural_s1"
+    ],
+    "event_missing_chain.dialogs-1": [
+      "events/e20_d1_s1"
+    ],
+    "event_missing_chain.missing_investigate": [
+      "events/e20_missing_investigate_s1"
+    ],
+    "event_missing_chain.missing_ignore": [
+      "events/e20_missing_ignore_s1"
+    ],
+    "event_missing_chain.missing_blame": [
+      "events/e20_missing_blame_s1"
+    ],
+    "event_missing_reveal.dialogs-1": [
+      "events/e20b_d1_s1",
+      "events/e20b_d1_s2"
+    ],
+    "event_missing_reveal.reveal_war": [
+      "events/e20b_reveal_war_s1"
+    ],
+    "event_missing_reveal.reveal_blackmail": [
+      "events/e20b_reveal_blackmail_s1"
+    ],
+    "event_missing_reveal.reveal_alliance": [
+      "events/e20b_reveal_alliance_s1"
+    ]
+  },
+  "index": {
+    "scenes/sc0_d1_s1": {
+      "path": "voice/scenes/sc0_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "scenes/sc0_d1_s2": {
+      "path": "voice/scenes/sc0_d1_s2.mp3",
+      "character": "adrian"
+    },
+    "scenes/sc0_prologue_ready_s1": {
+      "path": "voice/scenes/sc0_prologue_ready.mp3",
+      "character": "roland"
+    },
+    "scenes/sc0_prologue_ready": {
+      "path": "voice/scenes/sc0_prologue_ready.mp3",
+      "character": "roland"
+    },
+    "scenes/sc0_prologue_ready_s2": {
+      "path": "voice/scenes/sc0_prologue_ready_s2.mp3",
+      "character": "adrian"
+    },
+    "scenes/sc0_prologue_people_s1": {
+      "path": "voice/scenes/sc0_prologue_people.mp3",
+      "character": "roland"
+    },
+    "scenes/sc0_prologue_people": {
+      "path": "voice/scenes/sc0_prologue_people.mp3",
+      "character": "roland"
+    },
+    "scenes/sc0_prologue_people_s2": {
+      "path": "voice/scenes/sc0_prologue_people_s2.mp3",
+      "character": "adrian"
+    },
+    "scenes/sc0_prologue_lore_s1": {
+      "path": "voice/scenes/sc0_prologue_lore.mp3",
+      "character": "roland"
+    },
+    "scenes/sc0_prologue_lore": {
+      "path": "voice/scenes/sc0_prologue_lore.mp3",
+      "character": "roland"
+    },
+    "scenes/sc0_prologue_lore_s2": {
+      "path": "voice/scenes/sc0_prologue_lore_s2.mp3",
+      "character": "adrian"
+    },
+    "scenes/sc1_d1_s1": {
+      "path": "voice/scenes/sc1_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "scenes/sc1_d1_s2": {
+      "path": "voice/scenes/sc1_d1_s2.mp3",
+      "character": "adrian"
+    },
+    "scenes/sc1_d1_s3": {
+      "path": "voice/scenes/sc1_d1_s3.mp3",
+      "character": "ezel"
+    },
+    "scenes/sc1_act1_internal_s1": {
+      "path": "voice/scenes/sc1_act1_internal.mp3",
+      "character": "roland"
+    },
+    "scenes/sc1_act1_internal": {
+      "path": "voice/scenes/sc1_act1_internal.mp3",
+      "character": "roland"
+    },
+    "scenes/sc1_act1_diplo_s1": {
+      "path": "voice/scenes/sc1_act1_diplo.mp3",
+      "character": "roland"
+    },
+    "scenes/sc1_act1_diplo": {
+      "path": "voice/scenes/sc1_act1_diplo.mp3",
+      "character": "roland"
+    },
+    "scenes/sc1_act1_raid_s1": {
+      "path": "voice/scenes/sc1_act1_raid.mp3",
+      "character": "roland"
+    },
+    "scenes/sc1_act1_raid": {
+      "path": "voice/scenes/sc1_act1_raid.mp3",
+      "character": "roland"
+    },
+    "scenes/sc1_act1_raid_s2": {
+      "path": "voice/scenes/sc1_act1_raid_s2.mp3",
+      "character": "ezel"
+    },
+    "scenes/sct1_d1_s1": {
+      "path": "voice/scenes/sct1_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "scenes/sct1_d1_s2": {
+      "path": "voice/scenes/sct1_d1_s2.mp3",
+      "character": "roland"
+    },
+    "scenes/sct1_d1_s3": {
+      "path": "voice/scenes/sct1_d1_s3.mp3",
+      "character": "adrian"
+    },
+    "scenes/sct1_d1_s4": {
+      "path": "voice/scenes/sct1_d1_s4.mp3",
+      "character": "narrator"
+    },
+    "scenes/sct1_d1_s5": {
+      "path": "voice/scenes/sct1_d1_s5.mp3",
+      "character": "roland"
+    },
+    "scenes/sct1_t1_resolve_s1": {
+      "path": "voice/scenes/sct1_t1_resolve.mp3",
+      "character": "roland"
+    },
+    "scenes/sct1_t1_resolve": {
+      "path": "voice/scenes/sct1_t1_resolve.mp3",
+      "character": "roland"
+    },
+    "scenes/sct1_t1_doubt_s1": {
+      "path": "voice/scenes/sct1_t1_doubt.mp3",
+      "character": "roland"
+    },
+    "scenes/sct1_t1_doubt": {
+      "path": "voice/scenes/sct1_t1_doubt.mp3",
+      "character": "roland"
+    },
+    "scenes/sct1_t1_pray_s1": {
+      "path": "voice/scenes/sct1_t1_pray.mp3",
+      "character": "roland"
+    },
+    "scenes/sct1_t1_pray": {
+      "path": "voice/scenes/sct1_t1_pray.mp3",
+      "character": "roland"
+    },
+    "scenes/sct2_d1_s1": {
+      "path": "voice/scenes/sct2_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "scenes/sct2_d1_s2": {
+      "path": "voice/scenes/sct2_d1_s2.mp3",
+      "character": "adrian"
+    },
+    "scenes/sct2_d1_s3": {
+      "path": "voice/scenes/sct2_d1_s3.mp3",
+      "character": "ezel"
+    },
+    "scenes/sct2_d1_s4": {
+      "path": "voice/scenes/sct2_d1_s4.mp3",
+      "character": "adrian"
+    },
+    "scenes/sct2_t2_lich_s1": {
+      "path": "voice/scenes/sct2_t2_lich.mp3",
+      "character": "roland"
+    },
+    "scenes/sct2_t2_lich": {
+      "path": "voice/scenes/sct2_t2_lich.mp3",
+      "character": "roland"
+    },
+    "scenes/sct2_t2_dragon_s1": {
+      "path": "voice/scenes/sct2_t2_dragon.mp3",
+      "character": "roland"
+    },
+    "scenes/sct2_t2_dragon": {
+      "path": "voice/scenes/sct2_t2_dragon.mp3",
+      "character": "roland"
+    },
+    "scenes/sct2_t2_regent_s1": {
+      "path": "voice/scenes/sct2_t2_regent.mp3",
+      "character": "roland"
+    },
+    "scenes/sct2_t2_regent": {
+      "path": "voice/scenes/sct2_t2_regent.mp3",
+      "character": "roland"
+    },
+    "scenes/sct2_t2_regent_s2": {
+      "path": "voice/scenes/sct2_t2_regent_s2.mp3",
+      "character": "adrian"
+    },
+    "scenes/sct2_t2_rest_s1": {
+      "path": "voice/scenes/sct2_t2_rest.mp3",
+      "character": "roland"
+    },
+    "scenes/sct2_t2_rest": {
+      "path": "voice/scenes/sct2_t2_rest.mp3",
+      "character": "roland"
+    },
+    "scenes/sct3_d1_s1": {
+      "path": "voice/scenes/sct3_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "scenes/sct3_d1_s2": {
+      "path": "voice/scenes/sct3_d1_s2.mp3",
+      "character": "roland"
+    },
+    "scenes/sct3_d1_s3": {
+      "path": "voice/scenes/sct3_d1_s3.mp3",
+      "character": "adrian"
+    },
+    "scenes/sct3_d1_s4": {
+      "path": "voice/scenes/sct3_d1_s4.mp3",
+      "character": "ezel"
+    },
+    "scenes/sct3_t3_king_s1": {
+      "path": "voice/scenes/sct3_t3_king.mp3",
+      "character": "roland"
+    },
+    "scenes/sct3_t3_king": {
+      "path": "voice/scenes/sct3_t3_king.mp3",
+      "character": "roland"
+    },
+    "scenes/sct3_t3_republic_s1": {
+      "path": "voice/scenes/sct3_t3_republic.mp3",
+      "character": "roland"
+    },
+    "scenes/sct3_t3_republic": {
+      "path": "voice/scenes/sct3_t3_republic.mp3",
+      "character": "roland"
+    },
+    "scenes/sct3_t3_warning_s1": {
+      "path": "voice/scenes/sct3_t3_warning.mp3",
+      "character": "roland"
+    },
+    "scenes/sct3_t3_warning": {
+      "path": "voice/scenes/sct3_t3_warning.mp3",
+      "character": "roland"
+    },
+    "scenes/scp1_d1_s1": {
+      "path": "voice/scenes/scp1_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "scenes/scp1_d1_s2": {
+      "path": "voice/scenes/scp1_d1_s2.mp3",
+      "character": "karthus"
+    },
+    "scenes/scp1_d1_s3": {
+      "path": "voice/scenes/scp1_d1_s3.mp3",
+      "character": "narrator"
+    },
+    "scenes/scp1_d1_s4": {
+      "path": "voice/scenes/scp1_d1_s4.mp3",
+      "character": "caravan_leader"
+    },
+    "scenes/scp1_d1_s5": {
+      "path": "voice/scenes/scp1_d1_s5.mp3",
+      "character": "karthus"
+    },
+    "scenes/scp1_p1_free_s1": {
+      "path": "voice/scenes/scp1_p1_free.mp3",
+      "character": "roland"
+    },
+    "scenes/scp1_p1_free": {
+      "path": "voice/scenes/scp1_p1_free.mp3",
+      "character": "roland"
+    },
+    "scenes/scp1_p1_kill_s1": {
+      "path": "voice/scenes/scp1_p1_kill.mp3",
+      "character": "roland"
+    },
+    "scenes/scp1_p1_kill": {
+      "path": "voice/scenes/scp1_p1_kill.mp3",
+      "character": "roland"
+    },
+    "scenes/scp1_p1_doubt_s1": {
+      "path": "voice/scenes/scp1_p1_doubt.mp3",
+      "character": "roland"
+    },
+    "scenes/scp1_p1_doubt": {
+      "path": "voice/scenes/scp1_p1_doubt.mp3",
+      "character": "roland"
+    },
+    "scenes/scp2_d1_s1": {
+      "path": "voice/scenes/scp2_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "scenes/scp2_d1_s2": {
+      "path": "voice/scenes/scp2_d1_s2.mp3",
+      "character": "vera"
+    },
+    "scenes/scp2_d1_s3": {
+      "path": "voice/scenes/scp2_d1_s3.mp3",
+      "character": "caravan_leader"
+    },
+    "scenes/scp2_d1_s4": {
+      "path": "voice/scenes/scp2_d1_s4.mp3",
+      "character": "vera"
+    },
+    "scenes/scp2_p2_promise_s1": {
+      "path": "voice/scenes/scp2_p2_promise.mp3",
+      "character": "roland"
+    },
+    "scenes/scp2_p2_promise": {
+      "path": "voice/scenes/scp2_p2_promise.mp3",
+      "character": "roland"
+    },
+    "scenes/scp2_p2_kill_s1": {
+      "path": "voice/scenes/scp2_p2_kill.mp3",
+      "character": "roland"
+    },
+    "scenes/scp2_p2_kill": {
+      "path": "voice/scenes/scp2_p2_kill.mp3",
+      "character": "roland"
+    },
+    "scenes/scp2_p2_research_s1": {
+      "path": "voice/scenes/scp2_p2_research.mp3",
+      "character": "roland"
+    },
+    "scenes/scp2_p2_research": {
+      "path": "voice/scenes/scp2_p2_research.mp3",
+      "character": "roland"
+    },
+    "scenes/scp3_d1_s1": {
+      "path": "voice/scenes/scp3_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "scenes/scp3_d1_s2": {
+      "path": "voice/scenes/scp3_d1_s2.mp3",
+      "character": "ignis"
+    },
+    "scenes/scp3_d1_s3": {
+      "path": "voice/scenes/scp3_d1_s3.mp3",
+      "character": "narrator"
+    },
+    "scenes/scp3_d1_s4": {
+      "path": "voice/scenes/scp3_d1_s4.mp3",
+      "character": "caravan_leader"
+    },
+    "scenes/scp3_d1_s5": {
+      "path": "voice/scenes/scp3_d1_s5.mp3",
+      "character": "ignis"
+    },
+    "scenes/scp3_p3_acknowledge_s1": {
+      "path": "voice/scenes/scp3_p3_acknowledge.mp3",
+      "character": "roland"
+    },
+    "scenes/scp3_p3_acknowledge": {
+      "path": "voice/scenes/scp3_p3_acknowledge.mp3",
+      "character": "roland"
+    },
+    "scenes/scp3_p3_seal_s1": {
+      "path": "voice/scenes/scp3_p3_seal.mp3",
+      "character": "roland"
+    },
+    "scenes/scp3_p3_seal": {
+      "path": "voice/scenes/scp3_p3_seal.mp3",
+      "character": "roland"
+    },
+    "scenes/scp3_p3_ask_origin_s1": {
+      "path": "voice/scenes/scp3_p3_ask_origin.mp3",
+      "character": "roland"
+    },
+    "scenes/scp3_p3_ask_origin": {
+      "path": "voice/scenes/scp3_p3_ask_origin.mp3",
+      "character": "roland"
+    },
+    "scenes/scb1_d1_s1": {
+      "path": "voice/scenes/scb1_d1_s1.mp3",
+      "character": "lich_king"
+    },
+    "scenes/scb1_boss_lich_parley_s1": {
+      "path": "voice/scenes/scb1_boss_lich_parley.mp3",
+      "character": "roland"
+    },
+    "scenes/scb1_boss_lich_parley": {
+      "path": "voice/scenes/scb1_boss_lich_parley.mp3",
+      "character": "roland"
+    },
+    "scenes/scb1_boss_lich_fight_s1": {
+      "path": "voice/scenes/scb1_boss_lich_fight.mp3",
+      "character": "roland"
+    },
+    "scenes/scb1_boss_lich_fight": {
+      "path": "voice/scenes/scb1_boss_lich_fight.mp3",
+      "character": "roland"
+    },
+    "scenes/scb2_d1_s1": {
+      "path": "voice/scenes/scb2_d1_s1.mp3",
+      "character": "dragon_emperor"
+    },
+    "scenes/scb2_boss_dragon_parley_s1": {
+      "path": "voice/scenes/scb2_boss_dragon_parley.mp3",
+      "character": "roland"
+    },
+    "scenes/scb2_boss_dragon_parley": {
+      "path": "voice/scenes/scb2_boss_dragon_parley.mp3",
+      "character": "roland"
+    },
+    "scenes/scb2_boss_dragon_fight_s1": {
+      "path": "voice/scenes/scb2_boss_dragon_fight.mp3",
+      "character": "roland"
+    },
+    "scenes/scb2_boss_dragon_fight": {
+      "path": "voice/scenes/scb2_boss_dragon_fight.mp3",
+      "character": "roland"
+    },
+    "scenes/scb3_d1_s1": {
+      "path": "voice/scenes/scb3_d1_s1.mp3",
+      "character": "abyss_demon"
+    },
+    "scenes/scb3_boss_demon_parley_s1": {
+      "path": "voice/scenes/scb3_boss_demon_parley.mp3",
+      "character": "roland"
+    },
+    "scenes/scb3_boss_demon_parley": {
+      "path": "voice/scenes/scb3_boss_demon_parley.mp3",
+      "character": "roland"
+    },
+    "scenes/scb3_boss_demon_fight_s1": {
+      "path": "voice/scenes/scb3_boss_demon_fight.mp3",
+      "character": "roland"
+    },
+    "scenes/scb3_boss_demon_fight": {
+      "path": "voice/scenes/scb3_boss_demon_fight.mp3",
+      "character": "roland"
+    },
+    "scenes/sc2_d1_s1": {
+      "path": "voice/scenes/sc2_d1_s1.mp3",
+      "character": "emperor_soul"
+    },
+    "scenes/sc2_soul_enter_s1": {
+      "path": "voice/scenes/sc2_soul_enter.mp3",
+      "character": "roland"
+    },
+    "scenes/sc2_soul_enter": {
+      "path": "voice/scenes/sc2_soul_enter.mp3",
+      "character": "roland"
+    },
+    "scenes/sc2_soul_pray_s1": {
+      "path": "voice/scenes/sc2_soul_pray.mp3",
+      "character": "roland"
+    },
+    "scenes/sc2_soul_pray": {
+      "path": "voice/scenes/sc2_soul_pray.mp3",
+      "character": "roland"
+    },
+    "scenes/sc3_d1_s1": {
+      "path": "voice/scenes/sc3_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "scenes/sc3_d1_s2": {
+      "path": "voice/scenes/sc3_d1_s2.mp3",
+      "character": "emperor_soul"
+    },
+    "scenes/sc3_d1_s3": {
+      "path": "voice/scenes/sc3_d1_s3.mp3",
+      "character": "emperor_soul"
+    },
+    "scenes/sc3_d1_s4": {
+      "path": "voice/scenes/sc3_d1_s4.mp3",
+      "character": "narrator"
+    },
+    "scenes/sc3_d1_s5": {
+      "path": "voice/scenes/sc3_d1_s5.mp3",
+      "character": "adrian"
+    },
+    "scenes/sc3_d1_s6": {
+      "path": "voice/scenes/sc3_d1_s6.mp3",
+      "character": "emperor_soul"
+    },
+    "scenes/sc3_emperor_fight_s1": {
+      "path": "voice/scenes/sc3_emperor_fight.mp3",
+      "character": "roland"
+    },
+    "scenes/sc3_emperor_fight": {
+      "path": "voice/scenes/sc3_emperor_fight.mp3",
+      "character": "roland"
+    },
+    "scenes/sc3_emperor_resonate_s1": {
+      "path": "voice/scenes/sc3_emperor_resonate.mp3",
+      "character": "roland"
+    },
+    "scenes/sc3_emperor_resonate": {
+      "path": "voice/scenes/sc3_emperor_resonate.mp3",
+      "character": "roland"
+    },
+    "scenes/sc3_emperor_pray_s1": {
+      "path": "voice/scenes/sc3_emperor_pray.mp3",
+      "character": "roland"
+    },
+    "scenes/sc3_emperor_pray": {
+      "path": "voice/scenes/sc3_emperor_pray.mp3",
+      "character": "roland"
+    },
+    "scenes/sc3_emperor_regent_s1": {
+      "path": "voice/scenes/sc3_emperor_regent.mp3",
+      "character": "roland"
+    },
+    "scenes/sc3_emperor_regent": {
+      "path": "voice/scenes/sc3_emperor_regent.mp3",
+      "character": "roland"
+    },
+    "scenes/sc3_emperor_refuse_s1": {
+      "path": "voice/scenes/sc3_emperor_refuse.mp3",
+      "character": "roland"
+    },
+    "scenes/sc3_emperor_refuse": {
+      "path": "voice/scenes/sc3_emperor_refuse.mp3",
+      "character": "roland"
+    },
+    "scenes/sc35_d1_s1": {
+      "path": "voice/scenes/sc35_d1_s1.mp3",
+      "character": "adrian"
+    },
+    "scenes/sc35_d1_s2": {
+      "path": "voice/scenes/sc35_d1_s2.mp3",
+      "character": "roland"
+    },
+    "scenes/sc4_d1_s1": {
+      "path": "voice/scenes/sc4_d1_s1.mp3",
+      "character": "emperor_soul"
+    },
+    "scenes/sc4_soul_purify_s1": {
+      "path": "voice/scenes/sc4_soul_purify.mp3",
+      "character": "roland"
+    },
+    "scenes/sc4_soul_purify": {
+      "path": "voice/scenes/sc4_soul_purify.mp3",
+      "character": "roland"
+    },
+    "scenes/sc4_soul_merge_s1": {
+      "path": "voice/scenes/sc4_soul_merge.mp3",
+      "character": "roland"
+    },
+    "scenes/sc4_soul_merge": {
+      "path": "voice/scenes/sc4_soul_merge.mp3",
+      "character": "roland"
+    },
+    "scenes/sc5_d1_s1": {
+      "path": "voice/scenes/sc5_d1_s1.mp3",
+      "character": "emperor_soul"
+    },
+    "scenes/sc5_d1_s2": {
+      "path": "voice/scenes/sc5_d1_s2.mp3",
+      "character": "adrian"
+    },
+    "scenes/sc5_reforge_castle_s1": {
+      "path": "voice/scenes/sc5_reforge_castle.mp3",
+      "character": "roland"
+    },
+    "scenes/sc5_reforge_castle": {
+      "path": "voice/scenes/sc5_reforge_castle.mp3",
+      "character": "roland"
+    },
+    "scenes/sc5_reforge_field_s1": {
+      "path": "voice/scenes/sc5_reforge_field.mp3",
+      "character": "roland"
+    },
+    "scenes/sc5_reforge_field": {
+      "path": "voice/scenes/sc5_reforge_field.mp3",
+      "character": "roland"
+    },
+    "scenes/sc6_d1_s1": {
+      "path": "voice/scenes/sc6_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "scenes/sc7a_d1_s1": {
+      "path": "voice/scenes/sc7a_d1_s1.mp3",
+      "character": "adrian"
+    },
+    "scenes/sc7a_unify_solo_s1": {
+      "path": "voice/scenes/sc7a_unify_solo.mp3",
+      "character": "roland"
+    },
+    "scenes/sc7a_unify_solo": {
+      "path": "voice/scenes/sc7a_unify_solo.mp3",
+      "character": "roland"
+    },
+    "scenes/sc7a_unify_allied_s1": {
+      "path": "voice/scenes/sc7a_unify_allied.mp3",
+      "character": "roland"
+    },
+    "scenes/sc7a_unify_allied": {
+      "path": "voice/scenes/sc7a_unify_allied.mp3",
+      "character": "roland"
+    },
+    "scenes/sc7b_d1_s1": {
+      "path": "voice/scenes/sc7b_d1_s1.mp3",
+      "character": "foreign_commander"
+    },
+    "scenes/sc7b_uprising_solo_s1": {
+      "path": "voice/scenes/sc7b_uprising_solo.mp3",
+      "character": "roland"
+    },
+    "scenes/sc7b_uprising_solo": {
+      "path": "voice/scenes/sc7b_uprising_solo.mp3",
+      "character": "roland"
+    },
+    "scenes/sc7b_uprising_allied_s1": {
+      "path": "voice/scenes/sc7b_uprising_allied.mp3",
+      "character": "roland"
+    },
+    "scenes/sc7b_uprising_allied": {
+      "path": "voice/scenes/sc7b_uprising_allied.mp3",
+      "character": "roland"
+    },
+    "endings/end_monarch_s1": {
+      "path": "voice/endings/end_monarch.mp3",
+      "character": "narrator"
+    },
+    "endings/end_monarch": {
+      "path": "voice/endings/end_monarch.mp3",
+      "character": "narrator"
+    },
+    "endings/end_republic_s1": {
+      "path": "voice/endings/end_republic.mp3",
+      "character": "narrator"
+    },
+    "endings/end_republic": {
+      "path": "voice/endings/end_republic.mp3",
+      "character": "narrator"
+    },
+    "endings/end_uprising_monarch_s1": {
+      "path": "voice/endings/end_uprising_monarch.mp3",
+      "character": "narrator"
+    },
+    "endings/end_uprising_monarch": {
+      "path": "voice/endings/end_uprising_monarch.mp3",
+      "character": "narrator"
+    },
+    "endings/end_uprising_republic_s1": {
+      "path": "voice/endings/end_uprising_republic.mp3",
+      "character": "narrator"
+    },
+    "endings/end_uprising_republic": {
+      "path": "voice/endings/end_uprising_republic.mp3",
+      "character": "narrator"
+    },
+    "endings/end_purify_mercy_s1": {
+      "path": "voice/endings/end_purify_mercy.mp3",
+      "character": "narrator"
+    },
+    "endings/end_purify_mercy": {
+      "path": "voice/endings/end_purify_mercy.mp3",
+      "character": "narrator"
+    },
+    "endings/end_refusal_s1": {
+      "path": "voice/endings/end_refusal.mp3",
+      "character": "narrator"
+    },
+    "endings/end_refusal": {
+      "path": "voice/endings/end_refusal.mp3",
+      "character": "narrator"
+    },
+    "endings/end_regent_s1": {
+      "path": "voice/endings/end_regent.mp3",
+      "character": "narrator"
+    },
+    "endings/end_regent": {
+      "path": "voice/endings/end_regent.mp3",
+      "character": "narrator"
+    },
+    "endings/end_lonely_s1": {
+      "path": "voice/endings/end_lonely.mp3",
+      "character": "narrator"
+    },
+    "endings/end_lonely": {
+      "path": "voice/endings/end_lonely.mp3",
+      "character": "narrator"
+    },
+    "endings/end_defeat_s1": {
+      "path": "voice/endings/end_defeat.mp3",
+      "character": "narrator"
+    },
+    "endings/end_defeat": {
+      "path": "voice/endings/end_defeat.mp3",
+      "character": "narrator"
+    },
+    "events/e1_d1_s1": {
+      "path": "voice/events/e1_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "events/e1_d1_s2": {
+      "path": "voice/events/e1_d1_s2.mp3",
+      "character": "caravan_leader"
+    },
+    "events/e1_caravan_guard_s1": {
+      "path": "voice/events/e1_caravan_guard.mp3",
+      "character": "roland"
+    },
+    "events/e1_caravan_guard": {
+      "path": "voice/events/e1_caravan_guard.mp3",
+      "character": "roland"
+    },
+    "events/e1_caravan_tax_s1": {
+      "path": "voice/events/e1_caravan_tax.mp3",
+      "character": "roland"
+    },
+    "events/e1_caravan_tax": {
+      "path": "voice/events/e1_caravan_tax.mp3",
+      "character": "roland"
+    },
+    "events/e2_d1_s1": {
+      "path": "voice/events/e2_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "events/e2_plague_quarantine_s1": {
+      "path": "voice/events/e2_plague_quarantine.mp3",
+      "character": "roland"
+    },
+    "events/e2_plague_quarantine": {
+      "path": "voice/events/e2_plague_quarantine.mp3",
+      "character": "roland"
+    },
+    "events/e2_plague_ignore_s1": {
+      "path": "voice/events/e2_plague_ignore.mp3",
+      "character": "roland"
+    },
+    "events/e2_plague_ignore": {
+      "path": "voice/events/e2_plague_ignore.mp3",
+      "character": "roland"
+    },
+    "events/e3_d1_s1": {
+      "path": "voice/events/e3_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "events/e3_envoy_welcome_s1": {
+      "path": "voice/events/e3_envoy_welcome.mp3",
+      "character": "roland"
+    },
+    "events/e3_envoy_welcome": {
+      "path": "voice/events/e3_envoy_welcome.mp3",
+      "character": "roland"
+    },
+    "events/e3_envoy_insult_s1": {
+      "path": "voice/events/e3_envoy_insult.mp3",
+      "character": "roland"
+    },
+    "events/e3_envoy_insult": {
+      "path": "voice/events/e3_envoy_insult.mp3",
+      "character": "roland"
+    },
+    "events/e4_d1_s1": {
+      "path": "voice/events/e4_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "events/e4_volunteers_accept_s1": {
+      "path": "voice/events/e4_volunteers_accept.mp3",
+      "character": "roland"
+    },
+    "events/e4_volunteers_accept": {
+      "path": "voice/events/e4_volunteers_accept.mp3",
+      "character": "roland"
+    },
+    "events/e4_volunteers_pay_s1": {
+      "path": "voice/events/e4_volunteers_pay.mp3",
+      "character": "roland"
+    },
+    "events/e4_volunteers_pay": {
+      "path": "voice/events/e4_volunteers_pay.mp3",
+      "character": "roland"
+    },
+    "events/e5_d1_s1": {
+      "path": "voice/events/e5_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "events/e5_smith_forge_s1": {
+      "path": "voice/events/e5_smith_forge.mp3",
+      "character": "roland"
+    },
+    "events/e5_smith_forge": {
+      "path": "voice/events/e5_smith_forge.mp3",
+      "character": "roland"
+    },
+    "events/e5_smith_refuse_s1": {
+      "path": "voice/events/e5_smith_refuse.mp3",
+      "character": "roland"
+    },
+    "events/e5_smith_refuse": {
+      "path": "voice/events/e5_smith_refuse.mp3",
+      "character": "roland"
+    },
+    "events/e6_d1_s1": {
+      "path": "voice/events/e6_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "events/e6_d1_s2": {
+      "path": "voice/events/e6_d1_s2.mp3",
+      "character": "blind_prophet"
+    },
+    "events/e6_oracle_ask_s1": {
+      "path": "voice/events/e6_oracle_ask.mp3",
+      "character": "roland"
+    },
+    "events/e6_oracle_ask": {
+      "path": "voice/events/e6_oracle_ask.mp3",
+      "character": "roland"
+    },
+    "events/e6_oracle_dismiss_s1": {
+      "path": "voice/events/e6_oracle_dismiss.mp3",
+      "character": "roland"
+    },
+    "events/e6_oracle_dismiss": {
+      "path": "voice/events/e6_oracle_dismiss.mp3",
+      "character": "roland"
+    },
+    "events/e7_d1_s1": {
+      "path": "voice/events/e7_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "events/e7_locust_relief_s1": {
+      "path": "voice/events/e7_locust_relief.mp3",
+      "character": "roland"
+    },
+    "events/e7_locust_relief": {
+      "path": "voice/events/e7_locust_relief.mp3",
+      "character": "roland"
+    },
+    "events/e7_locust_ignore_s1": {
+      "path": "voice/events/e7_locust_ignore.mp3",
+      "character": "roland"
+    },
+    "events/e7_locust_ignore": {
+      "path": "voice/events/e7_locust_ignore.mp3",
+      "character": "roland"
+    },
+    "events/e8_d1_s1": {
+      "path": "voice/events/e8_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "events/e8_scout_recruit_s1": {
+      "path": "voice/events/e8_scout_recruit.mp3",
+      "character": "roland"
+    },
+    "events/e8_scout_recruit": {
+      "path": "voice/events/e8_scout_recruit.mp3",
+      "character": "roland"
+    },
+    "events/e8_scout_execute_s1": {
+      "path": "voice/events/e8_scout_execute.mp3",
+      "character": "roland"
+    },
+    "events/e8_scout_execute": {
+      "path": "voice/events/e8_scout_execute.mp3",
+      "character": "roland"
+    },
+    "events/e9_d1_s1": {
+      "path": "voice/events/e9_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "events/e9_cult_raid_s1": {
+      "path": "voice/events/e9_cult_raid.mp3",
+      "character": "roland"
+    },
+    "events/e9_cult_raid": {
+      "path": "voice/events/e9_cult_raid.mp3",
+      "character": "roland"
+    },
+    "events/e9_cult_ignore_s1": {
+      "path": "voice/events/e9_cult_ignore.mp3",
+      "character": "roland"
+    },
+    "events/e9_cult_ignore": {
+      "path": "voice/events/e9_cult_ignore.mp3",
+      "character": "roland"
+    },
+    "events/e10_d1_s1": {
+      "path": "voice/events/e10_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "events/e10_merchant_buy_s1": {
+      "path": "voice/events/e10_merchant_buy.mp3",
+      "character": "roland"
+    },
+    "events/e10_merchant_buy": {
+      "path": "voice/events/e10_merchant_buy.mp3",
+      "character": "roland"
+    },
+    "events/e10_merchant_pass_s1": {
+      "path": "voice/events/e10_merchant_pass.mp3",
+      "character": "roland"
+    },
+    "events/e10_merchant_pass": {
+      "path": "voice/events/e10_merchant_pass.mp3",
+      "character": "roland"
+    },
+    "events/e11_d1_s1": {
+      "path": "voice/events/e11_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "events/e11_d1_s2": {
+      "path": "voice/events/e11_d1_s2.mp3",
+      "character": "narrator"
+    },
+    "events/e11_d1_s3": {
+      "path": "voice/events/e11_d1_s3.mp3",
+      "character": "narrator"
+    },
+    "events/e11_glow_touch_s1": {
+      "path": "voice/events/e11_glow_touch.mp3",
+      "character": "roland"
+    },
+    "events/e11_glow_touch": {
+      "path": "voice/events/e11_glow_touch.mp3",
+      "character": "roland"
+    },
+    "events/e11_glow_seal_s1": {
+      "path": "voice/events/e11_glow_seal.mp3",
+      "character": "roland"
+    },
+    "events/e11_glow_seal": {
+      "path": "voice/events/e11_glow_seal.mp3",
+      "character": "roland"
+    },
+    "events/e11_glow_avoid_s1": {
+      "path": "voice/events/e11_glow_avoid.mp3",
+      "character": "roland"
+    },
+    "events/e11_glow_avoid": {
+      "path": "voice/events/e11_glow_avoid.mp3",
+      "character": "roland"
+    },
+    "events/e12_d1_s1": {
+      "path": "voice/events/e12_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "events/e12_d1_s2": {
+      "path": "voice/events/e12_d1_s2.mp3",
+      "character": "caravan_leader"
+    },
+    "events/e12_mist_explore_s1": {
+      "path": "voice/events/e12_mist_explore.mp3",
+      "character": "roland"
+    },
+    "events/e12_mist_explore": {
+      "path": "voice/events/e12_mist_explore.mp3",
+      "character": "roland"
+    },
+    "events/e12_mist_burn_s1": {
+      "path": "voice/events/e12_mist_burn.mp3",
+      "character": "roland"
+    },
+    "events/e12_mist_burn": {
+      "path": "voice/events/e12_mist_burn.mp3",
+      "character": "roland"
+    },
+    "events/e12_mist_record_s1": {
+      "path": "voice/events/e12_mist_record.mp3",
+      "character": "roland"
+    },
+    "events/e12_mist_record": {
+      "path": "voice/events/e12_mist_record.mp3",
+      "character": "roland"
+    },
+    "events/e13_d1_s1": {
+      "path": "voice/events/e13_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "events/e13_tomb_explore_s1": {
+      "path": "voice/events/e13_tomb_explore.mp3",
+      "character": "roland"
+    },
+    "events/e13_tomb_explore": {
+      "path": "voice/events/e13_tomb_explore.mp3",
+      "character": "roland"
+    },
+    "events/e13_tomb_seal_s1": {
+      "path": "voice/events/e13_tomb_seal.mp3",
+      "character": "roland"
+    },
+    "events/e13_tomb_seal": {
+      "path": "voice/events/e13_tomb_seal.mp3",
+      "character": "roland"
+    },
+    "events/e13_tomb_rob_s1": {
+      "path": "voice/events/e13_tomb_rob.mp3",
+      "character": "roland"
+    },
+    "events/e13_tomb_rob": {
+      "path": "voice/events/e13_tomb_rob.mp3",
+      "character": "roland"
+    },
+    "events/e14_d1_s1": {
+      "path": "voice/events/e14_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "events/e14_d1_s2": {
+      "path": "voice/events/e14_d1_s2.mp3",
+      "character": "narrator"
+    },
+    "events/e14_rift_listen_s1": {
+      "path": "voice/events/e14_rift_listen.mp3",
+      "character": "roland"
+    },
+    "events/e14_rift_listen": {
+      "path": "voice/events/e14_rift_listen.mp3",
+      "character": "roland"
+    },
+    "events/e14_rift_dismiss_s1": {
+      "path": "voice/events/e14_rift_dismiss.mp3",
+      "character": "roland"
+    },
+    "events/e14_rift_dismiss": {
+      "path": "voice/events/e14_rift_dismiss.mp3",
+      "character": "roland"
+    },
+    "events/e14_rift_jail_s1": {
+      "path": "voice/events/e14_rift_jail.mp3",
+      "character": "roland"
+    },
+    "events/e14_rift_jail": {
+      "path": "voice/events/e14_rift_jail.mp3",
+      "character": "roland"
+    },
+    "events/e15_d1_s1": {
+      "path": "voice/events/e15_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "events/e15_d1_s2": {
+      "path": "voice/events/e15_d1_s2.mp3",
+      "character": "narrator"
+    },
+    "events/e15_letter_public_s1": {
+      "path": "voice/events/e15_letter_public.mp3",
+      "character": "roland"
+    },
+    "events/e15_letter_public": {
+      "path": "voice/events/e15_letter_public.mp3",
+      "character": "roland"
+    },
+    "events/e15_letter_keep_s1": {
+      "path": "voice/events/e15_letter_keep.mp3",
+      "character": "roland"
+    },
+    "events/e15_letter_keep": {
+      "path": "voice/events/e15_letter_keep.mp3",
+      "character": "roland"
+    },
+    "events/e15_letter_burn_s1": {
+      "path": "voice/events/e15_letter_burn.mp3",
+      "character": "roland"
+    },
+    "events/e15_letter_burn": {
+      "path": "voice/events/e15_letter_burn.mp3",
+      "character": "roland"
+    },
+    "events/e16_d1_s1": {
+      "path": "voice/events/e16_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "events/e16_d1_s2": {
+      "path": "voice/events/e16_d1_s2.mp3",
+      "character": "emperor_soul"
+    },
+    "events/e16_dream_accept_s1": {
+      "path": "voice/events/e16_dream_accept.mp3",
+      "character": "roland"
+    },
+    "events/e16_dream_accept": {
+      "path": "voice/events/e16_dream_accept.mp3",
+      "character": "roland"
+    },
+    "events/e16_dream_refuse_s1": {
+      "path": "voice/events/e16_dream_refuse.mp3",
+      "character": "roland"
+    },
+    "events/e16_dream_refuse": {
+      "path": "voice/events/e16_dream_refuse.mp3",
+      "character": "roland"
+    },
+    "events/e16_dream_question_s1": {
+      "path": "voice/events/e16_dream_question.mp3",
+      "character": "roland"
+    },
+    "events/e16_dream_question": {
+      "path": "voice/events/e16_dream_question.mp3",
+      "character": "roland"
+    },
+    "events/e17_d1_s1": {
+      "path": "voice/events/e17_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "events/e17_d1_s2": {
+      "path": "voice/events/e17_d1_s2.mp3",
+      "character": "ezel"
+    },
+    "events/e17_oath_renew_s1": {
+      "path": "voice/events/e17_oath_renew.mp3",
+      "character": "roland"
+    },
+    "events/e17_oath_renew": {
+      "path": "voice/events/e17_oath_renew.mp3",
+      "character": "roland"
+    },
+    "events/e17_oath_modify_s1": {
+      "path": "voice/events/e17_oath_modify.mp3",
+      "character": "roland"
+    },
+    "events/e17_oath_modify": {
+      "path": "voice/events/e17_oath_modify.mp3",
+      "character": "roland"
+    },
+    "events/e17_oath_skip_s1": {
+      "path": "voice/events/e17_oath_skip.mp3",
+      "character": "roland"
+    },
+    "events/e17_oath_skip": {
+      "path": "voice/events/e17_oath_skip.mp3",
+      "character": "roland"
+    },
+    "events/e18_d1_s1": {
+      "path": "voice/events/e18_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "events/e18_solstice_grand_s1": {
+      "path": "voice/events/e18_solstice_grand.mp3",
+      "character": "roland"
+    },
+    "events/e18_solstice_grand": {
+      "path": "voice/events/e18_solstice_grand.mp3",
+      "character": "roland"
+    },
+    "events/e18_solstice_frugal_s1": {
+      "path": "voice/events/e18_solstice_frugal.mp3",
+      "character": "roland"
+    },
+    "events/e18_solstice_frugal": {
+      "path": "voice/events/e18_solstice_frugal.mp3",
+      "character": "roland"
+    },
+    "events/e18_solstice_shared_s1": {
+      "path": "voice/events/e18_solstice_shared.mp3",
+      "character": "roland"
+    },
+    "events/e18_solstice_shared": {
+      "path": "voice/events/e18_solstice_shared.mp3",
+      "character": "roland"
+    },
+    "events/e19_d1_s1": {
+      "path": "voice/events/e19_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "events/e19_d1_s2": {
+      "path": "voice/events/e19_d1_s2.mp3",
+      "character": "narrator"
+    },
+    "events/e19_flood_dike_s1": {
+      "path": "voice/events/e19_flood_dike.mp3",
+      "character": "roland"
+    },
+    "events/e19_flood_dike": {
+      "path": "voice/events/e19_flood_dike.mp3",
+      "character": "roland"
+    },
+    "events/e19_flood_divert_s1": {
+      "path": "voice/events/e19_flood_divert.mp3",
+      "character": "roland"
+    },
+    "events/e19_flood_divert": {
+      "path": "voice/events/e19_flood_divert.mp3",
+      "character": "roland"
+    },
+    "events/e19_flood_natural_s1": {
+      "path": "voice/events/e19_flood_natural.mp3",
+      "character": "roland"
+    },
+    "events/e19_flood_natural": {
+      "path": "voice/events/e19_flood_natural.mp3",
+      "character": "roland"
+    },
+    "events/e20_d1_s1": {
+      "path": "voice/events/e20_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "events/e20_missing_investigate_s1": {
+      "path": "voice/events/e20_missing_investigate.mp3",
+      "character": "roland"
+    },
+    "events/e20_missing_investigate": {
+      "path": "voice/events/e20_missing_investigate.mp3",
+      "character": "roland"
+    },
+    "events/e20_missing_ignore_s1": {
+      "path": "voice/events/e20_missing_ignore.mp3",
+      "character": "roland"
+    },
+    "events/e20_missing_ignore": {
+      "path": "voice/events/e20_missing_ignore.mp3",
+      "character": "roland"
+    },
+    "events/e20_missing_blame_s1": {
+      "path": "voice/events/e20_missing_blame.mp3",
+      "character": "roland"
+    },
+    "events/e20_missing_blame": {
+      "path": "voice/events/e20_missing_blame.mp3",
+      "character": "roland"
+    },
+    "events/e20b_d1_s1": {
+      "path": "voice/events/e20b_d1_s1.mp3",
+      "character": "narrator"
+    },
+    "events/e20b_d1_s2": {
+      "path": "voice/events/e20b_d1_s2.mp3",
+      "character": "narrator"
+    },
+    "events/e20b_reveal_war_s1": {
+      "path": "voice/events/e20b_reveal_war.mp3",
+      "character": "roland"
+    },
+    "events/e20b_reveal_war": {
+      "path": "voice/events/e20b_reveal_war.mp3",
+      "character": "roland"
+    },
+    "events/e20b_reveal_blackmail_s1": {
+      "path": "voice/events/e20b_reveal_blackmail.mp3",
+      "character": "roland"
+    },
+    "events/e20b_reveal_blackmail": {
+      "path": "voice/events/e20b_reveal_blackmail.mp3",
+      "character": "roland"
+    },
+    "events/e20b_reveal_alliance_s1": {
+      "path": "voice/events/e20b_reveal_alliance.mp3",
+      "character": "roland"
+    },
+    "events/e20b_reveal_alliance": {
+      "path": "voice/events/e20b_reveal_alliance.mp3",
+      "character": "roland"
+    }
+  },
+  "migrationReport": {
+    "preserved": [],
+    "textModified": [],
+    "added": [
+      "scenes/sc0_d1_s1",
+      "scenes/sc0_d1_s2",
+      "scenes/sc0_prologue_ready_s1 (compat: scenes/sc0_prologue_ready)",
+      "scenes/sc0_prologue_ready_s2",
+      "scenes/sc0_prologue_people_s1 (compat: scenes/sc0_prologue_people)",
+      "scenes/sc0_prologue_people_s2",
+      "scenes/sc0_prologue_lore_s1 (compat: scenes/sc0_prologue_lore)",
+      "scenes/sc0_prologue_lore_s2",
+      "scenes/sc1_d1_s1",
+      "scenes/sc1_d1_s2",
+      "scenes/sc1_d1_s3",
+      "scenes/sc1_act1_internal_s1 (compat: scenes/sc1_act1_internal)",
+      "scenes/sc1_act1_diplo_s1 (compat: scenes/sc1_act1_diplo)",
+      "scenes/sc1_act1_raid_s1 (compat: scenes/sc1_act1_raid)",
+      "scenes/sc1_act1_raid_s2",
+      "scenes/sct1_d1_s1",
+      "scenes/sct1_d1_s2",
+      "scenes/sct1_d1_s3",
+      "scenes/sct1_d1_s4",
+      "scenes/sct1_d1_s5",
+      "scenes/sct1_t1_resolve_s1 (compat: scenes/sct1_t1_resolve)",
+      "scenes/sct1_t1_doubt_s1 (compat: scenes/sct1_t1_doubt)",
+      "scenes/sct1_t1_pray_s1 (compat: scenes/sct1_t1_pray)",
+      "scenes/sct2_d1_s1",
+      "scenes/sct2_d1_s2",
+      "scenes/sct2_d1_s3",
+      "scenes/sct2_d1_s4",
+      "scenes/sct2_t2_lich_s1 (compat: scenes/sct2_t2_lich)",
+      "scenes/sct2_t2_dragon_s1 (compat: scenes/sct2_t2_dragon)",
+      "scenes/sct2_t2_regent_s1 (compat: scenes/sct2_t2_regent)",
+      "scenes/sct2_t2_regent_s2",
+      "scenes/sct2_t2_rest_s1 (compat: scenes/sct2_t2_rest)",
+      "scenes/sct3_d1_s1",
+      "scenes/sct3_d1_s2",
+      "scenes/sct3_d1_s3",
+      "scenes/sct3_d1_s4",
+      "scenes/sct3_t3_king_s1 (compat: scenes/sct3_t3_king)",
+      "scenes/sct3_t3_republic_s1 (compat: scenes/sct3_t3_republic)",
+      "scenes/sct3_t3_warning_s1 (compat: scenes/sct3_t3_warning)",
+      "scenes/scp1_d1_s1",
+      "scenes/scp1_d1_s2",
+      "scenes/scp1_d1_s3",
+      "scenes/scp1_d1_s4",
+      "scenes/scp1_d1_s5",
+      "scenes/scp1_p1_free_s1 (compat: scenes/scp1_p1_free)",
+      "scenes/scp1_p1_kill_s1 (compat: scenes/scp1_p1_kill)",
+      "scenes/scp1_p1_doubt_s1 (compat: scenes/scp1_p1_doubt)",
+      "scenes/scp2_d1_s1",
+      "scenes/scp2_d1_s2",
+      "scenes/scp2_d1_s3",
+      "scenes/scp2_d1_s4",
+      "scenes/scp2_p2_promise_s1 (compat: scenes/scp2_p2_promise)",
+      "scenes/scp2_p2_kill_s1 (compat: scenes/scp2_p2_kill)",
+      "scenes/scp2_p2_research_s1 (compat: scenes/scp2_p2_research)",
+      "scenes/scp3_d1_s1",
+      "scenes/scp3_d1_s2",
+      "scenes/scp3_d1_s3",
+      "scenes/scp3_d1_s4",
+      "scenes/scp3_d1_s5",
+      "scenes/scp3_p3_acknowledge_s1 (compat: scenes/scp3_p3_acknowledge)",
+      "scenes/scp3_p3_seal_s1 (compat: scenes/scp3_p3_seal)",
+      "scenes/scp3_p3_ask_origin_s1 (compat: scenes/scp3_p3_ask_origin)",
+      "scenes/scb1_d1_s1",
+      "scenes/scb1_boss_lich_parley_s1 (compat: scenes/scb1_boss_lich_parley)",
+      "scenes/scb1_boss_lich_fight_s1 (compat: scenes/scb1_boss_lich_fight)",
+      "scenes/scb2_d1_s1",
+      "scenes/scb2_boss_dragon_parley_s1 (compat: scenes/scb2_boss_dragon_parley)",
+      "scenes/scb2_boss_dragon_fight_s1 (compat: scenes/scb2_boss_dragon_fight)",
+      "scenes/scb3_d1_s1",
+      "scenes/scb3_boss_demon_parley_s1 (compat: scenes/scb3_boss_demon_parley)",
+      "scenes/scb3_boss_demon_fight_s1 (compat: scenes/scb3_boss_demon_fight)",
+      "scenes/sc2_d1_s1",
+      "scenes/sc2_soul_enter_s1 (compat: scenes/sc2_soul_enter)",
+      "scenes/sc2_soul_pray_s1 (compat: scenes/sc2_soul_pray)",
+      "scenes/sc3_d1_s1",
+      "scenes/sc3_d1_s2",
+      "scenes/sc3_d1_s3",
+      "scenes/sc3_d1_s4",
+      "scenes/sc3_d1_s5",
+      "scenes/sc3_d1_s6",
+      "scenes/sc3_emperor_fight_s1 (compat: scenes/sc3_emperor_fight)",
+      "scenes/sc3_emperor_resonate_s1 (compat: scenes/sc3_emperor_resonate)",
+      "scenes/sc3_emperor_pray_s1 (compat: scenes/sc3_emperor_pray)",
+      "scenes/sc3_emperor_regent_s1 (compat: scenes/sc3_emperor_regent)",
+      "scenes/sc3_emperor_refuse_s1 (compat: scenes/sc3_emperor_refuse)",
+      "scenes/sc35_d1_s1",
+      "scenes/sc35_d1_s2",
+      "scenes/sc4_d1_s1",
+      "scenes/sc4_soul_purify_s1 (compat: scenes/sc4_soul_purify)",
+      "scenes/sc4_soul_merge_s1 (compat: scenes/sc4_soul_merge)",
+      "scenes/sc5_d1_s1",
+      "scenes/sc5_d1_s2",
+      "scenes/sc5_reforge_castle_s1 (compat: scenes/sc5_reforge_castle)",
+      "scenes/sc5_reforge_field_s1 (compat: scenes/sc5_reforge_field)",
+      "scenes/sc6_d1_s1",
+      "scenes/sc7a_d1_s1",
+      "scenes/sc7a_unify_solo_s1 (compat: scenes/sc7a_unify_solo)",
+      "scenes/sc7a_unify_allied_s1 (compat: scenes/sc7a_unify_allied)",
+      "scenes/sc7b_d1_s1",
+      "scenes/sc7b_uprising_solo_s1 (compat: scenes/sc7b_uprising_solo)",
+      "scenes/sc7b_uprising_allied_s1 (compat: scenes/sc7b_uprising_allied)",
+      "endings/end_monarch_s1 (compat: endings/end_monarch)",
+      "endings/end_republic_s1 (compat: endings/end_republic)",
+      "endings/end_uprising_monarch_s1 (compat: endings/end_uprising_monarch)",
+      "endings/end_uprising_republic_s1 (compat: endings/end_uprising_republic)",
+      "endings/end_purify_mercy_s1 (compat: endings/end_purify_mercy)",
+      "endings/end_refusal_s1 (compat: endings/end_refusal)",
+      "endings/end_regent_s1 (compat: endings/end_regent)",
+      "endings/end_lonely_s1 (compat: endings/end_lonely)",
+      "endings/end_defeat_s1 (compat: endings/end_defeat)",
+      "events/e1_d1_s1",
+      "events/e1_d1_s2",
+      "events/e1_caravan_guard_s1 (compat: events/e1_caravan_guard)",
+      "events/e1_caravan_tax_s1 (compat: events/e1_caravan_tax)",
+      "events/e2_d1_s1",
+      "events/e2_plague_quarantine_s1 (compat: events/e2_plague_quarantine)",
+      "events/e2_plague_ignore_s1 (compat: events/e2_plague_ignore)",
+      "events/e3_d1_s1",
+      "events/e3_envoy_welcome_s1 (compat: events/e3_envoy_welcome)",
+      "events/e3_envoy_insult_s1 (compat: events/e3_envoy_insult)",
+      "events/e4_d1_s1",
+      "events/e4_volunteers_accept_s1 (compat: events/e4_volunteers_accept)",
+      "events/e4_volunteers_pay_s1 (compat: events/e4_volunteers_pay)",
+      "events/e5_d1_s1",
+      "events/e5_smith_forge_s1 (compat: events/e5_smith_forge)",
+      "events/e5_smith_refuse_s1 (compat: events/e5_smith_refuse)",
+      "events/e6_d1_s1",
+      "events/e6_d1_s2",
+      "events/e6_oracle_ask_s1 (compat: events/e6_oracle_ask)",
+      "events/e6_oracle_dismiss_s1 (compat: events/e6_oracle_dismiss)",
+      "events/e7_d1_s1",
+      "events/e7_locust_relief_s1 (compat: events/e7_locust_relief)",
+      "events/e7_locust_ignore_s1 (compat: events/e7_locust_ignore)",
+      "events/e8_d1_s1",
+      "events/e8_scout_recruit_s1 (compat: events/e8_scout_recruit)",
+      "events/e8_scout_execute_s1 (compat: events/e8_scout_execute)",
+      "events/e9_d1_s1",
+      "events/e9_cult_raid_s1 (compat: events/e9_cult_raid)",
+      "events/e9_cult_ignore_s1 (compat: events/e9_cult_ignore)",
+      "events/e10_d1_s1",
+      "events/e10_merchant_buy_s1 (compat: events/e10_merchant_buy)",
+      "events/e10_merchant_pass_s1 (compat: events/e10_merchant_pass)",
+      "events/e11_d1_s1",
+      "events/e11_d1_s2",
+      "events/e11_d1_s3",
+      "events/e11_glow_touch_s1 (compat: events/e11_glow_touch)",
+      "events/e11_glow_seal_s1 (compat: events/e11_glow_seal)",
+      "events/e11_glow_avoid_s1 (compat: events/e11_glow_avoid)",
+      "events/e12_d1_s1",
+      "events/e12_d1_s2",
+      "events/e12_mist_explore_s1 (compat: events/e12_mist_explore)",
+      "events/e12_mist_burn_s1 (compat: events/e12_mist_burn)",
+      "events/e12_mist_record_s1 (compat: events/e12_mist_record)",
+      "events/e13_d1_s1",
+      "events/e13_tomb_explore_s1 (compat: events/e13_tomb_explore)",
+      "events/e13_tomb_seal_s1 (compat: events/e13_tomb_seal)",
+      "events/e13_tomb_rob_s1 (compat: events/e13_tomb_rob)",
+      "events/e14_d1_s1",
+      "events/e14_d1_s2",
+      "events/e14_rift_listen_s1 (compat: events/e14_rift_listen)",
+      "events/e14_rift_dismiss_s1 (compat: events/e14_rift_dismiss)",
+      "events/e14_rift_jail_s1 (compat: events/e14_rift_jail)",
+      "events/e15_d1_s1",
+      "events/e15_d1_s2",
+      "events/e15_letter_public_s1 (compat: events/e15_letter_public)",
+      "events/e15_letter_keep_s1 (compat: events/e15_letter_keep)",
+      "events/e15_letter_burn_s1 (compat: events/e15_letter_burn)",
+      "events/e16_d1_s1",
+      "events/e16_d1_s2",
+      "events/e16_dream_accept_s1 (compat: events/e16_dream_accept)",
+      "events/e16_dream_refuse_s1 (compat: events/e16_dream_refuse)",
+      "events/e16_dream_question_s1 (compat: events/e16_dream_question)",
+      "events/e17_d1_s1",
+      "events/e17_d1_s2",
+      "events/e17_oath_renew_s1 (compat: events/e17_oath_renew)",
+      "events/e17_oath_modify_s1 (compat: events/e17_oath_modify)",
+      "events/e17_oath_skip_s1 (compat: events/e17_oath_skip)",
+      "events/e18_d1_s1",
+      "events/e18_solstice_grand_s1 (compat: events/e18_solstice_grand)",
+      "events/e18_solstice_frugal_s1 (compat: events/e18_solstice_frugal)",
+      "events/e18_solstice_shared_s1 (compat: events/e18_solstice_shared)",
+      "events/e19_d1_s1",
+      "events/e19_d1_s2",
+      "events/e19_flood_dike_s1 (compat: events/e19_flood_dike)",
+      "events/e19_flood_divert_s1 (compat: events/e19_flood_divert)",
+      "events/e19_flood_natural_s1 (compat: events/e19_flood_natural)",
+      "events/e20_d1_s1",
+      "events/e20_missing_investigate_s1 (compat: events/e20_missing_investigate)",
+      "events/e20_missing_ignore_s1 (compat: events/e20_missing_ignore)",
+      "events/e20_missing_blame_s1 (compat: events/e20_missing_blame)",
+      "events/e20b_d1_s1",
+      "events/e20b_d1_s2",
+      "events/e20b_reveal_war_s1 (compat: events/e20b_reveal_war)",
+      "events/e20b_reveal_blackmail_s1 (compat: events/e20b_reveal_blackmail)",
+      "events/e20b_reveal_alliance_s1 (compat: events/e20b_reveal_alliance)"
+    ],
+    "obsolete": [],
+    "aliasedForCompat": []
+  }
+}

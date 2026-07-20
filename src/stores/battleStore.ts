@@ -28,7 +28,7 @@ import {
   type TacticalContext
 } from '../game/ai/battle/tacticalContext'
 import { chooseBestHeroSkill, chooseMageSkillTarget } from '../game/ai/battle/skillEvaluation'
-import { bossSummonMinions, checkBossEnrage } from './battle/bossRules'
+import { bossSummonMinions, checkBossEnrage, summonRiftMinions } from './battle/bossRules'
 import { computeMovableBFS, createSiegeStructures, checkSiegeWinCondition, generateFieldObstacles } from './battle/battlefieldRules'
 import { makeBattleLog as makeLog } from './battle/battleLog'
 import { checkPlayerStalemate, checkStalemate } from './battle/turnRules'
@@ -51,6 +51,7 @@ interface HeroBattleData {
   critRate?: number
   critDamage?: number
   skills?: HeroSkill[]
+  troopAttackBonuses?: Record<string, number>
 }
 
 // ===== 战斗初始化配置（统一 initBattle 入参） =====
@@ -60,6 +61,10 @@ interface BattleInitConfig {
   playerHero?: HeroBattleData | null
   enemyHero?: HeroBattleData | null
   bossUnitTypes?: string[]
+  /** 剧情战前选择对 Boss 总生命的倍率。 */
+  bossHpMultiplier?: number
+  /** 剧情战前祈祷使 Boss 第一回合无法行动。 */
+  skipBossFirstTurn?: boolean
   // 战斗类型：默认 'field'
   battleType?: BattleType
   // 野战区域配色（field 时必填，默认 'grass'）
@@ -242,7 +247,7 @@ aiThinking: false,
       const y = totalSlots === 1
         ? Math.floor(GRID_HEIGHT / 2)
         : Math.floor(playerStartY + (index * (GRID_HEIGHT - 1 - playerStartY)) / (totalSlots - 1))
-      const unit = createBattleUnit(slot.unitType, slot.count, { x: 0, y }, 'player', playerHero?.level, playerHero?.skills)
+      const unit = createBattleUnit(slot.unitType, slot.count, { x: 0, y }, 'player', playerHero?.level, playerHero?.skills, playerHero?.troopAttackBonuses)
       playerUnits.push(unit)
     })
 
@@ -284,6 +289,10 @@ aiThinking: false,
       // 标记 Boss 单位
       if (bossUnitTypes && bossUnitTypes.includes(slot.unitType)) {
         unit.isBoss = true
+        const hpMultiplier = Math.max(0.5, Math.min(1, config.bossHpMultiplier || 1))
+        unit.maxHp = Math.max(1, Math.floor(unit.maxHp * hpMultiplier))
+        unit.currentHp = unit.maxHp
+        if (config.skipBossFirstTurn) unit.skipTurnUntil = 1
       }
       enemyUnits.push(unit)
     })
@@ -346,6 +355,10 @@ aiThinking: false,
 
   moveUnit: (unitId, position) => {
     const state = get()
+    // 回合归属校验：仅当前行动单位可移动。
+    // 否则玩家可选中其他友军“借”当前单位的 movableTiles 行动，一回合多动；
+    // 顺带拦截回合已推进后才触发的过期 AI 定时器行动。
+    if (state.turnOrder[state.currentTurnIndex] !== unitId) return
     const unit = state.units.find(u => u.id === unitId)
     // 已经移动过，或者已经攻击过（一旦攻击就不能再移动）则不能移动
     if (!unit || unit.hasMoved || unit.hasAttacked) return
@@ -365,6 +378,8 @@ aiThinking: false,
   attackUnit: (attackerId, targetId) => {
     const state = get()
     if (state.battlePhase !== 'combat') return  // 战斗已结束，拒绝操作
+    // 回合归属校验：仅当前行动单位可攻击（同 moveUnit）
+    if (state.turnOrder[state.currentTurnIndex] !== attackerId) return
     const attacker = state.units.find(u => u.id === attackerId)
     const target = state.units.find(u => u.id === targetId)
 
@@ -447,7 +462,7 @@ aiThinking: false,
     // 移除死亡单位
     newUnits = newUnits.filter(u => u.count > 0)
 
-    AudioManager.play('attack')
+    AudioManager.play(isCrit ? 'attackCritical' : 'attack')
 
     set({ units: newUnits, logs: newLogs.slice(-30) })
 
@@ -482,8 +497,17 @@ aiThinking: false,
       }
     }
 
-    // 攻击后单位本回合不能再行动（已攻击 + 已移动），自动结束本回合
-    setTimeout(() => get().endUnitTurn(), 400)
+    // 攻击后单位本回合不能再行动（已攻击 + 已移动），自动结束本回合。
+    // 中危 #2：保留当前回合归属快照，定时器触发前校验回合仍是攻击者本人。
+    // 否则玩家在 400ms 内点击"结束回合"会推进 currentTurnIndex，
+    // 等 400ms 定时器触发 endUnitTurn 时会再次推进，跳过下一单位行动。
+    const attackerSnapshot = attackerId
+    setTimeout(() => {
+      const s = get()
+      if (s.battlePhase !== 'combat') return
+      if (s.turnOrder[s.currentTurnIndex] !== attackerSnapshot) return
+      get().endUnitTurn()
+    }, 400)
   },
 
   // ===== 攻城战：攻击城墙/城门结构体 =====
@@ -491,6 +515,8 @@ aiThinking: false,
     const state = get()
     if (state.battlePhase !== 'combat') return
     if (state.battleType !== 'siege') return
+    // 回合归属校验：仅当前行动单位可攻击结构体（同 moveUnit）
+    if (state.turnOrder[state.currentTurnIndex] !== attackerId) return
     const attacker = state.units.find(u => u.id === attackerId)
     const structure = state.siegeStructures.find(s => s.id === structureId)
     if (!attacker || !structure || attacker.hasAttacked) return
@@ -502,7 +528,10 @@ aiThinking: false,
     if (dist > range) return
 
     // 伤害计算：扣除结构体防御值
-    let damage = Math.max(1, attacker.attack * attacker.count - (structure.defense || 0))
+    const rawDamage = attacker.attack * attacker.count - (structure.defense || 0)
+    // 原始伤害 ≤ 0 表示被防御完全抵消，游戏机制仍保底 1 伤害，但反馈为"擦边未破防"
+    const grazed = rawDamage <= 0
+    let damage = Math.max(1, rawDamage)
     // 攻城类单位（range=5）对结构体伤害 ×2
     if (!attacker.isHero && getAttackRangeClass(attacker.unitType) === 'siege') {
       damage = Math.floor(damage * 2)
@@ -520,7 +549,7 @@ aiThinking: false,
     const structName = structure.type === 'gate' ? '城门' : '城墙'
     const newLogs = [...state.logs]
     newLogs.push(makeLog(
-      `${attackerName} 攻击 ${structName}，造成 ${damage} 伤害${newlyDestroyed ? '并将其攻破！' : ''}`,
+      `${attackerName} 攻击 ${structName}，${grazed ? '勉强擦边，仅造成' : '造成'} ${damage} 伤害${newlyDestroyed ? '并将其攻破！' : ''}`,
       attacker.side
     ))
 
@@ -529,7 +558,7 @@ aiThinking: false,
       u.id === attackerId ? { ...u, hasAttacked: true, hasMoved: true } : u
     )
 
-    AudioManager.play('attack')
+    AudioManager.play(grazed ? 'battleMiss' : 'attack')
     set({ units: newUnits, siegeStructures: updatedStructures, logs: newLogs.slice(-30) })
 
     // 检查攻城胜负
@@ -537,8 +566,14 @@ aiThinking: false,
     if (siegeResult === 'attacker_win') { get().endBattle('victory'); return }
     if (siegeResult === 'defender_win') { get().endBattle('defeat'); return }
 
-    // 重新计算行动范围（结构体状态变化影响可通行性）
+    // 重新计算行动范围（结构体状态变化影响可通行性）。
+    // 中危 #2：与 attackUnit 同理，定时器触发前校验回合仍是攻击者本人，
+    // 避免与"结束回合"按钮竞争推进 currentTurnIndex。
+    const attackerSnapshot = attackerId
     setTimeout(() => {
+      const s = get()
+      if (s.battlePhase !== 'combat') return
+      if (s.turnOrder[s.currentTurnIndex] !== attackerSnapshot) return
       get().computeRangeForCurrent()
       get().endUnitTurn()
     }, 400)
@@ -548,6 +583,8 @@ aiThinking: false,
 castSkill: (casterId, targetId) => {
 const state = get()
 if (state.battlePhase !== 'combat') return  // 战斗已结束，拒绝操作
+    // 回合归属校验：仅当前行动单位可施法（同 moveUnit）
+    if (state.turnOrder[state.currentTurnIndex] !== casterId) return
 const caster = state.units.find(u => u.id === casterId)
     const target = state.units.find(u => u.id === targetId)
     if (!caster || !target || caster.hasAttacked) return
@@ -636,8 +673,15 @@ const caster = state.units.find(u => u.id === casterId)
       }
     }
 
-    // 施法后单位本回合不能再行动，自动结束
-    setTimeout(() => get().endUnitTurn(), 400)
+    // 施法后单位本回合不能再行动，自动结束。
+    // 中危 #2：与 attackUnit 同理，校验回合归属避免与"结束回合"按钮竞争。
+    const casterSnapshot = casterId
+    setTimeout(() => {
+      const s = get()
+      if (s.battlePhase !== 'combat') return
+      if (s.turnOrder[s.currentTurnIndex] !== casterSnapshot) return
+      get().endUnitTurn()
+    }, 400)
   },
 
   ...createSkillActions(set, get),
@@ -650,6 +694,13 @@ const caster = state.units.find(u => u.id === casterId)
   attemptRetreat: () => {
     const state = get()
     if (state.battlePhase !== 'combat') return
+    // 中危 #1：撤退只能在玩家回合触发。AI 思考中 / 敌方回合中调用撤退会与
+    // maybeRunEnemyAI 的 700ms 定时器竞争，导致 endPlayerTurn 与 AI 的
+    // endUnitTurn 同时推进 currentTurnIndex，跳过敌方单位行动。
+    if (state.aiThinking) return
+    const currentId = state.turnOrder[state.currentTurnIndex]
+    const currentUnit = state.units.find(u => u.id === currentId)
+    if (!currentUnit || currentUnit.side !== 'player') return
 
     // 找到玩家英雄单位（撤退以英雄为锚点）
     const playerHero = state.units.find(u => u.side === 'player' && u.isHero && u.currentHp > 0)
@@ -928,13 +979,24 @@ const caster = state.units.find(u => u.id === casterId)
     let newTurnOrder = state.turnOrder
     const newLogs = [...state.logs]
     if (wrapped) {
-      const summonResult = bossSummonMinions(newUnits, newTurn)
+      const summonBlocked = [
+        ...state.obstacles.map(obstacle => obstacle.position),
+        ...state.siegeStructures.filter(structure => !structure.destroyed).map(structure => structure.position)
+      ]
+      const summonResult = bossSummonMinions(newUnits, newTurn, summonBlocked)
       if (summonResult.summoned && summonResult.logMsg) {
         newUnits = summonResult.units
         // 将召唤的小怪加入行动顺序末尾
         const summonedId = newUnits[newUnits.length - 1].id
         newTurnOrder = [...newTurnOrder, summonedId]
         newLogs.push(makeLog(summonResult.logMsg, 'enemy'))
+      }
+
+      const riftResult = summonRiftMinions(newUnits, newTurn, summonBlocked)
+      if (riftResult.summonedId && riftResult.logMsg) {
+        newUnits = riftResult.units
+        newTurnOrder = [...newTurnOrder, riftResult.summonedId]
+        newLogs.push(makeLog(riftResult.logMsg, 'system'))
       }
 
       // ===== 主动技能 CD 递减：每完成一轮（所有单位各行动一次）所有英雄主动技能 CD -1 =====
@@ -1047,6 +1109,11 @@ const caster = state.units.find(u => u.id === casterId)
     const currentId = state.turnOrder[state.currentTurnIndex]
     const unit = state.units.find(u => u.id === currentId)
     if (!unit) return
+    if (unit.skipTurnUntil && state.currentTurn <= unit.skipTurnUntil) {
+      set(current => ({ logs: [...current.logs, makeLog(`${UNIT_CONFIGS[unit.unitType]?.name || unit.unitType} 受剧情影响，本回合无法行动。`, 'system')].slice(-30) }))
+      get().endUnitTurn()
+      return
+    }
     // 敌方单位始终自动行动；玩家单位仅在自动战斗模式下自动行动
     if (unit.side === 'enemy') {
       set({ aiThinking: true })
@@ -1128,6 +1195,20 @@ function runAutoAction(unitId: string) {
   }
   const unit = state.units.find(u => u.id === unitId)
   if (!unit) {
+    useBattleStore.setState({ aiThinking: false })
+    return
+  }
+  // 中危 #3：玩家单位自动行动前复查 autoBattle 标志。
+  // maybeRunEnemyAI 在 700ms 前调度了本函数；这段时间内用户可能已关闭自动战斗。
+  // 不复查会导致关闭后的瞬间玩家单位仍被 AI 接管一回合，回合状态机错乱。
+  if (unit.side === 'player' && !state.autoBattle) {
+    useBattleStore.setState({ aiThinking: false })
+    return
+  }
+  // 中危 #2：玩家单位自动行动前校验回合仍是本单位。
+  // 700ms 内若用户已点击"结束回合"或手动行动，turnOrder[currentTurnIndex] 已变。
+  const currentId = state.turnOrder[state.currentTurnIndex]
+  if (currentId !== unitId) {
     useBattleStore.setState({ aiThinking: false })
     return
   }

@@ -11,7 +11,8 @@ interface NeutralTribePanelProps {
 }
 
 export function NeutralTribePanel({ entity, heroId, onAttack, onClose }: NeutralTribePanelProps) {
-  const { heroes } = useGameStore()
+  // 中危 #11：细粒度 selector 替代全量订阅，避免任意状态变化都触发部落面板重渲染。
+  const heroes = useGameStore(s => s.heroes)
   const bribeTribe = useGameStore(s => s.bribeTribe)
   const upgradeVassal = useGameStore(s => s.upgradeVassal)
   const hero = heroes.find(h => h.id === heroId)

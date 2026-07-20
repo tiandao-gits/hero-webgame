@@ -13,10 +13,17 @@ interface MapEntityInfoProps {
 }
 
 export function MapEntityInfo({ entity, entityType, heroId, onConfirm, onClose }: MapEntityInfoProps) {
-  const { heroes, castles } = useGameStore()
+  // 中危 #11：细粒度 selector 替代全量订阅，避免任意状态变化都触发弹窗重渲染。
+  const heroes = useGameStore(s => s.heroes)
+  const castles = useGameStore(s => s.castles)
   const hero = heroes.find(h => h.id === heroId)
 
   if (!hero) return null
+
+  // 低危 #4：地图实体信息弹窗存快照（props.entity 是父组件 state 的引用），
+  // 但父组件 GameMap 在 entity 消失后才会关闭弹窗；这里多一层保险——
+  // 若是 enemyCastle 类型但 castles 里已不存在该城堡，禁用"前去攻击"按钮。
+  const castleStillExists = entityType !== 'enemyCastle' || castles.some(c => c.id === (entity as any).id)
 
   const myPower = calculateHeroPower(hero)
   let title = ''
@@ -159,7 +166,9 @@ export function MapEntityInfo({ entity, entityType, heroId, onConfirm, onClose }
         <div className="px-3 py-2 border-t border-medieval-gold/30 flex gap-2">
           <button
             onClick={onConfirm}
-            className="medieval-button flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs"
+            // 低危 #4：城堡已被攻陷/移除时禁用"前去攻击"，避免基于过期快照发起到不存在的目标的战斗。
+            disabled={!castleStillExists}
+            className="medieval-button flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {confirmIcon}
             {confirmText}

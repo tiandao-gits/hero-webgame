@@ -1,5 +1,5 @@
 import { UNIT_CONFIGS } from '../../game/config/units'
-import { calculateArmyPower, calculateHeroSelfPower } from '../../game/utils/gameRules'
+import { calculateArmyPower, calculateHeroSelfPower, calculateUnitPower } from '../../game/utils/gameRules'
 import { Castle, GameState, Hero, MapEntity } from '../../types/game'
 
 export function calculateHeroPower(hero: Hero): number {
@@ -7,9 +7,8 @@ export function calculateHeroPower(hero: Hero): number {
 }
 
 export function calculateMonsterPower(unitType: string, count: number): number {
-  const config = UNIT_CONFIGS[unitType]
-  if (!config) return count * 10
-  return (config.hp + config.attack * 2 + config.defense * 2 + config.speed) * count
+  if (!UNIT_CONFIGS[unitType]) return count * 10
+  return calculateUnitPower(unitType) * count
 }
 
 export function calculateMapEntityPower(entity: MapEntity): number {

@@ -89,7 +89,15 @@ function buildMission(faction: { id: string; name: string }, index: number): Dip
 }
 
 export function DiplomacyPanel({ onClose }: DiplomacyPanelProps) {
-  const { factions, resources, spendResources, updateFactionRelation, advanceMissionProgress, declareWar, makePeace, formAlliance } = useGameStore()
+  // 中危 #11：细粒度 selector 替代全量订阅，避免任意状态变化都触发整个外交面板重渲染。
+  const factions = useGameStore(s => s.factions)
+  const resources = useGameStore(s => s.resources)
+  const spendResources = useGameStore(s => s.spendResources)
+  const updateFactionRelation = useGameStore(s => s.updateFactionRelation)
+  const advanceMissionProgress = useGameStore(s => s.advanceMissionProgress)
+  const declareWar = useGameStore(s => s.declareWar)
+  const makePeace = useGameStore(s => s.makePeace)
+  const formAlliance = useGameStore(s => s.formAlliance)
   // ★ 订阅 heroes / castles：战力实时计算需要，保证外交面板显示的战力随战场变化即时更新
   const heroes = useGameStore(s => s.heroes)
   const castles = useGameStore(s => s.castles)
@@ -144,13 +152,13 @@ export function DiplomacyPanel({ onClose }: DiplomacyPanelProps) {
 
     if (!canAfford(GIFT_COST, resources)) {
       ui.toast.error('金币不足，无法送礼')
-      addLog(faction.name, 'gift', 'fail', `你试图向 ${faction.name} 送礼，但金币不足（需 1000 金币）`)
+      addLog(faction.name, 'gift', 'fail', `你试图向 ${faction.name} 送礼，但金币不足（需 ${GIFT_COST.gold} 金币）`)
       return
     }
 
     ui.confirm(
       '确认送礼',
-      `将向 ${faction.name} 赠送 1000 金币，以提升 10 点友好度。\n\n当前金币: ${resources.gold}`,
+      `将向 ${faction.name} 赠送 ${GIFT_COST.gold} 金币，以提升 10 点友好度。\n\n当前金币: ${resources.gold}`,
       () => {
         if (!spendResources(GIFT_COST)) {
           ui.toast.error('送礼失败：金币不足')

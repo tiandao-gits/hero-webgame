@@ -189,14 +189,18 @@ export function createHeroActions(set: GameStoreSet, get: GameStoreGet): Pick<Ga
     
       const skillConfig = SKILL_CONFIGS[skillId]
       if (!skillConfig) return
-    
-      const skillPointCost = skillConfig.skillPointCost
-      if ((hero.skillPoints || 0) < skillPointCost) {
-        ui.toast.error(`技能点不足：${skillConfig.name} 需要 ${skillPointCost} 点`)
+      if (skillConfig.implemented === false) {
+        ui.toast.info(`${skillConfig.name} 的玩法效果尚未开放，当前不能消耗技能点学习`)
         return
       }
     
       const existingSkill = hero.skills.find(s => s.id === skillId)
+      const dreamPenalty = !existingSkill && state.storyFlags.next_skill_cost_penalty ? 1 : 0
+      const skillPointCost = skillConfig.skillPointCost + dreamPenalty
+      if ((hero.skillPoints || 0) < skillPointCost) {
+        ui.toast.error(`技能点不足：${skillConfig.name} 需要 ${skillPointCost} 点`)
+        return
+      }
     
       // 如果技能已存在，检查是否可以升级
       if (existingSkill) {
@@ -217,7 +221,12 @@ export function createHeroActions(set: GameStoreSet, get: GameStoreGet): Pick<Ga
           skillPoints: hero.skillPoints - skillPointCost,
           skills: [...hero.skills, { id: skillId, level: 1 }]
         }
-        set({ heroes: state.heroes.map(h => h.id === heroId ? updatedHero : h) })
+        set({
+          heroes: state.heroes.map(h => h.id === heroId ? updatedHero : h),
+          storyFlags: dreamPenalty
+            ? { ...state.storyFlags, next_skill_cost_penalty: false }
+            : state.storyFlags
+        })
         ui.toast.success(`学习了新技能：${skillConfig.name}`)
       }
     },

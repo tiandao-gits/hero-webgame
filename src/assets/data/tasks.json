@@ -1,7 +1,7 @@
 {
-  "$schema": "tasks.v1",
-  "description": "任务树数据 - 对应 docs/quest-design-report.md §4 任务系统架构",
-  "version": "1.0.0",
+  "$schema": "tasks.v2",
+  "description": "任务树数据 - 对应 docs/quest-design-report.md §4 任务系统架构（已合并 side-quests）",
+  "version": "2.0.0",
   "taskSchemaFields": {
     "id": "任务唯一 ID",
     "type": "main / side / boss / transition",
@@ -25,13 +25,22 @@
       "description": "让罗兰从狮鹫城堡出发，探索主地图并收集至少3个资源点",
       "prerequisites": [],
       "objectives": [
-        { "type": "collect", "targetId": "resource_point", "required": 3 }
+        {
+          "type": "collect",
+          "targetId": "resource_point",
+          "required": 3
+        }
       ],
-      "unlocks": ["task_5"],
+      "unlocks": [
+        "task_5"
+      ],
       "storyFlags": {},
       "failable": false,
       "reward": "1000金币，5宝石",
-      "rewardData": { "gold": 1000, "gems": 5 }
+      "rewardData": {
+        "gold": 1000,
+        "gems": 5
+      }
     },
     {
       "id": "task_2",
@@ -41,13 +50,22 @@
       "description": "清剿狮鹫领边境的5个怪物营地，为城堡打开安全通道",
       "prerequisites": [],
       "objectives": [
-        { "type": "kill", "targetId": "monster_camp", "required": 5 }
+        {
+          "type": "kill",
+          "targetId": "monster_camp",
+          "required": 5
+        }
       ],
-      "unlocks": ["task_5"],
+      "unlocks": [
+        "task_5"
+      ],
       "storyFlags": {},
       "failable": false,
       "reward": "经验值+500，500金币",
-      "rewardData": { "gold": 500, "exp": 500 }
+      "rewardData": {
+        "gold": 500,
+        "exp": 500
+      }
     },
     {
       "id": "task_3",
@@ -57,13 +75,22 @@
       "description": "在暗影王国或亡灵军团中选择一方，通过外交达成同盟协议（非简单停战）",
       "prerequisites": [],
       "objectives": [
-        { "type": "alliance", "targetId": "any_faction", "required": 1 }
+        {
+          "type": "alliance",
+          "targetId": "any_faction",
+          "required": 1
+        }
       ],
-      "unlocks": ["Q_tribute"],
+      "unlocks": [
+        "Q_tribute"
+      ],
       "storyFlags": {},
       "failable": false,
       "reward": "500金币，3宝石",
-      "rewardData": { "gold": 500, "gems": 3 }
+      "rewardData": {
+        "gold": 500,
+        "gems": 3
+      }
     },
     {
       "id": "task_4",
@@ -71,15 +98,27 @@
       "act": "act2",
       "title": "挑战Boss",
       "description": "找到并击败地图上的任意一个终极Boss",
-      "prerequisites": ["task_1", "task_2"],
-      "objectives": [
-        { "type": "kill", "targetId": "any_boss", "required": 1 }
+      "prerequisites": [
+        "task_1",
+        "task_2"
       ],
-      "unlocks": ["task_collect_shards"],
+      "objectives": [
+        {
+          "type": "kill",
+          "targetId": "any_boss",
+          "required": 1
+        }
+      ],
+      "unlocks": [
+        "task_collect_shards"
+      ],
       "storyFlags": {},
       "failable": false,
       "reward": "3000金币，5宝石",
-      "rewardData": { "gold": 3000, "gems": 5 }
+      "rewardData": {
+        "gold": 3000,
+        "gems": 5
+      }
     },
     {
       "id": "task_5",
@@ -87,20 +126,54 @@
       "act": "act3",
       "title": "帝王之剑（主线）",
       "description": "击败地图上三大终极Boss（赤焰龙皇、巫妖之王、深渊魔王），获得三道本源碎片，进入魂渊收复帝王魂魄，重铸帝王之剑",
-      "prerequisites": ["task_1", "task_2"],
-      "objectives": [
-        { "type": "kill", "targetId": "boss_lich", "required": 1 },
-        { "type": "kill", "targetId": "boss_dragon", "required": 1 },
-        { "type": "kill", "targetId": "boss_demon", "required": 1 },
-        { "type": "reach", "targetId": "dungeon_3", "required": 1 },
-        { "type": "kill", "targetId": "BossEmperorSoul", "required": 1 },
-        { "type": "reforge", "targetId": "emperor_sword", "required": 1 }
+      "prerequisites": [
+        "task_1",
+        "task_2"
       ],
-      "unlocks": ["story_unify", "story_uprising"],
-      "storyFlags": { "setOnComplete": "swordReforged" },
+      "objectives": [
+        {
+          "type": "kill",
+          "targetId": "boss_lich",
+          "required": 1
+        },
+        {
+          "type": "kill",
+          "targetId": "boss_dragon",
+          "required": 1
+        },
+        {
+          "type": "kill",
+          "targetId": "boss_demon",
+          "required": 1
+        },
+        {
+          "type": "reach",
+          "targetId": "dungeon_3",
+          "required": 1
+        },
+        {
+          "type": "kill",
+          "targetId": "BossEmperorSoul",
+          "required": 1
+        },
+        {
+          "type": "reforge",
+          "targetId": "emperor_sword",
+          "required": 1
+        }
+      ],
+      "unlocks": [
+        "story_unify",
+        "story_uprising"
+      ],
+      "storyFlags": {
+        "setOnComplete": "swordReforged"
+      },
       "failable": false,
       "reward": "神器：帝王之剑",
-      "rewardData": { "gold": 5000 }
+      "rewardData": {
+        "gold": 5000
+      }
     },
     {
       "id": "task_collect_shards",
@@ -108,13 +181,29 @@
       "act": "act2",
       "title": "收集本源碎片",
       "description": "击败三大 Boss 收集寒霜/炎核/深渊之核三道本源碎片",
-      "prerequisites": ["task_4"],
-      "objectives": [
-        { "type": "collect", "targetId": "iceShard", "required": 1 },
-        { "type": "collect", "targetId": "fireShard", "required": 1 },
-        { "type": "collect", "targetId": "abyssShard", "required": 1 }
+      "prerequisites": [
+        "task_4"
       ],
-      "unlocks": ["story_soul_abyss"],
+      "objectives": [
+        {
+          "type": "collect",
+          "targetId": "iceShard",
+          "required": 1
+        },
+        {
+          "type": "collect",
+          "targetId": "fireShard",
+          "required": 1
+        },
+        {
+          "type": "collect",
+          "targetId": "abyssShard",
+          "required": 1
+        }
+      ],
+      "unlocks": [
+        "story_soul_abyss"
+      ],
       "storyFlags": {},
       "failable": false,
       "reward": "开启魂渊之门",
@@ -126,12 +215,20 @@
       "act": "act4",
       "title": "统一大陆",
       "description": "击败所有剩余敌对势力，或与所有中立部落建立朝贡关系",
-      "prerequisites": ["task_5"],
+      "prerequisites": [
+        "task_5"
+      ],
       "objectives": [
-        { "type": "defeatOrAlliance", "targetId": "all_factions", "required": "all" }
+        {
+          "type": "defeatOrAlliance",
+          "targetId": "all_factions",
+          "required": "all"
+        }
       ],
       "unlocks": [],
-      "storyFlags": { "setOnComplete": "unify_completed" },
+      "storyFlags": {
+        "setOnComplete": "unify_completed"
+      },
       "failable": false,
       "reward": "走向 end_monarch 或 end_republic",
       "rewardData": {}
@@ -142,12 +239,21 @@
       "act": "act4",
       "title": "联邦之约",
       "description": "与所有同盟国共签联邦契约",
-      "prerequisites": ["task_5", "Q_federation_pact"],
+      "prerequisites": [
+        "task_5",
+        "Q_federation_pact"
+      ],
       "objectives": [
-        { "type": "sign", "targetId": "all_allies", "required": "all" }
+        {
+          "type": "sign",
+          "targetId": "all_allies",
+          "required": "all"
+        }
       ],
       "unlocks": [],
-      "storyFlags": { "setOnComplete": "federation_completed" },
+      "storyFlags": {
+        "setOnComplete": "federation_completed"
+      },
       "failable": false,
       "reward": "走向 end_republic",
       "rewardData": {}
@@ -158,21 +264,43 @@
       "act": "act4",
       "title": "异军突起",
       "description": "击退南方海外异界军团（战力约玩家 130%）",
-      "prerequisites": ["task_5"],
+      "prerequisites": [
+        "task_5"
+      ],
       "objectives": [
-        { "type": "defeat", "targetId": "foreign_faction", "required": 1 }
+        {
+          "type": "defeat",
+          "targetId": "foreign_faction",
+          "required": 1
+        }
       ],
       "unlocks": [],
-      "storyFlags": { "setOnComplete": "uprising_completed" },
+      "storyFlags": {
+        "setOnComplete": "uprising_completed"
+      },
       "failable": false,
       "reward": "走向 end_uprising_monarch 或 end_uprising_republic",
       "rewardData": {}
     }
   ],
   "taskTree": {
-    "act1": ["task_1", "task_2", "task_3"],
-    "act2": ["task_4", "task_collect_shards"],
-    "act3": ["task_5"],
-    "act4": ["unify_conquest", "unify_federation", "uprising_defense"]
-  }
+    "act1": [
+      "task_1",
+      "task_2",
+      "task_3"
+    ],
+    "act2": [
+      "task_4",
+      "task_collect_shards"
+    ],
+    "act3": [
+      "task_5"
+    ],
+    "act4": [
+      "unify_conquest",
+      "unify_federation",
+      "uprising_defense"
+    ]
+  },
+  "source": "docs/story-script.md + docs/quest-design-report.md §4"
 }

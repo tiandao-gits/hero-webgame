@@ -2,11 +2,13 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <!-- 工程化修复：原引用 /vite.svg 但仓库无 public/ 目录导致 404。
+         改为内联 SVG data URI（中世纪金色皇冠 + 深色底），无额外网络请求。 -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%232D1B0E'/%3E%3Cpath d='M6 22 L6 10 L12 16 L16 8 L20 16 L26 10 L26 22 Z' fill='%23C4973B' stroke='%238B6F1F' stroke-width='1'/%3E%3Crect x='6' y='22' width='20' height='4' fill='%23C4973B'/%3E%3C/svg%3E" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- 工程化修复：移除 Google Fonts 外链（fonts.googleapis.com 在国内网络下加载不稳定，拖慢首屏）。
+         字体回退到 tailwind.config.js 中已声明的系统 serif 字体栈。
+         若后续需要更精确的中世纪字体观感，应自托管 .woff2 文件并在 CSS 中声明 @font-face。 -->
     <title>英雄无敌 - 网页版</title>
   </head>
   <body>

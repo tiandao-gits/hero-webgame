@@ -153,7 +153,8 @@ export const BUILDING_CONFIGS: Record<string, BuildingConfig> = {
       food: 0
     }),
     production: (level) => ({
-      gold: 350 * Math.pow(2, level - 1)
+      // 平滑边际收益，避免 Lv.5 指数产出在两回合内回本并摧毁中后期金流。
+      gold: [0, 350, 700, 1200, 1900, 2800][level] || 2800
     }),
     buildTurns: (level) => level === 1 ? 1 : level + 1,
     icon: '🏪',

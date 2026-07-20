@@ -10,7 +10,10 @@ interface ArmyTransferPanelProps {
 }
 
 export function ArmyTransferPanel({ heroId, castleId, onClose }: ArmyTransferPanelProps) {
-  const { heroes, castles, transferUnits } = useGameStore()
+  // 中危 #11：细粒度 selector 替代全量订阅，避免任意状态变化都触发调度面板重渲染。
+  const heroes = useGameStore(s => s.heroes)
+  const castles = useGameStore(s => s.castles)
+  const transferUnits = useGameStore(s => s.transferUnits)
   // 当前选中的兵种 + 操作模式
   const [selectedUnit, setSelectedUnit] = useState<string | null>(null)
   // 操作方向：'toCastle' 或 'toHero'

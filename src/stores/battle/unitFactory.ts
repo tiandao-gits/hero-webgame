@@ -18,7 +18,8 @@ export function createBattleUnit(
   position: Position,
   side: 'player' | 'enemy',
   heroLevel?: number,
-  heroSkills?: HeroSkill[]
+  heroSkills?: HeroSkill[],
+  troopAttackBonuses?: Record<string, number>
 ): BattleUnit {
   const config = UNIT_CONFIGS[unitType] || UNIT_CONFIGS.Goblin
   let attack = config.attack
@@ -27,11 +28,16 @@ export function createBattleUnit(
     const bonus = computeHeroTroopBonus(heroLevel, heroSkills)
     attack = Math.round(attack * bonus.atkMult)
     defense = Math.round(defense * bonus.defMult)
+    if (['Cavalier', 'Griffin', 'Angel'].includes(unitType)) {
+      attack += troopAttackBonuses?.knights || 0
+    }
   }
+  const riftMana = unitType === 'RiftMage' ? 40 : undefined
   return {
     id: `${side}_${unitType}_${Math.random().toString(36).slice(2, 7)}`,
     unitType, count, currentHp: config.hp * count, maxHp: config.hp * count,
-    attack, defense, speed: config.speed, position, side, hasMoved: false, hasAttacked: false
+    attack, defense, speed: config.speed, position, side, hasMoved: false, hasAttacked: false,
+    mana: riftMana, maxMana: riftMana, summonsUsed: unitType === 'RiftMage' ? 0 : undefined
   }
 }
 

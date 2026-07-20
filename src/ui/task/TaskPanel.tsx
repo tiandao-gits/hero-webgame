@@ -1,30 +1,36 @@
 import { X, Scroll, CheckCircle, Circle, Gift } from 'lucide-react'
 import { useGameStore } from '../../stores/gameStore'
+import { useShallow } from 'zustand/react/shallow'
+import { getTaskProgressText } from '../../game/story/taskRules'
 
 interface TaskPanelProps {
   onClose: () => void
 }
 
 export function TaskPanel({ onClose }: TaskPanelProps) {
-  const { tasks, claimedTaskIds, claimTaskReward, monstersKilled, resourcesCollected, killedBosses, hasEmperorSword } = useGameStore()
-
-  // 任务进度提示
-  const getProgressText = (taskId: string): string => {
-    switch (taskId) {
-      case 'task_1':
-        return `进度：${Math.min(resourcesCollected, 3)} / 3 资源点`
-      case 'task_2':
-        return `进度：${Math.min(monstersKilled, 5)} / 5 怪物营地`
-      case 'task_3':
-        return '与敌对势力达成停战即可完成'
-      case 'task_4':
-        return `进度：${Math.min(killedBosses.length, 1)} / 1 Boss`
-      case 'task_5':
-        return `进度：${Math.min(killedBosses.length, 3)} / 3 Boss${hasEmperorSword ? '（已获得帝王之剑）' : ''}`
-      default:
-        return ''
-    }
-  }
+  // 中危 #11：原 `const state = useGameStore()` 订阅整个 store，
+  // 任何字段（包括 aiTurnActive / mapOffset 等 UI 状态）变化都会触发重组件重渲染。
+  // 改为 useShallow 选择任务进度计算所需的字段，仅在列表中字段真正变化时重渲染。
+  // getTaskProgressText / isTaskComplete 会按 objective 类型动态访问：
+  // factions / resourcesCollected / storyFlags / monstersKilled / killedBosses /
+  // mapEntities / currentDungeonId / heroes / castles / tasks / hasEmperorSword。
+  const state = useGameStore(useShallow(s => ({
+    tasks: s.tasks,
+    claimedTaskIds: s.claimedTaskIds,
+    claimTaskReward: s.claimTaskReward,
+    factions: s.factions,
+    resourcesCollected: s.resourcesCollected,
+    storyFlags: s.storyFlags,
+    monstersKilled: s.monstersKilled,
+    killedBosses: s.killedBosses,
+    mapEntities: s.mapEntities,
+    currentDungeonId: s.currentDungeonId,
+    heroes: s.heroes,
+    castles: s.castles,
+    hasEmperorSword: s.hasEmperorSword
+  })))
+  const { claimedTaskIds, claimTaskReward } = state
+  const tasks = state.tasks.filter(task => task.available)
 
   return (
     <div className="absolute inset-0 bg-black/70 flex items-center justify-center z-50">
@@ -93,7 +99,7 @@ export function TaskPanel({ onClose }: TaskPanelProps) {
                         {task.description}
                       </p>
                       <p className="text-xs text-medieval-parchment/50 mb-2">
-                        {getProgressText(task.id)}
+                        进度：{getTaskProgressText(task, state)}
                       </p>
                       {task.reward && (
                         <div className="text-xs text-medieval-gold mb-2">

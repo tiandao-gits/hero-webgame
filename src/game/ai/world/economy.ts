@@ -174,6 +174,7 @@ export function developEconomy(faction: Faction): void {
 function preferredUnitTypes(factionId: string, barracksLevel: number): string[] {
   if (factionId === 'enemy_1') return barracksLevel >= 3 ? ['Witch', 'Orc', 'Goblin'] : barracksLevel >= 2 ? ['Orc', 'Goblin'] : ['Goblin']
   if (factionId === 'enemy_2') return barracksLevel >= 3 ? ['Ghost', 'Zombie', 'Skeleton'] : barracksLevel >= 2 ? ['Zombie', 'Skeleton'] : ['Skeleton']
+  if (factionId === 'enemy_3') return barracksLevel >= 5 ? ['RiftMage', 'AbyssWarrior', 'Infernal'] : barracksLevel >= 2 ? ['Infernal', 'Goblin'] : ['Goblin']
   return barracksLevel >= 3 ? ['Swordsman', 'archer', 'pikeman'] : ['archer', 'pikeman']
 }
 
@@ -181,6 +182,7 @@ function multiplyUnitCost(unitType: string, count: number): Partial<Resources> {
   const config = UNIT_CONFIGS[unitType]
   return {
     gold: config.cost.gold * count,
+    food: count * 2,
     ...Object.fromEntries(Object.entries(config.cost.resources || {}).map(([key, value]) => [key, (value || 0) * count]))
   }
 }

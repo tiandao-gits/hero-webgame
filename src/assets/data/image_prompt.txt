@@ -1,0 +1,1072 @@
+================================================================================
+  英雄无敌式战棋游戏 · 图片生成提示词清单（SDXL）
+  数据来源：docs/story-script.md §5.1.5 A/B（角色视觉特征锚点表 + 场景图片需求表）
+  生成后保存路径：src/assets/images/{portraits,scenes,endings}/
+  生成工具：任意 SDXL 兼容工具（Stable Diffusion / Midjourney / 阿里通义万相 / 即梦）
+
+  文件结构：
+    第一部分：角色全身像（portraits/<id>.jpg，3:4）
+    第二部分：角色头像图（portraits/<id>_avatar.jpg，1:1）
+    第三部分：场景图 横屏+竖屏（scenes/<id>.jpg 16:9 + scenes/<id>_portrait.jpg 9:16）
+    第四部分：结局图 横屏+竖屏（endings/<id>.jpg 16:9 + endings/<id>_portrait.jpg 9:16）
+
+  完整生成规则见 docs/story-script.md §5.1.5 A/B
+================================================================================
+
+================================================================================
+# 第一部分：角色全身像（portraits/）
+================================================================================
+
+规则：
+- 背景：纯白背景（pure white background）
+- 构图：全身像（full body portrait, head to toe）
+- 比例：768×1024 或 832×1216（3:4）
+- 采样器：DPM++ 2M Karras 或 Euler a，30-40 步，CFG 7-8
+- 负面提示词：blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting
+
+--------------------------------------------------------------------------------
+## Roland 默认装束  portraits/roland.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, full body portrait head to toe, pure white background, character design sheet, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting
+
+参数: 比例 3:4 (768×1024), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## Roland 加冕装束  portraits/roland_coronation.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  young king in white and gold coronation robes, tall golden crown with griffin motifs, ceremonial scepter, full body portrait head to toe, pure white background, character design sheet, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting
+
+参数: 比例 3:4 (768×1024), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 摄政官阿德里安  portraits/adrian.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  elderly regent with long white beard, dark purple and gold ceremonial robes, ancient signet ring, full body portrait head to toe, pure white background, character design sheet, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting
+
+参数: 比例 3:4 (768×1024), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 狮鹫骑士团团长·伊泽尔  portraits/ezel.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  knight commander in polished silver plate armor with griffin crest, red cape, battle scar on cheek, full body portrait head to toe, pure white background, character design sheet, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting
+
+参数: 比例 3:4 (768×1024), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 巫妖之王  portraits/lich_king.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  ancient lich king, skeletal face, glowing blue eye sockets, tattered dark purple robes, frozen bone crown, full body portrait head to toe, pure white background, character design sheet, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting
+
+参数: 比例 3:4 (768×1024), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 死亡骑士·卡尔萨斯  portraits/karthus.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  death knight in blackened armor with frost patterns, cold blue glowing eyes, tattered grey cloak, full body portrait head to toe, pure white background, character design sheet, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting
+
+参数: 比例 3:4 (768×1024), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 赤焰龙皇  portraits/dragon_emperor.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  massive ancient red dragon, molten lava scales, furnace-burning eyes, sharp backward-curving horns, full body portrait head to toe, pure white background, character design sheet, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting
+
+参数: 比例 3:4 (768×1024), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 暗影女王·薇拉  portraits/vera.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  young shadow queen, long dark hair with silver streaks, black and silver gown with dragon scale shoulders, full body portrait head to toe, pure white background, character design sheet, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting
+
+参数: 比例 3:4 (768×1024), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 大主教·赛拉菲姆  portraits/seraphim.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  sinister archbishop, gaunt face, red and black ceremonial robes with dragon cult symbols, tall mitre, full body portrait head to toe, pure white background, character design sheet, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting
+
+参数: 比例 3:4 (768×1024), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 深渊魔王  portraits/abyss_demon.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  demonic lord, shadowy form, glowing purple eyes, twisted upward horns, cracked obsidian skin, full body portrait head to toe, pure white background, character design sheet, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting
+
+参数: 比例 3:4 (768×1024), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 大祭司·伊格尼斯  portraits/ignis.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  blind high priest, eyes scarred shut with ritual scars, deep red ceremonial robes, glowing purple staff, full body portrait head to toe, pure white background, character design sheet, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting
+
+参数: 比例 3:4 (768×1024), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 流亡铸剑师·格瑞姆  portraits/grim.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  burly blacksmith, burn scars on face, leather apron over grey shirt, holding blacksmith hammer, full body portrait head to toe, pure white background, character design sheet, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting
+
+参数: 比例 3:4 (768×1024), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 帝王魂魄  portraits/emperor_soul.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  translucent spectral king, ancient crown floating above head, glowing golden-white form, spectral sword from chest, full body portrait head to toe, pure white background, character design sheet, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting
+
+参数: 比例 3:4 (768×1024), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 异界统帅  portraits/foreign_commander.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  foreign commander, exotic high cheekbones, deep green and bronze foreign armor, peculiar helmet, full body portrait head to toe, pure white background, character design sheet, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting
+
+参数: 比例 3:4 (768×1024), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 盲眼先知  portraits/blind_prophet.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  ancient blind prophetess, white blindfold, long grey hair, tattered grey robes, carved wooden staff, full body portrait head to toe, pure white background, character design sheet, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting
+
+参数: 比例 3:4 (768×1024), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 沙下商队领队  portraits/caravan_leader.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  desert caravan leader, tan turban, earth-toned merchant robes, leather satchel, brass compass, full body portrait head to toe, pure white background, character design sheet, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting
+
+参数: 比例 3:4 (768×1024), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+================================================================================
+# 第二部分：角色头像图（portraits/<id>_avatar.jpg）
+================================================================================
+
+规则：
+- 背景：透明背景（transparent background）或纯白背景
+- 构图：半身胸像（half body portrait, head to chest or waist）
+- 比例：768×768 或 832×832（1:1）
+- 头部占比 50%–60%
+- 负面提示词：blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting, full body, legs, lower body, feet, distant shot, small face
+
+--------------------------------------------------------------------------------
+## Roland 默认装束 头像  portraits/roland_avatar.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, half body portrait head to chest, transparent background, character avatar, highly detailed face, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting, full body, legs, lower body, feet, distant shot, small face
+
+参数: 比例 1:1 (768×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## Roland 加冕装束 头像  portraits/roland_coronation_avatar.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  young king in white and gold coronation robes, tall golden crown with griffin motifs, ceremonial scepter, half body portrait head to chest, transparent background, character avatar, highly detailed face, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting, full body, legs, lower body, feet, distant shot, small face
+
+参数: 比例 1:1 (768×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 摄政官阿德里安 头像  portraits/adrian_avatar.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  elderly regent with long white beard, dark purple and gold ceremonial robes, ancient signet ring, half body portrait head to chest, transparent background, character avatar, highly detailed face, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting, full body, legs, lower body, feet, distant shot, small face
+
+参数: 比例 1:1 (768×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 狮鹫骑士团团长·伊泽尔 头像  portraits/ezel_avatar.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  knight commander in polished silver plate armor with griffin crest, red cape, battle scar on cheek, half body portrait head to chest, transparent background, character avatar, highly detailed face, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting, full body, legs, lower body, feet, distant shot, small face
+
+参数: 比例 1:1 (768×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 巫妖之王 头像  portraits/lich_king_avatar.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  ancient lich king, skeletal face, glowing blue eye sockets, tattered dark purple robes, frozen bone crown, half body portrait head to chest, transparent background, character avatar, highly detailed face, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting, full body, legs, lower body, feet, distant shot, small face
+
+参数: 比例 1:1 (768×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 死亡骑士·卡尔萨斯 头像  portraits/karthus_avatar.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  death knight in blackened armor with frost patterns, cold blue glowing eyes, tattered grey cloak, half body portrait head to chest, transparent background, character avatar, highly detailed face, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting, full body, legs, lower body, feet, distant shot, small face
+
+参数: 比例 1:1 (768×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 赤焰龙皇 头像  portraits/dragon_emperor_avatar.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  massive ancient red dragon, molten lava scales, furnace-burning eyes, sharp backward-curving horns, half body portrait head to chest, transparent background, character avatar, highly detailed face, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting, full body, legs, lower body, feet, distant shot, small face
+
+参数: 比例 1:1 (768×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 暗影女王·薇拉 头像  portraits/vera_avatar.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  young shadow queen, long dark hair with silver streaks, black and silver gown with dragon scale shoulders, half body portrait head to chest, transparent background, character avatar, highly detailed face, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting, full body, legs, lower body, feet, distant shot, small face
+
+参数: 比例 1:1 (768×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 大主教·赛拉菲姆 头像  portraits/seraphim_avatar.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  sinister archbishop, gaunt face, red and black ceremonial robes with dragon cult symbols, tall mitre, half body portrait head to chest, transparent background, character avatar, highly detailed face, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting, full body, legs, lower body, feet, distant shot, small face
+
+参数: 比例 1:1 (768×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 深渊魔王 头像  portraits/abyss_demon_avatar.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  demonic lord, shadowy form, glowing purple eyes, twisted upward horns, cracked obsidian skin, half body portrait head to chest, transparent background, character avatar, highly detailed face, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting, full body, legs, lower body, feet, distant shot, small face
+
+参数: 比例 1:1 (768×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 大祭司·伊格尼斯 头像  portraits/ignis_avatar.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  blind high priest, eyes scarred shut with ritual scars, deep red ceremonial robes, glowing purple staff, half body portrait head to chest, transparent background, character avatar, highly detailed face, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting, full body, legs, lower body, feet, distant shot, small face
+
+参数: 比例 1:1 (768×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 流亡铸剑师·格瑞姆 头像  portraits/grim_avatar.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  burly blacksmith, burn scars on face, leather apron over grey shirt, holding blacksmith hammer, half body portrait head to chest, transparent background, character avatar, highly detailed face, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting, full body, legs, lower body, feet, distant shot, small face
+
+参数: 比例 1:1 (768×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 帝王魂魄 头像  portraits/emperor_soul_avatar.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  translucent spectral king, ancient crown floating above head, glowing golden-white form, spectral sword from chest, half body portrait head to chest, transparent background, character avatar, highly detailed face, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting, full body, legs, lower body, feet, distant shot, small face
+
+参数: 比例 1:1 (768×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 异界统帅 头像  portraits/foreign_commander_avatar.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  foreign commander, exotic high cheekbones, deep green and bronze foreign armor, peculiar helmet, half body portrait head to chest, transparent background, character avatar, highly detailed face, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting, full body, legs, lower body, feet, distant shot, small face
+
+参数: 比例 1:1 (768×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 盲眼先知 头像  portraits/blind_prophet_avatar.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  ancient blind prophetess, white blindfold, long grey hair, tattered grey robes, carved wooden staff, half body portrait head to chest, transparent background, character avatar, highly detailed face, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting, full body, legs, lower body, feet, distant shot, small face
+
+参数: 比例 1:1 (768×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 沙下商队领队 头像  portraits/caravan_leader_avatar.jpg
+--------------------------------------------------------------------------------
+
+Prompt:
+  desert caravan leader, tan turban, earth-toned merchant robes, leather satchel, brass compass, half body portrait head to chest, transparent background, character avatar, highly detailed face, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, scenery, landscape, furniture, props, other characters, decorative borders, colored background, gradient background, complex background, dramatic lighting, full body, legs, lower body, feet, distant shot, small face
+
+参数: 比例 1:1 (768×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+================================================================================
+# 第三部分：场景图（scenes/）
+================================================================================
+
+规则：
+- 每个场景输出横屏（16:9）与竖屏（9:16）两版 Prompt
+- 横屏：1344×768，用于桌面端全屏剧情背景
+- 竖屏：768×1344，用于移动端全屏剧情背景，文件名 _portrait 后缀
+- 场景图中出现角色时，必须复制角色图对应的关键视觉特征描述
+- 负面提示词：blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+--------------------------------------------------------------------------------
+## 场景 prologue
+--------------------------------------------------------------------------------
+
+上场人员: roland_coronation, adrian
+
+### 横屏  scenes/prologue.jpg
+
+Prompt:
+  grand coronation hall at night, candlelight, stone walls with griffin banners, sea wind blowing through high windows, regal atmosphere, young king in white and gold coronation robes, tall golden crown with griffin motifs, ceremonial scepter, elderly regent with long white beard, dark purple and gold ceremonial robes, ancient signet ring, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  scenes/prologue_portrait.jpg
+
+Prompt:
+  grand coronation hall at night, candlelight, stone walls with griffin banners, sea wind blowing through high windows, regal atmosphere, young king in white and gold coronation robes, tall golden crown with griffin motifs, ceremonial scepter, elderly regent with long white beard, dark purple and gold ceremonial robes, ancient signet ring, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 场景 act1
+--------------------------------------------------------------------------------
+
+上场人员: roland, adrian, ezel
+
+### 横屏  scenes/act1.jpg
+
+Prompt:
+  war council chamber, old map on table with worn edges, torches on walls, knights armor with frost, strategic atmosphere, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, elderly regent with long white beard, dark purple and gold ceremonial robes, ancient signet ring, knight commander in polished silver plate armor with griffin crest, red cape, battle scar on cheek, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  scenes/act1_portrait.jpg
+
+Prompt:
+  war council chamber, old map on table with worn edges, torches on walls, knights armor with frost, strategic atmosphere, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, elderly regent with long white beard, dark purple and gold ceremonial robes, ancient signet ring, knight commander in polished silver plate armor with griffin crest, red cape, battle scar on cheek, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 场景 transition_1
+--------------------------------------------------------------------------------
+
+上场人员: roland, adrian
+
+### 横屏  scenes/transition_1.jpg
+
+Prompt:
+  castle balcony at night, starry sky, moonlight, distant mountains, contemplative mood, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, elderly regent with long white beard, dark purple and gold ceremonial robes, ancient signet ring, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  scenes/transition_1_portrait.jpg
+
+Prompt:
+  castle balcony at night, starry sky, moonlight, distant mountains, contemplative mood, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, elderly regent with long white beard, dark purple and gold ceremonial robes, ancient signet ring, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 场景 transition_2
+--------------------------------------------------------------------------------
+
+上场人员: adrian, ezel, roland
+
+### 横屏  scenes/transition_2.jpg
+
+Prompt:
+  castle study room, bookshelves, candlelight, ancient tomes, fragments glowing on desk, elderly regent with long white beard, dark purple and gold ceremonial robes, ancient signet ring, knight commander in polished silver plate armor with griffin crest, red cape, battle scar on cheek, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  scenes/transition_2_portrait.jpg
+
+Prompt:
+  castle study room, bookshelves, candlelight, ancient tomes, fragments glowing on desk, elderly regent with long white beard, dark purple and gold ceremonial robes, ancient signet ring, knight commander in polished silver plate armor with griffin crest, red cape, battle scar on cheek, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 场景 transition_3
+--------------------------------------------------------------------------------
+
+上场人员: roland, adrian, ezel, grim, emperor_soul
+
+### 横屏  scenes/transition_3.jpg
+
+Prompt:
+  blacksmith forge at night, glowing molten metal, spectral light orb hovering above, hammer and anvil, intense heat, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, elderly regent with long white beard, dark purple and gold ceremonial robes, ancient signet ring, knight commander in polished silver plate armor with griffin crest, red cape, battle scar on cheek, burly blacksmith, burn scars on face, leather apron over grey shirt, holding blacksmith hammer, translucent spectral king, ancient crown floating above head, glowing golden-white form, spectral sword from chest, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  scenes/transition_3_portrait.jpg
+
+Prompt:
+  blacksmith forge at night, glowing molten metal, spectral light orb hovering above, hammer and anvil, intense heat, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, elderly regent with long white beard, dark purple and gold ceremonial robes, ancient signet ring, knight commander in polished silver plate armor with griffin crest, red cape, battle scar on cheek, burly blacksmith, burn scars on face, leather apron over grey shirt, holding blacksmith hammer, translucent spectral king, ancient crown floating above head, glowing golden-white form, spectral sword from chest, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 场景 pre_lich
+--------------------------------------------------------------------------------
+
+上场人员: karthus, caravan_leader, roland
+
+### 横屏  scenes/pre_lich.jpg
+
+Prompt:
+  desert oasis with ruined tower, sand dunes, ancient sandstone ruins, twilight, melancholic atmosphere, death knight in blackened armor with frost patterns, cold blue glowing eyes, tattered grey cloak, desert caravan leader, tan turban, earth-toned merchant robes, leather satchel, brass compass, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  scenes/pre_lich_portrait.jpg
+
+Prompt:
+  desert oasis with ruined tower, sand dunes, ancient sandstone ruins, twilight, melancholic atmosphere, death knight in blackened armor with frost patterns, cold blue glowing eyes, tattered grey cloak, desert caravan leader, tan turban, earth-toned merchant robes, leather satchel, brass compass, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 场景 pre_dragon
+--------------------------------------------------------------------------------
+
+上场人员: vera, caravan_leader, roland
+
+### 横屏  scenes/pre_dragon.jpg
+
+Prompt:
+  volcano crater altar, lava flows, ash in air, ancient sacrificial altar, ominous red glow, young shadow queen, long dark hair with silver streaks, black and silver gown with dragon scale shoulders, desert caravan leader, tan turban, earth-toned merchant robes, leather satchel, brass compass, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  scenes/pre_dragon_portrait.jpg
+
+Prompt:
+  volcano crater altar, lava flows, ash in air, ancient sacrificial altar, ominous red glow, young shadow queen, long dark hair with silver streaks, black and silver gown with dragon scale shoulders, desert caravan leader, tan turban, earth-toned merchant robes, leather satchel, brass compass, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 场景 pre_demon
+--------------------------------------------------------------------------------
+
+上场人员: ignis, caravan_leader, roland
+
+### 横屏  scenes/pre_demon.jpg
+
+Prompt:
+  sea mist rift, foggy coastline, purple glow from rift, fishing boats, eerie atmosphere, blind high priest, eyes scarred shut with ritual scars, deep red ceremonial robes, glowing purple staff, desert caravan leader, tan turban, earth-toned merchant robes, leather satchel, brass compass, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  scenes/pre_demon_portrait.jpg
+
+Prompt:
+  sea mist rift, foggy coastline, purple glow from rift, fishing boats, eerie atmosphere, blind high priest, eyes scarred shut with ritual scars, deep red ceremonial robes, glowing purple staff, desert caravan leader, tan turban, earth-toned merchant robes, leather satchel, brass compass, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 场景 boss_lich
+--------------------------------------------------------------------------------
+
+上场人员: lich_king, roland
+
+### 横屏  scenes/boss_lich.jpg
+
+Prompt:
+  frozen throne room, ice crystals, cold blue light, throne of bones, blizzard outside, ancient lich king, skeletal face, glowing blue eye sockets, tattered dark purple robes, frozen bone crown, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  scenes/boss_lich_portrait.jpg
+
+Prompt:
+  frozen throne room, ice crystals, cold blue light, throne of bones, blizzard outside, ancient lich king, skeletal face, glowing blue eye sockets, tattered dark purple robes, frozen bone crown, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 场景 boss_dragon
+--------------------------------------------------------------------------------
+
+上场人员: dragon_emperor, roland
+
+### 横屏  scenes/boss_dragon.jpg
+
+Prompt:
+  volcano throne chamber, molten lava, fire and embers, massive dragon throne, infernal heat, massive ancient red dragon, molten lava scales, furnace-burning eyes, sharp backward-curving horns, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  scenes/boss_dragon_portrait.jpg
+
+Prompt:
+  volcano throne chamber, molten lava, fire and embers, massive dragon throne, infernal heat, massive ancient red dragon, molten lava scales, furnace-burning eyes, sharp backward-curving horns, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 场景 boss_demon
+--------------------------------------------------------------------------------
+
+上场人员: abyss_demon, roland
+
+### 横屏  scenes/boss_demon.jpg
+
+Prompt:
+  abyssal rift, purple crackling energy, dark void, demonic symbols, shadowy realm, demonic lord, shadowy form, glowing purple eyes, twisted upward horns, cracked obsidian skin, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  scenes/boss_demon_portrait.jpg
+
+Prompt:
+  abyssal rift, purple crackling energy, dark void, demonic symbols, shadowy realm, demonic lord, shadowy form, glowing purple eyes, twisted upward horns, cracked obsidian skin, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 场景 soul_abyss
+--------------------------------------------------------------------------------
+
+上场人员: emperor_soul, blind_prophet, roland
+
+### 横屏  scenes/soul_abyss.jpg
+
+Prompt:
+  underground giant gate, ancient seal, glowing runes, vast cavern, spectral light, translucent spectral king, ancient crown floating above head, glowing golden-white form, spectral sword from chest, ancient blind prophetess, white blindfold, long grey hair, tattered grey robes, carved wooden staff, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  scenes/soul_abyss_portrait.jpg
+
+Prompt:
+  underground giant gate, ancient seal, glowing runes, vast cavern, spectral light, translucent spectral king, ancient crown floating above head, glowing golden-white form, spectral sword from chest, ancient blind prophetess, white blindfold, long grey hair, tattered grey robes, carved wooden staff, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 场景 boss_emperor
+--------------------------------------------------------------------------------
+
+上场人员: emperor_soul, roland
+
+### 横屏  scenes/boss_emperor.jpg
+
+Prompt:
+  soul abyss depths, glowing spectral king, ancient underground chamber, golden-white light, translucent spectral king, ancient crown floating above head, glowing golden-white form, spectral sword from chest, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  scenes/boss_emperor_portrait.jpg
+
+Prompt:
+  soul abyss depths, glowing spectral king, ancient underground chamber, golden-white light, translucent spectral king, ancient crown floating above head, glowing golden-white form, spectral sword from chest, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 场景 boss_emperor_reveal
+--------------------------------------------------------------------------------
+
+上场人员: emperor_soul, roland, adrian
+
+### 横屏  scenes/boss_emperor_reveal.jpg
+
+Prompt:
+  soul abyss depths, regent pushing open heavy door, three figures in underground chamber, translucent spectral king, ancient crown floating above head, glowing golden-white form, spectral sword from chest, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, elderly regent with long white beard, dark purple and gold ceremonial robes, ancient signet ring, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  scenes/boss_emperor_reveal_portrait.jpg
+
+Prompt:
+  soul abyss depths, regent pushing open heavy door, three figures in underground chamber, translucent spectral king, ancient crown floating above head, glowing golden-white form, spectral sword from chest, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, elderly regent with long white beard, dark purple and gold ceremonial robes, ancient signet ring, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 场景 regent_truth
+--------------------------------------------------------------------------------
+
+上场人员: adrian, roland
+
+### 横屏  scenes/regent_truth.jpg
+
+Prompt:
+  candlelit room, intimate atmosphere, old regent telling secrets, emotional revelation, elderly regent with long white beard, dark purple and gold ceremonial robes, ancient signet ring, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  scenes/regent_truth_portrait.jpg
+
+Prompt:
+  candlelit room, intimate atmosphere, old regent telling secrets, emotional revelation, elderly regent with long white beard, dark purple and gold ceremonial robes, ancient signet ring, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 场景 sword_reforge
+--------------------------------------------------------------------------------
+
+上场人员: emperor_soul, adrian, roland, grim
+
+### 横屏  scenes/sword_reforge.jpg
+
+Prompt:
+  blacksmith forge, spectral king entity, reforging ceremony, glowing sword, four figures around anvil, translucent spectral king, ancient crown floating above head, glowing golden-white form, spectral sword from chest, elderly regent with long white beard, dark purple and gold ceremonial robes, ancient signet ring, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, burly blacksmith, burn scars on face, leather apron over grey shirt, holding blacksmith hammer, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  scenes/sword_reforge_portrait.jpg
+
+Prompt:
+  blacksmith forge, spectral king entity, reforging ceremony, glowing sword, four figures around anvil, translucent spectral king, ancient crown floating above head, glowing golden-white form, spectral sword from chest, elderly regent with long white beard, dark purple and gold ceremonial robes, ancient signet ring, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, burly blacksmith, burn scars on face, leather apron over grey shirt, holding blacksmith hammer, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 场景 unify
+--------------------------------------------------------------------------------
+
+上场人员: adrian, roland
+
+### 横屏  scenes/unify.jpg
+
+Prompt:
+  wide aerial view of continent, castles and territories, banners unfurling, dawn light, elderly regent with long white beard, dark purple and gold ceremonial robes, ancient signet ring, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  scenes/unify_portrait.jpg
+
+Prompt:
+  wide aerial view of continent, castles and territories, banners unfurling, dawn light, elderly regent with long white beard, dark purple and gold ceremonial robes, ancient signet ring, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 场景 uprising
+--------------------------------------------------------------------------------
+
+上场人员: foreign_commander, roland
+
+### 横屏  scenes/uprising.jpg
+
+Prompt:
+  southern coast with sea mist, foreign fleet landing, warships, ominous red banners, foreign commander, exotic high cheekbones, deep green and bronze foreign armor, peculiar helmet, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  scenes/uprising_portrait.jpg
+
+Prompt:
+  southern coast with sea mist, foreign fleet landing, warships, ominous red banners, foreign commander, exotic high cheekbones, deep green and bronze foreign armor, peculiar helmet, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+================================================================================
+# 第四部分：结局图（endings/）
+================================================================================
+
+规则：
+- 每个结局输出横屏（16:9）与竖屏（9:16）两版 Prompt
+- 横屏：1344×768，用于桌面端全屏结局演出
+- 竖屏：768×1344，用于移动端全屏结局演出，文件名 _portrait 后缀
+- 结局图中出现角色时同样必须复用角色视觉特征锚点表中的描述
+- 负面提示词：blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+--------------------------------------------------------------------------------
+## 结局 end_monarch
+--------------------------------------------------------------------------------
+
+上场人员: roland_coronation
+
+### 横屏  endings/end_monarch.jpg
+
+Prompt:
+  king alone on throne, empty hall, griffin banner, lonely monarch ending, somber atmosphere, young king in white and gold coronation robes, tall golden crown with griffin motifs, ceremonial scepter, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k, vignette
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  endings/end_monarch_portrait.jpg
+
+Prompt:
+  king alone on throne, empty hall, griffin banner, lonely monarch ending, somber atmosphere, young king in white and gold coronation robes, tall golden crown with griffin motifs, ceremonial scepter, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k, vignette
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 结局 end_republic
+--------------------------------------------------------------------------------
+
+上场人员: roland, vera, ignis, karthus
+
+### 横屏  endings/end_republic.jpg
+
+Prompt:
+  parliament hall, multiple faction banners, council seats, sword hanging from dome, republic ending, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, young shadow queen, long dark hair with silver streaks, black and silver gown with dragon scale shoulders, blind high priest, eyes scarred shut with ritual scars, deep red ceremonial robes, glowing purple staff, death knight in blackened armor with frost patterns, cold blue glowing eyes, tattered grey cloak, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k, vignette
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  endings/end_republic_portrait.jpg
+
+Prompt:
+  parliament hall, multiple faction banners, council seats, sword hanging from dome, republic ending, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, young shadow queen, long dark hair with silver streaks, black and silver gown with dragon scale shoulders, blind high priest, eyes scarred shut with ritual scars, deep red ceremonial robes, glowing purple staff, death knight in blackened armor with frost patterns, cold blue glowing eyes, tattered grey cloak, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k, vignette
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 结局 end_uprising_monarch
+--------------------------------------------------------------------------------
+
+上场人员: roland
+
+### 横屏  endings/end_uprising_monarch.jpg
+
+Prompt:
+  king standing on southern coast, sea mist cleared, lonely but powerful, sunset, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k, vignette
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  endings/end_uprising_monarch_portrait.jpg
+
+Prompt:
+  king standing on southern coast, sea mist cleared, lonely but powerful, sunset, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k, vignette
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 结局 end_uprising_republic
+--------------------------------------------------------------------------------
+
+上场人员: roland, foreign_commander
+
+### 横屏  endings/end_uprising_republic.jpg
+
+Prompt:
+  allied forces on coast, victory over foreign invaders, federation founding, dawn, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, foreign commander, exotic high cheekbones, deep green and bronze foreign armor, peculiar helmet, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k, vignette
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  endings/end_uprising_republic_portrait.jpg
+
+Prompt:
+  allied forces on coast, victory over foreign invaders, federation founding, dawn, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, foreign commander, exotic high cheekbones, deep green and bronze foreign armor, peculiar helmet, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k, vignette
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 结局 end_purify_mercy
+--------------------------------------------------------------------------------
+
+上场人员: roland, lich_king, dragon_emperor, abyss_demon
+
+### 横屏  endings/end_purify_mercy.jpg
+
+Prompt:
+  three calamities restored, lich phylactery broken, dragon back at volcano, demon shadow in rift, mercy ending, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, ancient lich king, skeletal face, glowing blue eye sockets, tattered dark purple robes, frozen bone crown, massive ancient red dragon, molten lava scales, furnace-burning eyes, sharp backward-curving horns, demonic lord, shadowy form, glowing purple eyes, twisted upward horns, cracked obsidian skin, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k, vignette
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  endings/end_purify_mercy_portrait.jpg
+
+Prompt:
+  three calamities restored, lich phylactery broken, dragon back at volcano, demon shadow in rift, mercy ending, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, ancient lich king, skeletal face, glowing blue eye sockets, tattered dark purple robes, frozen bone crown, massive ancient red dragon, molten lava scales, furnace-burning eyes, sharp backward-curving horns, demonic lord, shadowy form, glowing purple eyes, twisted upward horns, cracked obsidian skin, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k, vignette
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 结局 end_refusal
+--------------------------------------------------------------------------------
+
+上场人员: roland
+
+### 横屏  endings/end_refusal.jpg
+
+Prompt:
+  king walking away from sword in soul abyss, sword left behind, peaceful land, refusal ending, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k, vignette
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  endings/end_refusal_portrait.jpg
+
+Prompt:
+  king walking away from sword in soul abyss, sword left behind, peaceful land, refusal ending, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k, vignette
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 结局 end_regent
+--------------------------------------------------------------------------------
+
+上场人员: roland, adrian
+
+### 横屏  endings/end_regent.jpg
+
+Prompt:
+  regent declining throne, name carved on sword hilt, emotional farewell, regent ending, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, elderly regent with long white beard, dark purple and gold ceremonial robes, ancient signet ring, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k, vignette
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  endings/end_regent_portrait.jpg
+
+Prompt:
+  regent declining throne, name carved on sword hilt, emotional farewell, regent ending, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, elderly regent with long white beard, dark purple and gold ceremonial robes, ancient signet ring, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k, vignette
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 结局 end_lonely
+--------------------------------------------------------------------------------
+
+上场人员: roland
+
+### 横屏  endings/end_lonely.jpg
+
+Prompt:
+  king alone with sword in empty hall, echoes, lonely ending, melancholic, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k, vignette
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  endings/end_lonely_portrait.jpg
+
+Prompt:
+  king alone with sword in empty hall, echoes, lonely ending, melancholic, young king wearing silver plate armor with griffin emblem, royal blue cape, silver crown, short dark blonde hair, blue eyes with faint starlight, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k, vignette
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+--------------------------------------------------------------------------------
+## 结局 end_defeat
+--------------------------------------------------------------------------------
+
+上场人员: adrian
+
+### 横屏  endings/end_defeat.jpg
+
+Prompt:
+  regent fallen at city gate, sword blank rolling in dust, defeat ending, tragic, elderly regent with long white beard, dark purple and gold ceremonial robes, ancient signet ring, cinematic composition, wide angle, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k, vignette
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 16:9 (1344×768), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+### 竖屏  endings/end_defeat_portrait.jpg
+
+Prompt:
+  regent fallen at city gate, sword blank rolling in dust, defeat ending, tragic, elderly regent with long white beard, dark purple and gold ceremonial robes, ancient signet ring, vertical composition, mobile portrait format, tall framing, upper body emphasis for characters, dramatic lighting, epic fantasy art, highly detailed, masterpiece, best quality, 8k, vignette
+
+Negative: blurry, low quality, watermark, signature, text, jpeg artifacts, distorted face, extra limbs, deformed hands, modern clothing, modern weapons, anime style, cartoon style, oversaturated, flat lighting, boring composition, empty background, simple background
+
+参数: 比例 9:16 (768×1344), 采样器 DPM++ 2M Karras, 35 步, CFG 7.5
+
+================================================================================
+# 文件统计
+================================================================================
+- 角色全身像：16 张
+- 角色头像图：16 张
+- 场景图 横屏：18 张
+- 场景图 竖屏：18 张
+- 结局图 横屏：9 张
+- 结局图 竖屏：9 张
+- 总计：86 张
+
+生成顺序：角色全身像 → 角色头像图 → 场景图 → 结局图
+================================================================================

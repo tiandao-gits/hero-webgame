@@ -28,8 +28,9 @@ export function executeAIDiplomacy(factionId: string): void {
     .sort((a, b) => b.score - a.score)
 
   const bestTarget = candidates[0]
-  if (bestTarget && !state.narrativeScene) {
-    const aggressionChance = Math.min(0.32, 0.04 + state.turn * 0.006 + (bestTarget.score > 1.7 ? 0.08 : 0))
+  // 新王国前 7 回合为明确准备期；四势力下仍把首战中位控制在约 12~15 回合。
+  if (bestTarget && state.turn >= 8 && !state.narrativeScene) {
+    const aggressionChance = Math.min(0.2, 0.02 + (state.turn - 8) * 0.004)
     if ((relation < -30 && bestTarget.other.id === 'player') || Math.random() < aggressionChance) {
       state.declareWar(factionId, bestTarget.other.id)
       state.addTurnNotification('diplomacy', `${faction.name} 向 ${bestTarget.other.name} 正式宣战！`)

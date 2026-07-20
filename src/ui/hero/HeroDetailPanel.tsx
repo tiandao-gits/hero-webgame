@@ -1,6 +1,6 @@
 import { Hero, Item, Potion } from '../../types/game'
 import { X, Sword, Shield, Sparkles, BookOpen, Backpack, ArrowUp, Users, FlaskRound, Heart, Zap } from 'lucide-react'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { SKILL_CONFIGS } from '../../game/config/skills'
 import { UNIT_CONFIGS, getUnitUpgradeLevel } from '../../game/config/units'
 import { RARITY_COLORS, RARITY_LABELS, calculateEquipmentBonuses } from '../../game/config/items'
@@ -78,7 +78,9 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
   const armyCapacity = getHeroArmyCapacity(hero)
 
   const inventory = hero.inventory || []
-  const potionStacks = groupPotions(hero.potions)
+  // 低危 #3：旧存档英雄可能缺 potions 字段，groupPotions 直接遍历 undefined 会崩溃。
+  const potions = hero.potions || []
+  const potionStacks = groupPotions(potions)
   const inventoryStacks = groupItems(inventory)
   const atkBuff = hero.buffs.filter(b => b.type === 'attack').reduce((s, b) => s + b.value, 0)
   const defBuff = hero.buffs.filter(b => b.type === 'defense').reduce((s, b) => s + b.value, 0)
@@ -104,6 +106,16 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
     usePotion(hero.id, potionId)
   }
   const nearbyHeroes = allHeroes.filter(other => other.id !== hero.id && other.factionId === 'player' && Math.abs(other.position.x - hero.position.x) + Math.abs(other.position.y - hero.position.y) <= 1)
+
+  // 中危 #10：药水转让目标过期清空。
+  // 选中目标后任一方移动/死亡 → transferTargetId 仍指向已离开/已阵亡的英雄，
+  // 玩家若再点击转让按钮，会调用 transferPotion 把药水转到不相邻/不存在的英雄身上。
+  // 这里在 nearbyHeroes 变化时校验目标是否仍在相邻列表里。
+  useEffect(() => {
+    if (transferTargetId && !nearbyHeroes.some(h => h.id === transferTargetId)) {
+      setTransferTargetId('')
+    }
+  }, [transferTargetId, nearbyHeroes])
 
   // 属性卡片配置（统一渲染）
   // ★ value=基础属性，equip=装备加成，buff=临时buff；展示为「基础 + 装备 (+buff)」
@@ -482,7 +494,7 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
                 </div>
                 <div className="grid grid-cols-2 gap-1">
                   {Object.entries(SKILL_CONFIGS)
-                    .filter(([, c]) => c.type === 'active')
+                    .filter(([, c]) => c.type === 'active' && c.implemented !== false)
                     .map(([skillId, config]) => {
                       const currentSkill = hero.skills.find(s => s.id === skillId)
                       const currentLevel = currentSkill?.level || 0
@@ -525,7 +537,7 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
                 </h3>
                 <div className="grid grid-cols-2 gap-1">
                   {Object.entries(SKILL_CONFIGS)
-                    .filter(([, c]) => c.type !== 'active')
+                    .filter(([, c]) => c.type !== 'active' && c.implemented !== false)
                     .map(([skillId, config]) => {
                       const currentSkill = hero.skills.find(s => s.id === skillId)
                       const currentLevel = currentSkill?.level || 0
@@ -574,7 +586,7 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
               <div className="bg-stone-900/50 rounded-lg border border-medieval-gold/30 p-2">
                 <div className="flex items-center gap-1.5 mb-1.5">
                   <FlaskRound className="w-3.5 h-3.5 text-medieval-gold" />
-                  <h3 className="text-medieval-gold font-bold text-xs">药水 ({hero.potions.length}件 · {potionStacks.length}格)</h3>
+                  <h3 className="text-medieval-gold font-bold text-xs">药水 ({potions.length}件 · {potionStacks.length}格)</h3>
                   {nearbyHeroes.length > 0 && (
                     <select value={transferTargetId} onChange={e => setTransferTargetId(e.target.value)} className="ml-auto bg-stone-950 border border-medieval-gold/30 rounded px-1 py-0.5 text-[10px] text-medieval-parchment">
                       <option value="">选择转让英雄</option>
@@ -582,7 +594,7 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
                     </select>
                   )}
                 </div>
-                {hero.potions.length === 0 ? (
+                {potions.length === 0 ? (
                   <div className="text-center text-medieval-parchment/50 py-2 text-[11px]">没有药水</div>
                 ) : (
                   <div className="grid grid-cols-2 gap-1">

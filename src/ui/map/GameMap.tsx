@@ -88,6 +88,9 @@ export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget, o
   const liveOffsetRef = useRef({ x: 0, y: 0 })
   // rAF 节流：拖动期间定期同步 offset 到 state，让视口外的地块也能渲染出来
   const rafIdRef = useRef<number | null>(null)
+  // 低危 #6：跟踪当前拖动注册的 window 监听器清理函数。
+  // 拖动正常结束时会清空（onUp/onEnd 内置 null），组件卸载时由 useEffect 兜底调用。
+  const activeDragCleanupRef = useRef<(() => void) | null>(null)
 
   const TILE_SIZE = 40
   const DRAG_THRESHOLD = 5
@@ -143,12 +146,17 @@ export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget, o
 
   // 可移动范围：基于地形的 BFS（受行动力步数限制），只高亮真正可达的格子（经典英雄无敌3行为）
   // 优化：Uint8Array visited + 并行 TypedArray 队列 + 头指针出队，比 Set + shift() 快数倍
+  // 低危 #8：依赖整个 selectedHeroData 对象时，任何英雄字段变化（hp/mana/exp/buffs...）
+  // 都会让 useMemo 重算 BFS。BFS 只用到 position + actionPoints，改依赖具体字段。
+  const selectedHeroId = selectedHeroData?.id
+  const selectedHeroPos = selectedHeroData?.position
+  const selectedHeroAp = selectedHeroData?.actionPoints
   const movableRange = useMemo(() => {
     const range = new Set<string>()
-    if (!selectedHeroData) return range
-    const maxSteps = selectedHeroData.actionPoints
-    const sx = selectedHeroData.position.x
-    const sy = selectedHeroData.position.y
+    if (!selectedHeroId || !selectedHeroPos || selectedHeroAp == null) return range
+    const maxSteps = selectedHeroAp
+    const sx = selectedHeroPos.x
+    const sy = selectedHeroPos.y
     const size = activeMapSize
     const total = size * size
     const visited = new Uint8Array(total)
@@ -176,7 +184,7 @@ export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget, o
       }
     }
     return range
-  }, [selectedHeroData, terrainMap, activeMapSize])
+  }, [selectedHeroId, selectedHeroPos, selectedHeroAp, terrainMap, activeMapSize])
 
   // 当前层的 key（主地图为 'main'，地下城为 dungeonId）
   const layerKey = currentLayer === 'dungeon' ? (currentDungeonId || 'dungeon') : 'main'
@@ -210,7 +218,6 @@ export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget, o
     const explored = new Set<string>(exploredTiles[layerKey] || [])
     visible.forEach(k => explored.add(k))
     return { visibleSet: visible, exploredSet: explored }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [heroPosKey, activeMapSize, exploredTiles, layerKey])
 
   // fogOfWar 暴露给小地图和地块迷雾判断：已探索的格子不显示迷雾
@@ -273,7 +280,6 @@ export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget, o
         })
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedHero, selectedHeroData?.position.x, selectedHeroData?.position.y, currentLayer, currentDungeonId])
 
   // Center on target from minimap click
@@ -319,13 +325,27 @@ export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget, o
   // 地形/迷雾/尺寸变化时立即同步（强制）
   useEffect(() => {
     syncMapData(true)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [terrainMap, fogOfWar, containerSize, activeMapSize])
+
+  // 低危 #6：组件卸载时清理可能残留的拖动 window 监听器 + 取消 rAF。
+  // React 18 严格模式下不会重复挂载监听器，但拖动期间路由切换会导致
+  // handleMouseDown 注册的 window 监听器在组件销毁后仍然存活（指向已卸载的 ref）。
+  useEffect(() => {
+    return () => {
+      if (activeDragCleanupRef.current) {
+        activeDragCleanupRef.current()
+        activeDragCleanupRef.current = null
+      }
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current)
+        rafIdRef.current = null
+      }
+    }
+  }, [])
 
   // offset 变化时节流同步
   useEffect(() => {
     syncMapData(false)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offset])
 
   // 卸载时取消未执行的 rAF
@@ -389,9 +409,16 @@ export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget, o
       endDrag()
       window.removeEventListener('mousemove', onMove)
       window.removeEventListener('mouseup', onUp)
+      activeDragCleanupRef.current = null
     }
     window.addEventListener('mousemove', onMove)
     window.addEventListener('mouseup', onUp)
+    // 低危 #6：拖动期间组件卸载（如路由切换）会泄漏 window 监听器。
+    // 把清理函数存到 ref，由 useEffect 在卸载时调用。
+    activeDragCleanupRef.current = () => {
+      window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('mouseup', onUp)
+    }
   }
 
   // 触摸拖动（触摸屏）
@@ -414,10 +441,17 @@ export function GameMap({ onCastleClick, onHeroClick, onMapData, centerTarget, o
       window.removeEventListener('touchmove', onMove)
       window.removeEventListener('touchend', onEnd)
       window.removeEventListener('touchcancel', onEnd)
+      activeDragCleanupRef.current = null
     }
     window.addEventListener('touchmove', onMove, { passive: false })
     window.addEventListener('touchend', onEnd)
     window.addEventListener('touchcancel', onEnd)
+    // 低危 #6：同 handleMouseDown，记录清理函数以备卸载时调用。
+    activeDragCleanupRef.current = () => {
+      window.removeEventListener('touchmove', onMove)
+      window.removeEventListener('touchend', onEnd)
+      window.removeEventListener('touchcancel', onEnd)
+    }
   }
 
   // 统一的点击处理：点击地块/城堡/英雄/怪物/资源/宝箱都走这里

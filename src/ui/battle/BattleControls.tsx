@@ -290,7 +290,11 @@ export function BattleControls() {
             () => attemptRetreat(),
             { confirmText: '撤退', cancelText: '取消' }
           )}
-          className="w-full bg-gradient-to-b from-red-700 to-red-900 text-red-100 rounded border-2 border-red-600 py-1.5 text-xs flex items-center justify-center gap-1 hover:from-red-600 hover:to-red-800 transition-all"
+          // 中危 #1：敌方回合 / AI 思考中禁用撤退，避免与 maybeRunEnemyAI 的 700ms
+          // 定时器竞争导致回合状态机错乱（撤退的 endPlayerTurn 与 AI 的 endUnitTurn
+          // 同时推进 currentTurnIndex，跳过敌方单位行动）。
+          disabled={!isPlayerTurn}
+          className="w-full bg-gradient-to-b from-red-700 to-red-900 text-red-100 rounded border-2 border-red-600 py-1.5 text-xs flex items-center justify-center gap-1 hover:from-red-600 hover:to-red-800 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
         >
           <Flag className="w-3.5 h-3.5" />
           撤退

@@ -1,13 +1,37 @@
 {
-  "$schema": "random-events.v1",
-  "description": "随机事件数据 - 对应 docs/quest-design-report.md §6 E1-E20 含 E20b 连锁",
-  "version": "1.0.0",
+  "$schema": "random-events.v2",
+  "description": "随机事件数据 - 对应 docs/story-script.md §6 E1-E20 含 E20b 连锁。奖罚逻辑见 story-effects.json。event.voice 与 branches[].voice 已重写为 dialog_voice.json canonical voiceId。",
+  "version": "2.0.0",
   "weightConfig": {
-    "turn_10_to_25": ["E1", "E2", "E4", "E10", "E18", "E19"],
-    "turn_25_to_reforge": ["E3", "E6", "E8", "E9", "E14", "E20"],
-    "after_reforge": ["E7", "E8", "E12", "E20b"],
-    "hero_level_5_plus": ["E11", "E16"],
-    "chain_forced": ["E20b"]
+    "turn_10_to_25": [
+      "E1",
+      "E2",
+      "E4",
+      "E10",
+      "E18",
+      "E19"
+    ],
+    "turn_25_to_reforge": [
+      "E3",
+      "E6",
+      "E8",
+      "E9",
+      "E14",
+      "E20"
+    ],
+    "after_reforge": [
+      "E7",
+      "E8",
+      "E12",
+      "E20b"
+    ],
+    "hero_level_5_plus": [
+      "E11",
+      "E16"
+    ],
+    "chain_forced": [
+      "E20b"
+    ]
   },
   "events": [
     {
@@ -19,7 +43,7 @@
       "characterId": "caravan_leader",
       "portrait": "🐫",
       "text": "黄昏时分，一支挂着旧狮鹫纹章的商队在城堡外驻足。领队是个戴皮帽的中年人，满脸风沙：罗兰大人，我们从西北海岸而来，本想走旧商道——可边境怪物营地堵了路。护送要垫付路费，征我们的税则立竿见影。但您若税我们，这条商道往后便不再走了。",
-      "voice": "events/e1_caravan_intro",
+      "voice": "events/e1_d1_s1",
       "branches": [
         {
           "id": "event_caravan_guard",
@@ -50,7 +74,7 @@
       "characterId": "narrator",
       "portrait": "🦠",
       "text": "罗兰大人，边境小城传来急报——疫病已在三日间夺走三十条人命。隔离可阻止蔓延，但需垫付军费；放任不管，则疫情将吞噬人口与兵力。请您定夺。",
-      "voice": "events/e2_plague_intro",
+      "voice": "events/e2_d1_s1",
       "branches": [
         {
           "id": "event_plague_quarantine",
@@ -81,13 +105,13 @@
       "characterId": "narrator",
       "portrait": "🕊️",
       "text": "一名陌生的使者带着礼物前来城堡，要求面见罗兰。款待可借机拉近关系，羞辱则可能立即招致战争。",
-      "voice": "events/e3_envoy_intro",
+      "voice": "events/e3_d1_s1",
       "branches": [
         {
           "id": "event_envoy_reception",
           "label": "盛情款待",
           "description": "拉近关系",
-          "voice": "events/e3_envoy_reception",
+          "voice": "events/e3_envoy_welcome_s1",
           "handler": "targetFaction.relation = min(100, relation + 20); gold -= 100",
           "reward": "势力 relation +20",
           "penalty": "-100 金币"
@@ -112,13 +136,13 @@
       "characterId": "narrator",
       "portrait": "🛡️",
       "text": "边境义勇军前来投奔，愿意加入军队或留守城堡。",
-      "voice": "events/e4_militia_intro",
+      "voice": "events/e4_d1_s1",
       "branches": [
         {
           "id": "event_militia_enlist",
           "label": "编入军队",
           "description": "兵力+（受带兵上限）",
-          "voice": "events/e4_militia_enlist",
+          "voice": "events/e4_volunteers_accept_s1",
           "handler": "if (hero.armySize < leadershipCap) hero.army.add('Peasant', 20)",
           "reward": "+20 民兵",
           "penalty": "受带兵上限"
@@ -127,7 +151,7 @@
           "id": "event_militia_garrison",
           "label": "留守城堡",
           "description": "金币+",
-          "voice": "events/e4_militia_garrison",
+          "voice": "events/e4_volunteers_pay_s1",
           "handler": "gold += 400; castle.garrison += 10",
           "reward": "+400 金 + 城堡守备 +10",
           "penalty": "无直接兵力"
@@ -143,13 +167,13 @@
       "characterId": "grim",
       "portrait": "⚒️",
       "text": "一名流亡铸剑师叩门求见，愿意为罗兰锻造装备。委托需付费，但可能得到良品；拒之门外则一无所得。",
-      "voice": "events/e5_blacksmith_intro",
+      "voice": "events/e5_d1_s1",
       "branches": [
         {
           "id": "event_blacksmith_commission",
           "label": "委托锻造",
           "description": "花钱得随机良品",
-          "voice": "events/e5_blacksmith_commission",
+          "voice": "events/e5_smith_forge_s1",
           "handler": "gold -= 250; if (Math.random() < 0.7) hero.equipment.add(randomRare()) else hero.equipment.add(randomCommon())",
           "reward": "70% 稀有 / 30% 普通",
           "penalty": "-250 金"
@@ -158,7 +182,7 @@
           "id": "event_blacksmith_refuse",
           "label": "拒之门外",
           "description": "无",
-          "voice": "events/e5_blacksmith_refuse",
+          "voice": "events/e5_smith_refuse_s1",
           "handler": "noOp",
           "reward": "无",
           "penalty": "错失装备"
@@ -174,13 +198,13 @@
       "characterId": "blind_prophet",
       "portrait": "🔮",
       "text": "一名盲眼先知在城门外吟诵预言，付费可问一战之吉凶。",
-      "voice": "events/e6_prophecy_intro",
+      "voice": "events/e6_d1_s1",
       "branches": [
         {
           "id": "event_prophecy_ask",
           "label": "求问预言",
           "description": "揭示 Boss 弱点",
-          "voice": "events/e6_prophecy_ask",
+          "voice": "events/e6_oracle_ask_s1",
           "handler": "gold -= 150; revealBossWeakness(); flag.knowsBossWeakness = true",
           "reward": "下一场 Boss 战 -10% HP",
           "penalty": "-150 金"
@@ -189,7 +213,7 @@
           "id": "event_prophecy_dismiss",
           "label": "不屑一顾",
           "description": "浪费时机",
-          "voice": "events/e6_prophecy_dismiss",
+          "voice": "events/e6_oracle_dismiss_s1",
           "handler": "noOp",
           "reward": "无",
           "penalty": "错失情报"
@@ -205,13 +229,13 @@
       "characterId": "narrator",
       "portrait": "🦗",
       "text": "蝗灾席卷粮田，开仓赈灾可保住民心与粮食，无视则粮荒人乱。",
-      "voice": "events/e7_locust_intro",
+      "voice": "events/e7_d1_s1",
       "branches": [
         {
           "id": "event_locust_relieve",
           "label": "开仓赈灾",
           "description": "花钱保粮",
-          "voice": "events/e7_locust_relieve",
+          "voice": "events/e7_locust_relief_s1",
           "handler": "gold -= 300; food -= 30; flag.locust_relieved = true",
           "reward": "保住民心与粮食基础",
           "penalty": "-300 金 -30 粮"
@@ -236,7 +260,7 @@
       "characterId": "narrator",
       "portrait": "🗡️",
       "text": "巡夜队抓到一名敌方斥候，正关在地牢。招募可得情报与兵力，处决则风险难料。",
-      "voice": "events/e8_scout_intro",
+      "voice": "events/e8_d1_s1",
       "branches": [
         {
           "id": "event_scout_recruit",
@@ -267,13 +291,13 @@
       "characterId": "narrator",
       "portrait": "🕯️",
       "text": "城外有人在搞异端祭典。捣毁可得兵力物资，旁观可维系关系但失声望。",
-      "voice": "events/e9_cult_intro",
+      "voice": "events/e9_d1_s1",
       "branches": [
         {
           "id": "event_cult_destroy",
           "label": "捣毁祭典",
           "description": "战斗胜则兵力+",
-          "voice": "events/e9_cult_destroy",
+          "voice": "events/e9_cult_raid_s1",
           "handler": "triggerBattle('cultists'); if (win) army.add('Knight', 5)",
           "reward": "胜利 +5 骑士",
           "penalty": "可能战损"
@@ -282,7 +306,7 @@
           "id": "event_cult_watch",
           "label": "旁观",
           "description": "关系+但声望-",
-          "voice": "events/e9_cult_watch",
+          "voice": "events/e9_cult_ignore_s1",
           "handler": "targetFaction.relation += 15; reputation -= 10; flag.cult_tolerated = true",
           "reward": "势力 relation +15",
           "penalty": "声望 -10；中立部落初始好感 -5"
@@ -298,7 +322,7 @@
       "characterId": "caravan_leader",
       "portrait": "💰",
       "text": "一名流浪商人兜售\"折价军资\"，言明童叟无欺。眼力好的能捡漏，莽撞的恐遇骗局。",
-      "voice": "events/e10_merchant_intro",
+      "voice": "events/e10_d1_s1",
       "branches": [
         {
           "id": "event_merchant_buy",
@@ -329,7 +353,7 @@
       "characterId": "roland",
       "portrait": "✨",
       "text": "一位披着旧王纹章斗篷的流浪者倒在城门下，怀中抱着一颗微微发光的水晶。他临终前只对罗兰说一句：\"王上……您的眼里也有这光。\"水晶触手即温，是辉光残响——旧王血脉的征兆。",
-      "voice": "events/e11_glow_echo_intro",
+      "voice": "events/e11_d1_s1",
       "branches": [
         {
           "id": "glow_touch",
@@ -369,7 +393,7 @@
       "characterId": "narrator",
       "portrait": "🌫️",
       "text": "南方海雾之地的渔夫连夜奔来城堡，跪地说：海雾里传来歌声，不是我们的语言，但旋律像极了旧王登基的颂歌。祖父说，他爷爷那辈也听过一次——后来就有了三灾。",
-      "voice": "events/e12_sea_mist_intro",
+      "voice": "events/e12_d1_s1",
       "branches": [
         {
           "id": "mist_explore",
@@ -409,7 +433,7 @@
       "characterId": "caravan_leader",
       "portrait": "🏺",
       "text": "沙下商队的向导带话说，西南沙下死域新露出一座古墓——不是亡灵军团管的，是更古老的\"沙下智者\"时代的墓。入墓风险高，但若得旧王时代的兵器，比当今神器还利。",
-      "voice": "events/e13_sand_tomb_intro",
+      "voice": "events/e13_d1_s1",
       "branches": [
         {
           "id": "tomb_explore",
@@ -449,7 +473,7 @@
       "characterId": "ignis",
       "portrait": "🕯️",
       "text": "一名深渊教团的年轻学徒逃至城下，跪求庇护。他说他曾听见裂隙低语——魔王对他说过一句\"我不是灾，我是被遗弃的影\"。他恳求罗兰倾听一次，再决定是否剿灭教团。",
-      "voice": "events/e14_rift_whisper_intro",
+      "voice": "events/e14_d1_s1",
       "branches": [
         {
           "id": "rift_listen",
@@ -489,7 +513,7 @@
       "characterId": "roland",
       "portrait": "✉️",
       "text": "一封陈旧信件送达城堡——是你登基前一同长大的旧友留下的。他在边境之战中阵亡，临终前写了一封信：罗兰，我至死相信你能成王，但我也至死相信，剑选的不是最聪明的人，是最敢承担的人。这封信要不要公开？",
-      "voice": "events/e15_old_friend_intro",
+      "voice": "events/e15_d1_s1",
       "branches": [
         {
           "id": "letter_public",
@@ -529,7 +553,7 @@
       "characterId": "roland",
       "portrait": "🌌",
       "text": "罗兰夜梦：他站在一片星辉之海中，对面是奥兰多的残影。残影说：孩子，你既承辉光，便有一个选择——继续走你的路，或借我一程。借一程者，得先王之力，但失自己一段记忆。",
-      "voice": "events/e16_glow_dream_intro",
+      "voice": "events/e16_d1_s1",
       "branches": [
         {
           "id": "dream_accept",
@@ -569,7 +593,7 @@
       "characterId": "ezel",
       "portrait": "⚔️",
       "text": "月圆之夜，伊泽尔率骑士团在城堡前点起火把，请罗兰重立\"三誓\"——不屠降者、不焚书卷、不绝祭祀。他说：王上，先王立誓在月圆之夜，今夜你也立一次，骑士团便再无迟疑。",
-      "voice": "events/e17_oath_intro",
+      "voice": "events/e17_d1_s1",
       "branches": [
         {
           "id": "oath_renew",
@@ -609,7 +633,7 @@
       "characterId": "narrator",
       "portrait": "❄️",
       "text": "冬至将至，城堡管家请罗兰定夺今年的祭典——旧王时代，冬至是\"祈春\"之日，要办得热闹；可国库吃紧，节俭也是美德。臣民的目光在您身上。",
-      "voice": "events/e18_solstice_intro",
+      "voice": "events/e18_d1_s1",
       "branches": [
         {
           "id": "solstice_grand",
@@ -649,7 +673,7 @@
       "characterId": "narrator",
       "portrait": "🌊",
       "text": "春汛突至，城下河堤告急。筑堤可保住即将成熟的麦田，疏导则保住下游村庄但失一部分农田。两难之际，田官问：王上，今年的粮靠田还是靠人？",
-      "voice": "events/e19_flood_intro",
+      "voice": "events/e19_d1_s1",
       "branches": [
         {
           "id": "flood_dike",
@@ -689,7 +713,7 @@
       "characterId": "narrator",
       "portrait": "🔦",
       "text": "近月城堡周边村落连串失踪人口——不是被怪物掳走，尸首也无伤口。巡夜队长怀疑是某势力的人在暗中操作。罗兰可选择深入调查，或暂时搁置、加强守备。",
-      "voice": "events/e20_missing_intro",
+      "voice": "events/e20_d1_s1",
       "branches": [
         {
           "id": "missing_investigate",
@@ -729,7 +753,7 @@
       "characterId": "ezel",
       "portrait": "🗡️",
       "text": "调查骑士回报：王上，失踪案查明了——是 [随机某非玩家势力] 暗中操作，意图制造恐慌、瓦解我国后勤。但他们不是奉君主之命，是某位大臣自作主张。这给了我们一个外交筹码——可借机发难，也可借机拉拢。",
-      "voice": "events/e20b_missing_reveal_intro",
+      "voice": "events/e20b_d1_s1",
       "triggerCondition": "flag.missing_investigated",
       "branches": [
         {
@@ -761,5 +785,6 @@
         }
       ]
     }
-  ]
+  ],
+  "source": "docs/story-script.md §6"
 }

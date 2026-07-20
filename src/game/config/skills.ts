@@ -10,6 +10,8 @@ export interface SkillConfig {
   skillPointCost: number
   /** 技能类型：被动（默认）/ 主动 */
   type?: 'passive' | 'active'
+  /** false 时仅保留给旧存档展示，不允许新学习。 */
+  implemented?: boolean
   /** 主动技能：法力消耗（学习等级越高消耗不变） */
   manaCost?: number
   /** 主动技能：冷却回合数（按战斗回合数计） */
@@ -53,6 +55,7 @@ export const SKILL_CONFIGS: Record<string, SkillConfig> = {
     maxLevel: 3,
     skillPointCost: 1,
     type: 'passive',
+    implemented: false,
     effect: (level) => `初始行动力 +${level * 2}`
   },
   leadership: {
@@ -93,6 +96,7 @@ export const SKILL_CONFIGS: Record<string, SkillConfig> = {
     maxLevel: 3,
     skillPointCost: 1,
     type: 'passive',
+    implemented: false,
     effect: (level) => `地形消耗 -${level * 25}%`
   },
   scouting: {
@@ -103,6 +107,7 @@ export const SKILL_CONFIGS: Record<string, SkillConfig> = {
     maxLevel: 3,
     skillPointCost: 1,
     type: 'passive',
+    implemented: false,
     effect: (level) => `视野 +${level * 2}`
   },
   logistics: {
@@ -113,6 +118,7 @@ export const SKILL_CONFIGS: Record<string, SkillConfig> = {
     maxLevel: 3,
     skillPointCost: 1,
     type: 'passive',
+    implemented: false,
     effect: (level) => `行动力 +${level}`
   },
   wisdom: {
@@ -123,6 +129,7 @@ export const SKILL_CONFIGS: Record<string, SkillConfig> = {
     maxLevel: 3,
     skillPointCost: 1,
     type: 'passive',
+    implemented: false,
     effect: (level) => `法力值 +${level * 10}`
   },
   mysticism: {
@@ -133,6 +140,7 @@ export const SKILL_CONFIGS: Record<string, SkillConfig> = {
     maxLevel: 3,
     skillPointCost: 1,
     type: 'passive',
+    implemented: false,
     effect: (level) => `法力恢复 +${level}`
   },
   eagleeye: {

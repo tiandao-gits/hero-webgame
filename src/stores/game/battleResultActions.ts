@@ -3,17 +3,45 @@ import { synchronizeFactionMembers } from '../../game/ai/world/factionState'
 import { AudioManager } from '../../game/audio/AudioManager'
 import { rollRandomDrop } from '../../game/config/items'
 import { UNIT_CONFIGS } from '../../game/config/units'
-import { applyLuck } from '../../game/utils/gameRules'
+import { applyLuck, getHeroArmyCapacity, getHeroArmyCount } from '../../game/utils/gameRules'
 import { isPassable } from '../../game/utils/terrainUtils'
 import { useBattleStore } from '../battleStore'
 import type { GameStore } from '../gameStore'
 import { ui } from '../uiStore'
 import { calculateHeroPower, calculateMapEntityPower, calculateMonsterPower } from './power'
-import { EXP_FOR_LEVEL } from './progression'
-import type { Item, MapEntity } from '../../types/game'
+import { applyHeroExperience, EXP_FOR_LEVEL } from './progression'
+import type { Hero, Item, MapEntity } from '../../types/game'
+import { appendForeignInvasionWave } from '../../game/story/storyWorldRules'
 
 type GameStoreGet = StoreApi<GameStore>['getState']
 type GameStoreSet = StoreApi<GameStore>['setState']
+
+function appendRegentHero(state: GameStore, heroes: Hero[]): Hero[] {
+  if (!state.storyFlags.regentJoinAfterBattle || heroes.some(hero => hero.id === 'regent_adrian')) return heroes
+  const leader = heroes.find(hero => hero.factionId === 'player')
+  if (!leader) return heroes
+  const occupied = new Set(heroes.map(hero => `${hero.position.x}-${hero.position.y}`))
+  state.castles.forEach(castle => occupied.add(`${castle.position.x}-${castle.position.y}`))
+  state.mapEntities.forEach(entity => occupied.add(`${entity.position.x}-${entity.position.y}`))
+  let position: Hero['position'] | null = null
+  for (let radius = 1; radius <= 5; radius++) {
+    const candidate = { x: leader.position.x + radius, y: leader.position.y }
+    if (!occupied.has(`${candidate.x}-${candidate.y}`) && isPassable(state.terrain[candidate.y]?.[candidate.x] as any)) {
+      position = candidate
+      break
+    }
+  }
+  if (!position) return heroes
+  return [...heroes, {
+    id: 'regent_adrian', name: '摄政官阿德里安', factionId: 'player', level: 8, exp: 0,
+    hp: 180, maxHp: 180, mana: 120, maxMana: 120,
+    attributes: { attack: 22, defense: 20, mana: 18, knowledge: 20 },
+    skills: [], skillPoints: 4,
+    equipment: { weapon: null, armor: null, accessory: null }, potions: [], buffs: [],
+    actionPoints: 10, maxActionPoints: 10, position,
+    army: { slots: [{ unitType: 'Cavalier', count: 8, followingHero: true }] }
+  }]
+}
 
 export function finishBattleAction(
   get: GameStoreGet,
@@ -174,7 +202,7 @@ export function finishBattleAction(
           c.id === nearestCastle.id ? { ...c, garrison: { ...c.garrison, slots: merged } } : c
         )
       }
-      if (hero && nearestCastle) set({ showHeroDeathAnimation: true })
+      if (hero && nearestCastle) set({ showHeroDeathAnimation: true, deathAnimation: { hero, castle: nearestCastle } })
       const remainingHeroes = state.heroes.filter(h => h.id !== heroId)
       const nextHero = remainingHeroes.find(h => h.factionId === 'player' && h.hp > 0)
       set({
@@ -301,13 +329,25 @@ export function finishBattleAction(
     const isBossKill = unitConfig?.isBoss === true && !state.killedBosses.includes(unitConfig.id)
     let newKilledBosses = state.killedBosses
     let newHasEmperorSword = state.hasEmperorSword
+    let newStoryFlags = { ...state.storyFlags }
     if (isBossKill) {
       newKilledBosses = [...state.killedBosses, unitConfig.id]
       AudioManager.play('victory')
-if (newKilledBosses.length >= 3 && !newHasEmperorSword) {
-newHasEmperorSword = true
-ui.toast.success(`恭喜！你击败了所有终极Boss，获得地图唯一神器「帝王之剑」！`)
-}
+      const shardByBoss: Record<string, string> = {
+        bosslichking: 'iceShard',
+        bossreddragon: 'fireShard',
+        bossdemonlord: 'abyssShard'
+      }
+      const shard = shardByBoss[unitConfig.id]
+      if (shard) {
+        newStoryFlags = { ...newStoryFlags, [shard]: true }
+        AudioManager.play('shardCollect')
+        ui.toast.success('本源碎片已归入王国秘库，三片集齐后可开启魂渊')
+      }
+      if (unitConfig.id === 'bossemperorsoul' && !newHasEmperorSword) {
+        newStoryFlags = { ...newStoryFlags, emperorSoulDefeated: true }
+        ui.toast.success('帝王魂魄已经战败，先完成魂魄抉择，再决定帝王之剑的重铸方式。')
+      }
     } else {
       AudioManager.play('victory')
     }
@@ -336,11 +376,8 @@ ui.toast.success(`恭喜！你击败了所有终极Boss，获得地图唯一神�
     const oldLevel = currentHero?.level || 1
     const oldExp = currentHero?.exp || 0
     const newExp = oldExp + expGain
-    let newLevel = oldLevel
-    while (newExp >= EXP_FOR_LEVEL(newLevel)) {
-      newLevel++
-    }
-    const levelUp = newLevel > oldLevel
+    const levelUp = newExp >= EXP_FOR_LEVEL(oldLevel)
+    const newLevel = levelUp ? oldLevel + 1 : oldLevel
 
     const rewards = {
       exp: expGain,
@@ -366,7 +403,7 @@ ui.toast.success(`恭喜！你击败了所有终极Boss，获得地图唯一神�
     const battleHeroUnit = battleUnits.find(u => u.side === 'player' && u.isHero)
     const heroSurvivedHp = battleHeroUnit ? battleHeroUnit.currentHp : 0
 
-    const updatedHeroes = state.heroes.map(h => {
+    let updatedHeroes = state.heroes.map(h => {
       if (h.id === state.selectedHero) {
         // 只回写跟随英雄参战的 slot；非参战 slot（如驻军）保持原样
         const newSlots = h.army.slots.map(slot => {
@@ -388,13 +425,8 @@ ui.toast.success(`恭喜！你击败了所有终极Boss，获得地图唯一神�
         })
 
         const updated = {
-          ...h,
-          exp: newExp,
-          level: newLevel,
-          maxHp: levelUp ? h.maxHp + (newLevel - oldLevel) * 20 : h.maxHp,
-          hp: levelUp
-            ? Math.min(h.maxHp + (newLevel - oldLevel) * 20, heroSurvivedHp > 0 ? heroSurvivedHp + (newLevel - oldLevel) * 20 : h.hp)
-            : (heroSurvivedHp > 0 ? heroSurvivedHp : h.hp),
+          ...applyHeroExperience(h, expGain),
+          hp: heroSurvivedHp > 0 ? heroSurvivedHp : h.hp,
           army: { slots: newSlots }
         }
         if (newInventoryItem) {
@@ -405,7 +437,39 @@ ui.toast.success(`恭喜！你击败了所有终极Boss，获得地图唯一神�
       return h
     })
 
+    if (state.hasEmperorSword && state.storyFlags.soulPurified) {
+      updatedHeroes = updatedHeroes.map(hero => hero.factionId === 'player'
+        ? { ...hero, hp: Math.min(hero.maxHp, hero.hp + Math.max(10, Math.floor(hero.maxHp * 0.15))) }
+        : hero)
+    }
+    if (unitConfig?.id === 'bossreddragon' && state.storyFlags.enemy_1_recruitable) {
+      updatedHeroes = updatedHeroes.map(hero => {
+        if (hero.id !== state.selectedHero) return hero
+        const count = Math.min(3, Math.max(0, getHeroArmyCapacity(hero) - getHeroArmyCount(hero)))
+        if (count <= 0) return hero
+        const existing = hero.army.slots.find(slot => slot.unitType === 'ShadowKnight')
+        const slots = existing
+          ? hero.army.slots.map(slot => slot.unitType === 'ShadowKnight' ? { ...slot, count: slot.count + count } : slot)
+          : [...hero.army.slots, { unitType: 'ShadowKnight', count, followingHero: true }]
+        return { ...hero, army: { slots } }
+      })
+    }
+    if (unitConfig?.id === 'bosslichking' && state.storyFlags.p1_freePromise) newStoryFlags.lichFreed = true
+    if (unitConfig?.id === 'bossemperorsoul') updatedHeroes = appendRegentHero(state, updatedHeroes)
+
     const newResources = { ...state.resources, gold: state.resources.gold + goldGain }
+    let newMainMapEntities = state.mapEntities.filter(mapEntity => mapEntity.id !== entityId)
+    if (entity?.data.storyEncounter === 'foreign_invasion') {
+      const wave = Number(entity.data.foreignWave || 1)
+      if (wave < 3) {
+        newStoryFlags.foreign_invasion_wave = wave + 1
+        newMainMapEntities = appendForeignInvasionWave({ ...state, mapEntities: newMainMapEntities }, wave + 1)
+        ui.toast.success(`异界远征军第 ${wave} 波已被击退，第 ${wave + 1} 波正在南方登陆！`)
+      } else {
+        newStoryFlags.foreign_faction_defeated = true
+        ui.toast.success('异界远征军三波攻势全部瓦解！大陆守住了最后一道海岸。')
+      }
+    }
 
     // 中立部落战斗胜利：部落成为玩家附属地（不删除实体，转交所有权）
     const isNeutralTribe = entity?.type === 'neutral_tribe'
@@ -430,6 +494,7 @@ ui.toast.success(`恭喜！你击败了所有终极Boss，获得地图唯一神�
         currentBattleEntityId: null,
         killedBosses: newKilledBosses,
         hasEmperorSword: newHasEmperorSword,
+        storyFlags: newStoryFlags,
         battleRewards: {
           ...rewards,
           bossKilled: false  // 部落归顺不算 Boss 击杀
@@ -449,23 +514,27 @@ ui.toast.success(`恭喜！你击败了所有终极Boss，获得地图唯一神�
       set({
         dungeons: newDungeons,
         heroes: updatedHeroes,
+        factions: synchronizeFactionMembers(state.factions, updatedHeroes, state.castles),
         resources: newResources,
         gamePhase: 'map',
         currentBattleEntityId: null,
         killedBosses: newKilledBosses,
         hasEmperorSword: newHasEmperorSword,
+        storyFlags: newStoryFlags,
         monstersKilled: state.monstersKilled + 1,
         battleRewards: rewards
       })
     } else {
       set({
-        mapEntities: state.mapEntities.filter(e => e.id !== entityId),
+        mapEntities: newMainMapEntities,
         heroes: updatedHeroes,
+        factions: synchronizeFactionMembers(state.factions, updatedHeroes, state.castles),
         resources: newResources,
         gamePhase: 'map',
         currentBattleEntityId: null,
         killedBosses: newKilledBosses,
         hasEmperorSword: newHasEmperorSword,
+        storyFlags: newStoryFlags,
         monstersKilled: state.monstersKilled + 1,
         battleRewards: rewards
       })
@@ -499,9 +568,9 @@ ui.toast.success(`恭喜！你击败了所有终极Boss，获得地图唯一神�
         c.id === nearestCastle.id ? { ...c, garrison: { ...c.garrison, slots: merged } } : c
       )
     }
-    // 触发英雄阵亡动画
+    // 触发英雄阵亡动画（保存快照：英雄即将从 heroes 移除，组件无法反查）
     if (hero && nearestCastle) {
-      set({ showHeroDeathAnimation: true })
+      set({ showHeroDeathAnimation: true, deathAnimation: { hero, castle: nearestCastle } })
     }
     // 从地图移除英雄，自动选择下一个玩家英雄
     const remainingHeroes = state.heroes.filter(h => h.id !== heroId)

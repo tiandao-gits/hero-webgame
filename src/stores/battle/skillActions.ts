@@ -30,6 +30,8 @@ export function createSkillActions(
     castActiveSkill: (heroUnitId, skillId, targetId) => {
       const state = get()
       if (state.battlePhase !== 'combat') return  // 战斗已结束，拒绝操作
+      // 回合归属校验：仅当前行动单位可施放主动技能（同 moveUnit）
+      if (state.turnOrder[state.currentTurnIndex] !== heroUnitId) return
       const hero = state.units.find(u => u.id === heroUnitId)
       const target = state.units.find(u => u.id === targetId)
       if (!hero || !hero.isHero || hero.hasAttacked) return

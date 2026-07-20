@@ -1,7 +1,7 @@
 import { UNIT_CONFIGS } from '../../game/config/units'
 import { findNearestPassable, generateTerrain, isPassable } from '../../game/utils/terrainUtils'
-import { getHeroArmyCount } from '../../game/utils/gameRules'
-import { Castle, DungeonMap, Faction, GameState, Hero, MapEntity, NarrativeScene, Position, Potion, Resources, Task } from '../../types/game'
+import { Castle, DungeonMap, Faction, GameState, Hero, MapEntity, Position, Potion, Resources, Task } from '../../types/game'
+import { createStoryTasks, pickRandomEvent } from '../../game/story/storyData'
 import { createMixedMonsterArmy } from './armyGeneration'
 import { calculateMonsterPower } from './power'
 import { createInitialFactionAIState } from '../../game/ai/world/factionAIState'
@@ -100,7 +100,7 @@ export const createInitialCastle = (): Castle => ({
 // 创建敌方城堡
 export const createEnemyCastle = (id: string, factionId: string, x: number, y: number): Castle => ({
   id,
-  name: `${factionId === 'enemy_1' ? '暗影' : '亡灵'}要塞`,
+  name: `${factionId === 'enemy_1' ? '暗影' : factionId === 'enemy_2' ? '亡灵' : '深渊'}要塞`,
   owner: 'enemy',
   factionId,
   position: { x, y },
@@ -109,10 +109,14 @@ export const createEnemyCastle = (id: string, factionId: string, x: number, y: n
     { id: `${id}_barracks`, type: 'barracks', level: 1 }
   ],
   garrison: {
-    slots: [
-      { unitType: 'Goblin', count: 20, followingHero: false },
-      { unitType: 'Orc', count: 10, followingHero: false }
-    ]
+    slots: factionId === 'enemy_3'
+      ? [
+          { unitType: 'Infernal', count: 8, followingHero: false }
+        ]
+      : [
+          { unitType: factionId === 'enemy_2' ? 'Skeleton' : 'Goblin', count: 20, followingHero: false },
+          { unitType: factionId === 'enemy_2' ? 'Zombie' : 'Orc', count: 10, followingHero: false }
+        ]
   },
   wallHp: 150,
   maxWallHp: 150,
@@ -135,10 +139,11 @@ export const createInitialFactions = (): Faction[] => [
     heroes: ['hero_1'],
     diplomacyStatus: {
       enemy_1: 'peace',
-      enemy_2: 'peace'
+      enemy_2: 'peace',
+      enemy_3: 'peace'
     },
     peaceTurns: {},
-    missionProgress: { enemy_1: 0, enemy_2: 0 }
+    missionProgress: { enemy_1: 0, enemy_2: 0, enemy_3: 0 }
   },
   {
     id: 'enemy_1',
@@ -150,7 +155,8 @@ export const createInitialFactions = (): Faction[] => [
     heroes: ['hero_enemy_1'],
     diplomacyStatus: {
       player: 'peace',
-      enemy_2: 'peace'
+      enemy_2: 'peace',
+      enemy_3: 'peace'
     },
     peaceTurns: {},
     ai: createInitialFactionAIState('enemy_1')
@@ -165,111 +171,33 @@ export const createInitialFactions = (): Faction[] => [
     heroes: ['hero_enemy_2'],
     diplomacyStatus: {
       player: 'peace',
-      enemy_1: 'peace'
+      enemy_1: 'peace',
+      enemy_3: 'peace'
     },
     peaceTurns: {},
     ai: createInitialFactionAIState('enemy_2')
+  },
+  {
+    id: 'enemy_3',
+    name: '深渊教团',
+    power: 135,
+    relation: -15,
+    isPlayer: false,
+    castles: ['castle_enemy_3'],
+    heroes: ['hero_enemy_3'],
+    diplomacyStatus: {
+      player: 'peace',
+      enemy_1: 'peace',
+      enemy_2: 'peace'
+    },
+    peaceTurns: {},
+    ai: createInitialFactionAIState('enemy_3')
   }
 ]
 
-// 创建初始任务
-export const createInitialTasks = (): Task[] => [
-  {
-    id: 'task_1',
-    title: '探索未知领域',
-    description: '让罗兰从狮鹫城堡出发，探索主地图并收集至少3个资源点',
-    type: 'main',
-    completed: false,
-    reward: '1000金币，5宝石',
-    rewardData: { gold: 1000, gems: 5 }
-  },
-  {
-    id: 'task_2',
-    title: '击败怪物',
-    description: '清剿狮鹫领边境的5个怪物营地，为城堡打开安全通道',
-    type: 'main',
-    completed: false,
-    reward: '经验值+500，500金币',
-    rewardData: { gold: 500, exp: 500 }
-  },
-  {
-    id: 'task_3',
-    title: '建立外交关系',
-    description: '在暗影王国或亡灵军团中选择一方，通过外交达成停战协议',
-    type: 'side',
-    completed: false,
-    reward: '500金币，3宝石',
-    rewardData: { gold: 500, gems: 3 }
-  },
-  {
-    id: 'task_4',
-    title: '挑战Boss',
-    description: '找到并击败地图上的任意一个终极Boss',
-    type: 'boss',
-    completed: false,
-    reward: '3000金币，5宝石',
-    rewardData: { gold: 3000, gems: 5 }
-  },
-  {
-    id: 'task_5',
-    title: '帝王之剑（主线）',
-    description: '击败地图上三大终极Boss（赤焰龙皇、巫妖之王、深渊魔王），获得地图唯一神器「帝王之剑」',
-    type: 'main',
-    completed: false,
-    reward: '神器：帝王之剑',
-    rewardData: { gold: 5000 }
-  }
-]
-
-export const createRandomNarrative = (turn: number, state: GameState): NarrativeScene => {
-  const castle = state.castles.find(c => c.owner === 'player' || c.factionId === 'player')
-  const hero = state.heroes.find(h => h.factionId === 'player')
-  const foreignFactions = state.factions.filter(f => !f.isPlayer)
-  const envoyFaction = foreignFactions[turn % Math.max(1, foreignFactions.length)]
-  const threat = state.mapEntities.find(entity => entity.type === 'monster')
-  const threatType = threat?.data?.unitType as string | undefined
-  const threatName = threatType ? (UNIT_CONFIGS[threatType]?.name || threatType) : '边境怪物'
-  const armyCount = hero ? getHeroArmyCount(hero) : 0
-  const castleName = castle?.name || '狮鹫城堡'
-  const heroName = hero?.name || '罗兰'
-  const factionName = envoyFaction?.name || '邻近势力'
-  const scenes: Omit<NarrativeScene, 'id'>[] = [
-    {
-      title: '迷途商队', speaker: '商队领队', portrait: '🐫', mandatory: true,
-      text: `前往 ${castleName} 的商队在 ${threatName} 营地附近受阻，请求 ${heroName} 派出部队护送。当前远征军共 ${armyCount} 人，这次决定会直接影响城堡补给。`,
-      choices: [
-        { id: 'event_caravan_guard', label: '出资护送', description: '支付300金币，获得25木材与20矿石。' },
-        { id: 'event_caravan_tax', label: '征收通行税', description: '获得650金币，但错过物资。' }
-      ]
-    },
-    {
-      title: '边城疫病', speaker: '城堡医师', portrait: '🩺', mandatory: true,
-      text: `${castleName} 的居民区出现疫病，医师警告它可能蔓延到 ${heroName} 的部队。立即隔离代价高昂，放任则会损失城堡人口与现有兵力。`,
-      choices: [
-        { id: 'event_plague_quarantine', label: '立即隔离', description: '支付400金币，仅损失少量人口。' },
-        { id: 'event_plague_ignore', label: '维持生产', description: '英雄扣血、部队与人口受损。' }
-      ]
-    },
-    {
-      title: '不请自来的使者', speaker: '异邦使者', portrait: '📜', mandatory: true,
-      text: `${factionName} 的使者抵达 ${castleName}，试探你对边境驻军的态度。礼遇会改善与该势力的关系，羞辱则可能让真实地图上的这支势力立即宣战。`,
-      choices: [
-        { id: 'event_envoy_welcome', label: '设宴款待', description: '支付250金币，提升其他势力友好度。' },
-        { id: 'event_envoy_insult', label: '逐出使者', description: '可能导致一个势力立即宣战。' }
-      ]
-    },
-    {
-      title: '边境义勇军', speaker: '民兵队长', portrait: '🛡️', mandatory: true,
-      text: `${castleName} 周边村落组织了枪兵义勇军，希望加入 ${heroName} 当前的 ${armyCount} 人队伍。是否能全部接纳，取决于英雄领导术提供的真实带兵上限。`,
-      choices: [
-        { id: 'event_volunteers_accept', label: '编入军队', description: '在带兵上限内获得最多18名枪兵。' },
-        { id: 'event_volunteers_pay', label: '安排守备', description: '获得350金币地方捐助。' }
-      ]
-    }
-  ]
-  const scene = scenes[Math.floor(Math.random() * scenes.length)]
-  return { ...scene, id: `random_event_${turn}_${Math.random().toString(36).slice(2, 6)}` }
-}
+// JSON 是任务与随机事件的事实来源；保留导出名以兼容 Store 入口。
+export const createInitialTasks = createStoryTasks
+export const createRandomNarrative = pickRandomEvent
 
 export const createTaskStoryText = (task: Task, state: GameState & { killedBosses?: string[] }): string => {
   const hero = state.heroes.find(h => h.factionId === 'player')
@@ -537,6 +465,8 @@ export const generateMapEntities = (
   if (tp1) entities.push({ id: 'teleport_dungeon_1', type: 'teleport', position: tp1, data: { dungeonId: 'dungeon_1', name: '幽暗矿坑入口' } })
   const tp2 = nearPassablePos(30, 50)
   if (tp2) entities.push({ id: 'teleport_dungeon_2', type: 'teleport', position: tp2, data: { dungeonId: 'dungeon_2', name: '古墓密道入口' } })
+  const tp3 = nearPassablePos(48, 67)
+  if (tp3) entities.push({ id: 'teleport_dungeon_3', type: 'teleport', position: tp3, data: { dungeonId: 'dungeon_3', name: '魂渊封印入口' } })
 
   // 添加玩家周边弱怪（战斗力为玩家的 50%-70%）
   if (playerPos && playerPower) {
@@ -554,17 +484,21 @@ export const generateDungeons = (): DungeonMap[] => {
     name: string,
     returnPosition: Position,
     unitPool: string[],
-    chestGold: number
+    chestGold: number,
+    bossUnitType?: string
   ): DungeonMap => {
     const size = 30
     const entryPosition = { x: 15, y: 15 }
     const chestPosition = { x: 25, y: 25 }
+    const bossPosition = { x: 15, y: 4 }
     const terrain = generateTerrain(size, true, id) as unknown as string[][]
     terrain[entryPosition.y][entryPosition.x] = 'cave'
     terrain[chestPosition.y][chestPosition.x] = 'stone'
+    if (bossUnitType) terrain[bossPosition.y][bossPosition.x] = 'cave'
     const occupied = new Set<string>([
       `${entryPosition.x}-${entryPosition.y}`,
-      `${chestPosition.x}-${chestPosition.y}`
+      `${chestPosition.x}-${chestPosition.y}`,
+      ...(bossUnitType ? [`${bossPosition.x}-${bossPosition.y}`] : [])
     ])
     const entities: MapEntity[] = []
 
@@ -605,13 +539,22 @@ export const generateDungeons = (): DungeonMap[] => {
       position: entryPosition,
       data: { isExit: true, name: '返回主地图' }
     })
+    if (bossUnitType) {
+      entities.push({
+        id: `${id}_emperor_soul`,
+        type: 'monster',
+        position: bossPosition,
+        data: { unitType: bossUnitType, count: 1, army: [{ unitType: bossUnitType, count: 1 }] }
+      })
+    }
 
     return { id, name, size, entryPosition, returnPosition, cleared: false, terrain, entities }
   }
 
   return [
     createDungeon('dungeon_1', '幽暗矿坑', { x: 40, y: 30 }, ['Goblin', 'Spider', 'Bear', 'Werewolf', 'Golem'], 5000),
-    createDungeon('dungeon_2', '古墓密道', { x: 30, y: 50 }, ['Skeleton', 'Zombie', 'Vampire', 'Ghost', 'Witch'], 6000)
+    createDungeon('dungeon_2', '古墓密道', { x: 30, y: 50 }, ['Skeleton', 'Zombie', 'Vampire', 'Ghost', 'Witch'], 6000),
+    createDungeon('dungeon_3', '魂渊', { x: 48, y: 67 }, ['Ghost', 'Witch', 'Demon', 'Vampire'], 8000, 'BossEmperorSoul')
   ]
 }
 

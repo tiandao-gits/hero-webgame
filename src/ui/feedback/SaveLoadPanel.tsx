@@ -29,6 +29,23 @@ export function SaveLoadPanel({ mode, onClose, onLoaded, initialTab }: SaveLoadP
       ui.toast.warning('自动存档槽位不可手动保存')
       return
     }
+    // 低危 #5：覆盖已有存档前必须二次确认，避免误点覆盖丢失重要进度。
+    if (slots[slotIndex]?.occupied) {
+      ui.confirm(
+        '覆盖存档',
+        `存档槽位 ${slotIndex + 1} 已有存档（回合 ${slots[slotIndex].turn}，${slots[slotIndex].heroCount} 英雄）。\n覆盖后原存档将永久丢失，确定继续吗？`,
+        () => {
+          const ok = saveToSlot(slotIndex)
+          if (ok) {
+            ui.toast.success(`已保存到存档槽位 ${slotIndex + 1}`)
+          } else {
+            ui.toast.error('保存失败，请重试')
+          }
+        },
+        { confirmText: '覆盖', cancelText: '取消' }
+      )
+      return
+    }
     const ok = saveToSlot(slotIndex)
     if (ok) {
       ui.toast.success(`已保存到存档槽位 ${slotIndex + 1}`)

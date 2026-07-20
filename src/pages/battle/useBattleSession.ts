@@ -28,7 +28,22 @@ export function useBattleSession() {
   useEffect(() => {
     const state = useGameStore.getState()
     const hero = state.heroes.find(candidate => candidate.id === state.selectedHero)
-    if (!hero) return
+    // 路由守卫：无有效战斗上下文时不初始化战斗。
+    // 覆盖：刷新页面（store 无持久化，heroes 为空）、直接输入 /battle、
+    // 战斗结算后浏览器前进/后退残留。否则玩家会被困在空战斗页（无任何出口），
+    // 或被初始化一场无来源的幻影战斗。
+    const hasBattleContext = Boolean(state.currentBattleEntityId || state.currentBattleCastleId)
+    if (!hero || state.gamePhase !== 'battle' || !hasBattleContext) {
+      if (state.gamePhase === 'battle') {
+        // gamePhase 卡在 battle 会让 GamePage 把用户弹回本路由，先解开死循环
+        useGameStore.setState({ gamePhase: 'map' })
+      }
+      navigate(state.heroes.length > 0 ? '/game' : '/', { replace: true })
+      return
+    }
+    // 清理上一场战斗的残留（浏览器后退绕过 exitBattle 时会留下 battlePhase:'result'），
+    // 防止下方 finish effect 在挂载首轮用旧 result 对新战斗重复结算。
+    useBattleStore.setState({ battlePhase: 'deploy', result: null })
 
     const playerArmy = hero.army.slots.filter(slot => slot.followingHero)
     const equipment = calculateEquipmentBonuses(hero.equipment)
@@ -45,7 +60,8 @@ export function useBattleSession() {
       maxMana: hero.maxMana + equipment.mana,
       critRate: equipment.critRate,
       critDamage: equipment.critDamage,
-      skills: hero.skills
+      skills: hero.skills,
+      troopAttackBonuses: hero.troopAttackBonuses
     }
 
     const castle = state.currentBattleCastleId
@@ -72,39 +88,57 @@ export function useBattleSession() {
       ? state.dungeons.find(dungeon => dungeon.id === state.currentDungeonId)?.entities || []
       : state.mapEntities
     const entity = activeEntities.find(candidate => candidate.id === state.currentBattleEntityId)
+    if (!entity) {
+      // 战斗目标实体不存在（可能已在前置流程中被移除）：不初始化幻影战斗，回退到地图
+      useGameStore.setState({ gamePhase: 'map', currentBattleEntityId: null })
+      navigate('/game', { replace: true })
+      return
+    }
     let enemyArmy: { unitType: string; count: number }[]
-    if (entity?.type === 'neutral_tribe') {
+    if (entity.type === 'neutral_tribe') {
       enemyArmy = (entity.data.originalArmy || []).filter((slot: { count: number }) => slot.count > 0)
       if (!enemyArmy.length) enemyArmy = [{ unitType: 'pikeman', count: 5 }]
-    } else if (entity) {
+    } else {
       enemyArmy = (entity.data.army || [{ unitType: entity.data.unitType, count: entity.data.count }])
         .filter((slot: { count: number }) => slot.count > 0)
-    } else {
-      enemyArmy = [
-        { unitType: 'Goblin', count: 15 },
-        { unitType: 'Orc', count: 8 },
-        { unitType: 'Wolf', count: 10 }
-      ]
     }
     const bossUnitTypes = enemyArmy
       .filter(slot => UNIT_CONFIGS[slot.unitType]?.isBoss)
       .map(slot => slot.unitType)
+    const bossId = bossUnitTypes.length ? UNIT_CONFIGS[bossUnitTypes[0]]?.id : undefined
+    const narrativeMultiplier = bossId === 'bosslichking'
+      ? Number(state.storyFlags.lichBossHpMultiplier || 1)
+      : bossId === 'bossreddragon'
+        ? Number(state.storyFlags.dragonBossHpMultiplier || 1)
+        : bossId === 'bossdemonlord'
+          ? Number(state.storyFlags.demonBossHpMultiplier || 1)
+          : bossId === 'bossemperorsoul'
+            ? Number(state.storyFlags.emperorBossHpMultiplier || 1)
+            : 1
+    const weaknessMultiplier = state.storyFlags.knowsBossWeakness ? 0.95 : 1
+    const sealMultiplier = bossId === 'bossreddragon' && state.storyFlags.sealBookFound ? 0.9 : 1
+    const bossHpMultiplier = narrativeMultiplier * weaknessMultiplier * sealMultiplier
     initBattle({
       playerArmy,
       enemyArmy,
       playerHero,
       enemyHero: null,
       bossUnitTypes: bossUnitTypes.length ? bossUnitTypes : undefined,
+      bossHpMultiplier,
+      skipBossFirstTurn: bossId === 'bossemperorsoul' && Boolean(state.storyFlags.emperorSkipFirstTurn),
       battleType: 'field',
       region: deriveBattleRegion(hero.position)
     })
-  }, [initBattle])
+  }, [initBattle, navigate])
 
   const hasFinished = useRef(false)
   useEffect(() => {
-    if (battlePhase === 'result' && result && !hasFinished.current) {
+    // 读取实时状态而非渲染闭包值：挂载首轮 init effect 可能刚清掉上一场残留的
+    // result/battlePhase，但本 effect 的闭包仍持旧值，直接信闭包会重复结算。
+    const live = useBattleStore.getState()
+    if (live.battlePhase === 'result' && live.result && !hasFinished.current) {
       hasFinished.current = true
-      finishBattle(result)
+      finishBattle(live.result)
     }
   }, [battlePhase, finishBattle, result])
 
