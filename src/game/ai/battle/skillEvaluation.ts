@@ -1,5 +1,5 @@
 import type { BattleUnit, HeroSkill } from '../../../types/game'
-import { SKILL_CONFIGS } from '../../config/skills'
+import { getActiveSkillDamageFormula, getActiveSkillRawDamage, SKILL_CONFIGS } from '../../config/skills'
 import { getAttackRange } from '../../config/units'
 import { manhattan } from './rules'
 import { unitThreatValue } from './tacticalContext'
@@ -69,10 +69,10 @@ export function chooseBestHeroSkill(
       let score = 0
       if (config.castType === 'single') {
         affected = [target]
-        score = damageValue(Math.floor(hero.attack * (1.8 + skill.level * 0.45)), target)
+        score = damageValue(getActiveSkillRawDamage(config, skill.level, hero.attack), target)
       } else if (config.castType === 'aoe') {
         affected = enemies.filter(enemy => manhattan(enemy.position, target.position) <= 1)
-        const rawDamage = Math.floor(hero.attack * (1.3 + skill.level * 0.3))
+        const rawDamage = getActiveSkillRawDamage(config, skill.level, hero.attack)
         score = affected.reduce((sum, enemy) => sum + damageValue(rawDamage, enemy), 0)
       } else if (config.castType === 'chain') {
         const maxJumps = 3 + skill.level
@@ -87,8 +87,10 @@ export function chooseBestHeroSkill(
           affected.push(next)
           current = next
         }
+        const rawDamage = getActiveSkillRawDamage(config, skill.level, hero.attack)
+        const chainDecay = getActiveSkillDamageFormula(config, skill.level)?.chainDecay ?? 1
         score = affected.reduce((sum, enemy, index) =>
-          sum + damageValue(Math.floor(hero.attack * 1.5 * Math.pow(0.8, index)), enemy), 0)
+          sum + damageValue(Math.floor(rawDamage * Math.pow(chainDecay, index)), enemy), 0)
       }
       if (affected.length) {
         choices.push({

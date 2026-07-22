@@ -168,7 +168,7 @@ export function createHeroActions(set: GameStoreSet, get: GameStoreGet): Pick<Ga
           break
       }
     
-      // 提升生命值和行动力
+      // 提升生命值和行动力；升级会恢复满血。
       updatedHero.maxHp += 10
       updatedHero.hp = updatedHero.maxHp
       updatedHero.maxActionPoints += 1

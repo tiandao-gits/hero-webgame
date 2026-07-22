@@ -2,25 +2,35 @@ import { create } from 'zustand'
 import { GameState, Hero, Castle, Resources, GamePhase, Position, MapEntity, Task, Potion, Item, Building, PotionType, NarrativeScene } from '../types/game'
 import { AIManager } from '../game/ai/AIManager'
 import { UNIT_CONFIGS } from '../game/config/units'
+import { createRoyalLegacyItems, rollRandomDrop } from '../game/config/items'
 import { BUILDING_CONFIGS } from '../game/config/buildings'
 import { RESOURCE_NAMES } from '../game/config/resources'
 import { AudioManager } from '../game/audio/AudioManager'
 import { generateTerrain, findPath, findNearestPassable, isPassable, reachableCount } from '../game/utils/terrainUtils'
+import { carveCorridor, ensureConnectivity } from '../game/utils/mapStructureUtils'
 import { ui } from './uiStore'
 import { useSaveStore } from './saveStore'
 import { applyLuck, getHeroArmyCapacity, getHeroArmyCount, getHeroVisionRange } from '../game/utils/gameRules'
+import { blocksPathTraversal } from '../game/utils/mapEntityRules'
+import { canAttackWorldCastle } from '../game/utils/diplomacyRules'
 import { synchronizeFactionMembers } from '../game/ai/world/factionState'
 import { ensureFactionAIState } from '../game/ai/world/factionAIState'
 export { EXP_FOR_LEVEL } from './game/progression'
 import { finishBattleAction } from './game/battleResultActions'
 import { createMixedMonsterArmy, MixedArmySlot } from './game/armyGeneration'
+import { chooseOverwhelmedMonsterOutcome, MONSTER_OVERWHELM_POWER_RATIO } from './game/monsterEncounterRules'
 import { createHeroActions } from './game/heroActions'
 import { createCastleActions } from './game/castleActions'
 import { createDiplomacyActions } from './game/diplomacyActions'
+import { createDebugCheatActions } from './game/debugCheatActions'
+import { createWorldCombatActions } from './game/worldCombatActions'
+import { spendWorldAttackActionPoint } from './game/worldActionRules'
+import { WALL_HP_PER_POPULATION_LEVEL } from './game/castleMaintenanceRules'
 import { applyHeroExperience } from './game/progression'
 import { getNarrativeScene } from '../game/story/storyData'
 import { areTaskPrerequisitesMet, isTaskComplete } from '../game/story/taskRules'
 import { getNextStoryBeat } from '../game/story/storyProgression'
+import { createFatherLegacyScene } from '../game/story/mapEventScenes'
 import {
   createEnemyCastle,
   createInitialCastle,
@@ -31,6 +41,7 @@ import {
   createTaskStoryText,
   generateDungeons,
   generateMapEntities,
+  generateNeutralCastles,
   initialResources
 } from './game/initialState'
 export { POTION_CONFIGS } from './game/initialState'
@@ -114,6 +125,8 @@ function mergeExploredIncremental(
 }
 
 export interface GameStore extends GameState {
+  /** 仅用于大地图逐格动画；移动期间 UI 可暂停昂贵的可达范围重算。 */
+  movingHeroId: string | null
   // Actions
   startNewGame: () => void
   setGamePhase: (phase: GamePhase) => void
@@ -154,6 +167,7 @@ export interface GameStore extends GameState {
   respondAllianceWar: (requestId: string, accept: boolean) => void
   occupyCastle: (castleId: string, newOwnerId: string) => void
   repairCastleWall: (castleId: string, amount: number) => void
+  upgradeCastleWall: (castleId: string) => void
   produceSiegeEquipment: (castleId: string, equipmentType: 'catapult' | 'ballista' | 'siegeTower') => void
   declareWar: (factionId1: string, factionId2: string) => void
   makePeace: (factionId1: string, factionId2: string) => void
@@ -172,6 +186,10 @@ export interface GameStore extends GameState {
   // 当前攻城战目标城堡 id（野战时为 null）
   currentBattleCastleId: string | null
   setCurrentBattleCastleId: (id: string | null) => void
+  // 当前敌方英雄野战目标 id（攻击大地图上的非己方英雄时设置，野战以外为 null）
+  currentBattleEnemyHeroId: string | null
+  setCurrentBattleEnemyHeroId: (id: string | null) => void
+  engageWorldHero: (attackerHeroId: string, defenderHeroId: string) => boolean
   // 结束战斗并处理后续（移除怪物/给经验/英雄死亡/返回地图）
   finishBattle: (result: 'victory' | 'defeat' | 'draw' | 'retreat') => void
   // 部队调度：在英雄与城堡之间转移兵力（direction: 'toCastle' 英雄->城堡, 'toHero' 城堡->英雄）
@@ -210,11 +228,24 @@ export interface GameStore extends GameState {
   } | null
   clearBattleRewards: () => void
   // 中立部队招募提示（战斗力碾压时怪物想加入我方）
-  recruitPrompt: { entityId: string; unitType: string; count: number; heroId: string } | null
+  // army 为完整混编队伍（支持多兵种），保持与 MapEntity.data.army 一致的结构
+  recruitPrompt: { entityId: string; heroId: string; army: { unitType: string; count: number }[] } | null
   acceptRecruit: () => void
   rejectRecruit: () => void
+  // 怪物逃跑提示（战斗力碾压时怪物逃跑并留下战利品）
+  fleeLootPrompt: {
+    entityId: string
+    heroId: string
+    armyDesc: string
+    gold: number
+    item: { name: string; icon: string } | null
+    itemData: Item | null
+  } | null
+  dismissFleeLoot: () => void
   // 中立部落系统：贿赂（花金币提升好感，≥100归顺）
   bribeTribe: (entityId: string, heroId: string) => void
+  // 中立部落系统：发起攻打（同一部落每回合最多一次）
+  attackTribe: (entityId: string, heroId: string) => boolean
   // 中立部落系统：升级附属地（消耗资源，提升朝贡等级）
   upgradeVassal: (entityId: string) => void
   // 中立部落系统：AI 攻打中立部落胜利后接管附属
@@ -237,6 +268,8 @@ export interface GameStore extends GameState {
   narrativeScene: NarrativeScene | null
   resolveNarrativeChoice: (choiceId: string) => void
   queueNarrativeScene: (scene: NarrativeScene) => void
+  // 调试秘籍入口；返回是否识别并成功执行。
+  executeDebugCheat: (command: string) => boolean
 }
 
 // 初始资源（增加初始资源量，让前期发展更顺畅）
@@ -258,9 +291,11 @@ showHeroDeathAnimation: false,
 deathAnimation: null,
 currentBattleEntityId: null,
 currentBattleCastleId: null,
+currentBattleEnemyHeroId: null,
 turnNotifications: [],
 aiTurnActive: false,
 recruitPrompt: null,
+fleeLootPrompt: null,
 pendingActivityLog: [],
 castleBattleMode: null,
 castleBattlePrompt: null,
@@ -282,6 +317,7 @@ castleBattlePrompt: null,
   monstersKilled: 0,
   resourcesCollected: 0,
   exploredTiles: {},
+  movingHeroId: null,
 
   // Actions
   startNewGame: () => {
@@ -312,28 +348,24 @@ castleBattlePrompt: null,
     forcePassable(68, 66)
 
     // 战略据点之间必须存在至少一条可达走廊，否则持久战争任务会创建成功却永远无法行军。
+    // carveCorridor 抽出到 mapStructureUtils，这里收集走廊格子用于实体预留
     const strategicCorridorPositions: Position[] = []
-    const carveCorridor = (from: Position, to: Position) => {
-      let x = from.x
-      let y = from.y
-      while (x !== to.x) {
-        strategicCorridorPositions.push({ x, y })
-        terrain[y][x] = 'road'
-        x += Math.sign(to.x - x)
-      }
-      while (y !== to.y) {
-        strategicCorridorPositions.push({ x, y })
-        terrain[y][x] = 'road'
-        y += Math.sign(to.y - y)
-      }
-      strategicCorridorPositions.push({ x: to.x, y: to.y })
-      terrain[to.y][to.x] = 'road'
+    const carveStrategic = (from: Position, to: Position) => {
+      strategicCorridorPositions.push(...carveCorridor(terrain as any, from, to, 'road'))
     }
-    carveCorridor({ x: 64, y: 12 }, { x: 10, y: 10 })
-    carveCorridor({ x: 12, y: 64 }, { x: 10, y: 10 })
-    carveCorridor({ x: 68, y: 64 }, { x: 10, y: 10 })
+    carveStrategic({ x: 64, y: 12 }, { x: 10, y: 10 })
+    carveStrategic({ x: 12, y: 64 }, { x: 10, y: 10 })
+    carveStrategic({ x: 68, y: 64 }, { x: 10, y: 10 })
 
-    // 连通性检查：若玩家起点可达格子太少，则沿边缘再清理一圈保证通行
+    // 连通性修复：forest 改障碍后，用 ensureConnectivity 保证关键锚点全连通
+    // 锚点含玩家/城堡/Boss 角落/传送门近似位置；generateMapEntities 末尾会再修复一次
+    ensureConnectivity(terrain as any, [
+      { x: 10, y: 10 }, { x: 8, y: 8 },
+      { x: 65, y: 12 }, { x: 12, y: 65 }, { x: 68, y: 65 },
+      { x: 72, y: 8 }, { x: 8, y: 72 }, { x: 72, y: 72 },
+      { x: 40, y: 30 }, { x: 30, y: 50 }, { x: 48, y: 67 }
+    ])
+    // 保留原兜底：若仍可达率过低，沿玩家行列清理一圈
     if (reachableCount(terrain as any, { x: 10, y: 10 }) < MAP_SIZE * MAP_SIZE * 0.5) {
       for (let i = 0; i < MAP_SIZE; i += 1) {
         forcePassable(i, 10)
@@ -346,6 +378,16 @@ castleBattlePrompt: null,
     const enemyCastle1 = createEnemyCastle('castle_enemy_1', 'enemy_1', 65, 12)
     const enemyCastle2 = createEnemyCastle('castle_enemy_2', 'enemy_2', 12, 65)
     const enemyCastle3 = createEnemyCastle('castle_enemy_3', 'enemy_3', 68, 65)
+    // 生成中立城堡（可攻打占领），分布在玩家与敌方势力之间的中间地带
+    const neutralCastles = generateNeutralCastles()
+    // 强制中立城堡位置及其周围一格可通行
+    neutralCastles.forEach(nc => {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          forcePassable(nc.position.x + dx, nc.position.y + dy)
+        }
+      }
+    })
     // 英雄出生在城堡相邻格而不是城堡本身，且这些格子已经被强制为可通行。
     const eh1Pos = { x: 64, y: 12 }
     const eh2Pos = { x: 12, y: 64 }
@@ -358,11 +400,12 @@ castleBattlePrompt: null,
       enemyCastle1.position,
       enemyCastle2.position,
       enemyCastle3.position,
+      ...neutralCastles.map(nc => nc.position),
       eh1Pos,
       eh2Pos,
       eh3Pos,
       ...strategicCorridorPositions
-    ])
+    ], castle.position)
     const factions = createInitialFactions()
     const tasks = createInitialTasks()
     const dungeons = generateDungeons()
@@ -373,24 +416,25 @@ castleBattlePrompt: null,
       id: 'hero_enemy_1',
       name: '莫甘娜',
       factionId: 'enemy_1',
-      level: 2,
+      level: 4,
       exp: 0,
-      hp: 120,
-      maxHp: 120,
-      mana: 15,
-      maxMana: 15,
-      attributes: { attack: 3, defense: 3, mana: 15, knowledge: 6 },
+      hp: 160,
+      maxHp: 160,
+      mana: 20,
+      maxMana: 20,
+      attributes: { attack: 6, defense: 5, mana: 20, knowledge: 8 },
       skills: [],
       skillPoints: 0,
       equipment: { weapon: null, armor: null, accessory: null },
       potions: [],
       buffs: [],
-      actionPoints: 5,
-      maxActionPoints: 5,
+      actionPoints: 6,
+      maxActionPoints: 6,
       position: eh1Pos,
       army: { slots: [
-        { unitType: 'Goblin', count: 18, followingHero: true },
-        { unitType: 'Orc', count: 8, followingHero: true }
+        { unitType: 'Goblin', count: 35, followingHero: true },
+        { unitType: 'Orc', count: 16, followingHero: true },
+        { unitType: 'Wolf', count: 12, followingHero: true }
       ] },
       inventory: []
     }
@@ -398,24 +442,25 @@ castleBattlePrompt: null,
       id: 'hero_enemy_2',
       name: '死亡领主',
       factionId: 'enemy_2',
-      level: 2,
+      level: 4,
       exp: 0,
-      hp: 130,
-      maxHp: 130,
-      mana: 12,
-      maxMana: 12,
-      attributes: { attack: 4, defense: 2, mana: 12, knowledge: 5 },
+      hp: 170,
+      maxHp: 170,
+      mana: 16,
+      maxMana: 16,
+      attributes: { attack: 7, defense: 4, mana: 16, knowledge: 7 },
       skills: [],
       skillPoints: 0,
       equipment: { weapon: null, armor: null, accessory: null },
       potions: [],
       buffs: [],
-      actionPoints: 5,
-      maxActionPoints: 5,
+      actionPoints: 6,
+      maxActionPoints: 6,
       position: eh2Pos,
       army: { slots: [
-        { unitType: 'Skeleton', count: 20, followingHero: true },
-        { unitType: 'Zombie', count: 10, followingHero: true }
+        { unitType: 'Skeleton', count: 40, followingHero: true },
+        { unitType: 'Zombie', count: 20, followingHero: true },
+        { unitType: 'Ghost', count: 8, followingHero: true }
       ] },
       inventory: []
     }
@@ -423,24 +468,25 @@ castleBattlePrompt: null,
       id: 'hero_enemy_3',
       name: '大祭司伊格尼斯',
       factionId: 'enemy_3',
-      level: 2,
+      level: 5,
       exp: 0,
-      hp: 125,
-      maxHp: 125,
-      mana: 18,
-      maxMana: 18,
-      attributes: { attack: 3, defense: 3, mana: 18, knowledge: 7 },
+      hp: 165,
+      maxHp: 165,
+      mana: 25,
+      maxMana: 25,
+      attributes: { attack: 5, defense: 5, mana: 25, knowledge: 10 },
       skills: [],
       skillPoints: 0,
       equipment: { weapon: null, armor: null, accessory: null },
       potions: [],
       buffs: [],
-      actionPoints: 5,
-      maxActionPoints: 5,
+      actionPoints: 6,
+      maxActionPoints: 6,
       position: eh3Pos,
       army: { slots: [
-        { unitType: 'Infernal', count: 5, followingHero: true },
-        { unitType: 'RiftMage', count: 1, followingHero: true }
+        { unitType: 'Infernal', count: 12, followingHero: true },
+        { unitType: 'RiftMage', count: 4, followingHero: true },
+        { unitType: 'Demon', count: 5, followingHero: true }
       ] },
       inventory: []
     }
@@ -448,7 +494,7 @@ castleBattlePrompt: null,
     // ★ 重新计算所有势力的真实战力（替代 createInitialFactions 中硬编码的 100/150/120）
     // 此前硬编码值远低于实际战力（英雄+驻军），导致外交面板开局就显示过低
     const allHeroes = [hero, enemyHero1, enemyHero2, enemyHero3]
-    const allCastles = [castle, enemyCastle1, enemyCastle2, enemyCastle3]
+    const allCastles = [castle, enemyCastle1, enemyCastle2, enemyCastle3, ...neutralCastles]
     const factionsWithRealPower = factions.map(faction => ({
       ...faction,
       power: calculateFactionPower(
@@ -482,6 +528,7 @@ castleBattlePrompt: null,
 turnNotifications: [],
 aiTurnActive: false,
 recruitPrompt: null,
+fleeLootPrompt: null,
 battleRewards: null,
       narrativeScene: getNarrativeScene('story_prologue'),
       storyFlags: {},
@@ -491,6 +538,7 @@ battleRewards: null,
       monstersKilled: 0,
       resourcesCollected: 0,
       pendingActivityLog: [],
+      movingHeroId: null,
       castleBattleMode: null,
       castleBattlePrompt: null,
       // 初始化战争迷雾：基于玩家英雄初始视野
@@ -504,6 +552,7 @@ battleRewards: null,
 
   moveHero: (heroId, position) => {
     const state = get()
+    if (state.movingHeroId) return
     const hero = state.heroes.find(h => h.id === heroId)
     if (!hero) return
     if (hero.position.x === position.x && hero.position.y === position.y) return
@@ -525,7 +574,9 @@ battleRewards: null,
       ? (state.dungeons.find(d => d.id === state.currentDungeonId)?.entities || [])
       : state.mapEntities
     const blockedPositions = new Set<string>()
-    pathEntities.forEach(entity => blockedPositions.add(`${entity.position.x}-${entity.position.y}`))
+    pathEntities
+      .filter(blocksPathTraversal)
+      .forEach(entity => blockedPositions.add(`${entity.position.x}-${entity.position.y}`))
     if (!inDungeonAtStart) {
       state.castles.forEach(castle => blockedPositions.add(`${castle.position.x}-${castle.position.y}`))
       state.heroes
@@ -540,12 +591,16 @@ battleRewards: null,
     const destinationCastle = !inDungeonAtStart
       ? state.castles.find(castle => castle.position.x === position.x && castle.position.y === position.y)
       : undefined
-    if (destinationHero || (destinationCastle && !(destinationCastle.owner === 'enemy' && hero.factionId === 'player'))) {
+    // 中立城堡也允许玩家英雄走到格子上触发交互（与敌方城堡同理）
+    const isAttackableCastle = destinationCastle
+      && hero.factionId === 'player'
+      && canAttackWorldCastle(state.factions, hero, destinationCastle)
+    if (destinationHero || (destinationCastle && !isAttackableCastle)) {
       if (hero.factionId === 'player') ui.toast.warning('目标格已被单位或建筑占用')
       return
     }
 
-    // BFS 寻路：同时绕开地形、建筑、单位和地图物体，目标交互格仅允许作为路径终点。
+    // BFS 寻路：绕开地形、建筑和单位；资源与宝箱允许作为途中格并自动拾取。
     // 长距离战略行军需要允许 BFS 覆盖整张当前地图；固定 2000 会让 80×80 地图上的
     // 合法远征路径在搜索到终点前被错误截断。
     const pathSearchLimit = getCurrentMapSize(state) ** 2
@@ -576,13 +631,23 @@ battleRewards: null,
 
       const inDungeon = cur.currentLayer === 'dungeon' && cur.currentDungeonId
 
-      // ★ 攻城战检测：玩家英雄踩到敌方城堡 → 弹出抢夺/攻城选择（中断移动）
+      // ★ 攻城战检测：玩家英雄踩到敌方或中立城堡 → 弹出抢夺/攻城选择（中断移动）
       // 注意：仅在主地图层检测（地下城无城堡）；AI 英雄攻城由 AIManager 自动结算，不走战斗界面
       if (!inDungeon) {
         const castle = cur.castles.find(c => c.position.x === pos.x && c.position.y === pos.y)
-        if (castle && castle.owner === 'enemy' && curHero.factionId === 'player') {
+        if (castle && (castle.owner === 'enemy' || castle.owner === 'neutral') && curHero.factionId === 'player') {
+          if (!canAttackWorldCastle(cur.factions, curHero, castle)) {
+            ui.toast.warning('当前未与该势力宣战，无法攻击其城堡')
+            return true
+          }
           // 驻军为空且城墙已破 → 直接占领（避免空战斗）
           if (castle.garrison.slots.length === 0 && castle.wallHp <= castle.maxWallHp * 0.1) {
+            const heroes = spendWorldAttackActionPoint(cur.heroes, curHero.id)
+            if (!heroes) {
+              ui.toast.warning('行动力不足，无法占领城堡')
+              return true
+            }
+            set({ heroes })
             get().occupyCastle(castle.id, 'player')
             return true
           }
@@ -651,6 +716,19 @@ battleRewards: null,
       } else if (entity.type === 'chest') {
         // 自动开宝箱，继续移动
         const loot = entity.data.loot
+        if (entity.data.specialEvent === 'father_legacy') {
+          const legacyItems = createRoyalLegacyItems()
+          set({
+            heroes: cur.heroes.map(candidate => candidate.id === curHero.id
+              ? { ...candidate, inventory: [...(candidate.inventory || []), ...legacyItems] }
+              : candidate),
+            ...removeEntityFromCurrentLayer(entity.id),
+            storyFlags: { ...cur.storyFlags, fatherLegacyFound: true },
+            narrativeScene: createFatherLegacyScene()
+          })
+          ui.toast.success('获得皇家宝剑与皇家宝甲')
+          return true
+        }
         const newResources = { ...cur.resources }
         let lootMsg = '获得宝箱'
         if (loot.type === 'gold') {
@@ -670,17 +748,19 @@ battleRewards: null,
           newResources[loot.resourceType as keyof Resources] += luckyAmount
           lootMsg = `宝箱：获得 ${luckyAmount} ${RESOURCE_NAMES[loot.resourceType] || '资源'}（幸运术已结算）`
         } else if (loot.type === 'equipment') {
-          // 装备加入英雄背包
-          const newItem: Item = {
-            id: `item_${Date.now()}`,
-            name: loot.itemName || '神秘装备',
-            type: 'weapon',
-            attack: 3,
-            levelRequired: 1,
-            special: '从宝箱中获得的装备'
+          // 装备加入英雄背包：优先用 loot.itemData（generateRandomLoot 生成的完整对象），
+          // 旧格式 loot.item==='random_weapon' 走 rollRandomDrop 兜底（attack 不再固定 3）
+          let newItem: Item
+          if (loot.itemData) {
+            newItem = { ...(loot.itemData as Item), id: `item_${Date.now()}` }
+          } else {
+            const dropped = rollRandomDrop(false, 0.8)
+            newItem = dropped
+              ? { ...dropped, id: `item_${Date.now()}` }
+              : { id: `item_${Date.now()}`, name: loot.itemName || '神秘装备', type: 'weapon', attack: 9, levelRequired: 1 }
           }
           get().addItemToInventory(curHero.id, newItem)
-          lootMsg = `宝箱：获得装备 ${newItem.name}`
+          lootMsg = `宝箱：获得装备 ${newItem.name}${newItem.attack ? `（攻击 +${newItem.attack}）` : ''}`
         } else if (loot.type === 'potion') {
           // 药水加入英雄背包
           const newPotion: Potion = {
@@ -727,6 +807,14 @@ battleRewards: null,
           return true // 中断移动
         }
 
+        const heroesAfterAttack = spendWorldAttackActionPoint(cur.heroes, curHero.id)
+        if (!heroesAfterAttack) {
+          ui.toast.warning('行动力不足，无法攻击野怪')
+          return true
+        }
+        // 进入战斗、Boss 前置剧情、招募或逃跑都属于一次完整遭遇，只扣一次。
+        set({ heroes: heroesAfterAttack })
+
         // 玩家英雄：正常触发战斗界面或招募提示
         const bossSceneById: Record<string, string> = {
           bosslichking: 'story_boss_lich',
@@ -749,17 +837,77 @@ battleRewards: null,
             return true
           }
         }
-        const monsterArmy = entity.data.army as MixedArmySlot[] | undefined
-        // 混编队伍必须完整进入战斗，不能用旧的单兵种收编弹窗吞掉其余兵种。
-        if (!isBoss && (!monsterArmy || monsterArmy.length <= 1) && heroPower >= monsterPower * 3 && Math.random() < 0.8) {
-          set({
-            recruitPrompt: {
-              entityId: entity.id,
-              unitType: entity.data.unitType,
-              count: entity.data.count,
-              heroId: curHero.id
+        const monsterArmy = (entity.data.army as MixedArmySlot[] | undefined)
+          ?? (entity.data.unitType ? [{ unitType: entity.data.unitType, count: entity.data.count }] : [])
+        // 玩家达到界面定义的“碾压”战力（2倍以上）且非 Boss 时，怪物可能：
+        //   1) 被军威折服，主动归顺（招募）
+        //   2) 畏惧逃跑，留下战利品（逃跑+掉落）
+        //   3) 仍然战斗
+        // 总体 50% 战斗；另外 50% 在招募与逃跑间等分，混编队伍整体处理。
+        if (!isBoss && !entity.data.forceBattle && heroPower >= monsterPower * MONSTER_OVERWHELM_POWER_RATIO) {
+          const outcome = chooseOverwhelmedMonsterOutcome(Math.random())
+          if (outcome === 'recruit') {
+            // 25% 概率：招募
+            set({
+              recruitPrompt: {
+                entityId: entity.id,
+                heroId: curHero.id,
+                army: monsterArmy.map(slot => ({ unitType: slot.unitType, count: slot.count }))
+              }
+            })
+          } else if (outcome === 'flee') {
+            // 25% 概率：逃跑 + 战利品
+            const armyDesc = monsterArmy.map(slot => `${UNIT_CONFIGS[slot.unitType]?.name || slot.unitType}×${slot.count}`).join('、')
+            // 战利品：金币 = 怪物战力/8 + 怪物数量 × 随机(3~10)
+            const monsterCount = monsterArmy.reduce((s, slot) => s + slot.count, 0)
+            const fleeGold = Math.floor(monsterPower / 8 + monsterCount * (3 + Math.random() * 7))
+            // 掉落装备：50% 概率掉一件非Boss装备
+            const powerRatio = monsterPower / Math.max(1, heroPower)
+            const fleeItem = Math.random() < 0.5 ? rollRandomDrop(false, powerRatio) : null
+            const fleeItemDisplay = fleeItem
+              ? { name: fleeItem.name, icon: fleeItem.type === 'weapon' ? '⚔️' : fleeItem.type === 'armor' ? '🛡️' : '💍' }
+              : null
+
+            // 移除怪物实体，给予战利品
+            const layerUpdate = (cur.currentLayer === 'dungeon' && cur.currentDungeonId)
+              ? {
+                  dungeons: cur.dungeons.map(d =>
+                    d.id === cur.currentDungeonId
+                      ? { ...d, entities: d.entities.filter(e => e.id !== entity.id) }
+                      : d
+                  )
+                }
+              : { mapEntities: cur.mapEntities.filter(e => e.id !== entity.id) }
+
+            // 给金币
+            const newResources = { ...cur.resources, gold: cur.resources.gold + fleeGold }
+            // 给装备（放入英雄背包）
+            let updatedHeroes = heroesAfterAttack
+            if (fleeItem) {
+              updatedHeroes = heroesAfterAttack.map(h =>
+                h.id === curHero.id
+                  ? { ...h, inventory: [...(h.inventory || []), fleeItem] }
+                  : h
+              )
             }
-          })
+
+            set({
+              ...layerUpdate,
+              resources: newResources,
+              heroes: updatedHeroes,
+              fleeLootPrompt: {
+                entityId: entity.id,
+                heroId: curHero.id,
+                armyDesc,
+                gold: fleeGold,
+                item: fleeItemDisplay,
+                itemData: fleeItem
+              }
+            })
+          } else {
+            // 50% 概率：战斗
+            set({ gamePhase: 'battle', currentBattleEntityId: entity.id, currentBattleCastleId: null })
+          }
         } else {
           // 防御性清除 currentBattleCastleId，避免上次取消城堡战斗残留导致错误进入攻城战
           set({ gamePhase: 'battle', currentBattleEntityId: entity.id, currentBattleCastleId: null })
@@ -783,9 +931,15 @@ battleRewards: null,
     if (hero.factionId === 'player') {
       let idx = 0
       const STEP_MS = 90
+      set({ movingHeroId: heroId })
+      const finishMovement = () => {
+        if (get().movingHeroId === heroId) set({ movingHeroId: null })
+      }
       const step = () => {
         const cur = get()
+        if (cur.movingHeroId !== heroId) return
         if (idx >= path!.length) {
+          finishMovement()
           AudioManager.play('move')
           // 玩家英雄移动结束后自动收取相邻城堡金库税收
           get().collectCastleGold(heroId)
@@ -799,15 +953,28 @@ battleRewards: null,
           ? (snapshot.dungeons.find(d => d.id === snapshot.currentDungeonId)?.entities || [])
           : snapshot.mapEntities
         const blockingEntity = currentEntities.find(entity =>
-          entity.position.x === next.x && entity.position.y === next.y &&
-          !['resource', 'chest', 'teleport'].includes(entity.type)
+          entity.position.x === next.x && entity.position.y === next.y && blocksPathTraversal(entity)
         )
         const blockingCastle = snapshot.currentLayer === 'main' && snapshot.castles.some(castle =>
           castle.position.x === next.x && castle.position.y === next.y &&
-          castle.owner === 'enemy'
+          castle.owner !== 'player'
         )
-        if (blockingEntity || blockingCastle) {
-          handleEntityAt(next)
+        const blockingHero = snapshot.currentLayer === 'main' && snapshot.heroes.some(other =>
+          other.id !== heroId && other.position.x === next.x && other.position.y === next.y
+        )
+        if (blockingEntity || blockingCastle || blockingHero) {
+          const isRequestedDestination = idx === path!.length - 1
+            && next.x === position.x
+            && next.y === position.y
+          if (isRequestedDestination && !blockingHero) {
+            finishMovement()
+            handleEntityAt(next)
+          } else {
+            // 行进期间若刷新或移动产生了新阻挡，基于最新占位自动绕行；
+            // 不把途中单位当作玩家主动选择的战斗目标。
+            finishMovement()
+            get().moveHero(heroId, position)
+          }
           return
         }
         // 先检查目标格实体：遇敌/传送则原地中断（不走进去，保持当前格）
@@ -831,7 +998,10 @@ battleRewards: null,
         // 处理该格实体
         const stop = handleEntityAt(next)
         idx++
-        if (stop) return // 中断后续移动
+        if (stop) {
+          finishMovement()
+          return // 中断后续移动
+        }
         setTimeout(step, STEP_MS)
       }
       step()
@@ -1002,15 +1172,17 @@ battleRewards: null,
     const updatedCastles = state.castles.map(castle => {
       if (castle.owner !== 'player') return castle
       // ===== 人口增长（受税率影响）=====
-      // 人口上限由城墙等级派生：floor(maxWallHp/50)*100
+      // 城墙耐久扩大 10 倍后，每 500 HP 仍对应原来一级人口容量。
       // 增长率公式：growthRate = 0.08 - taxRate × 0.32（转折点 25%）
       //   税率 0%  → +8%/回合（低税吸引移民，快速增长）
       //   税率 10% → +4.8%/回合（默认平衡点）
       //   税率 25% → 0%（零增长转折点）
       //   税率 30% → -1.6%/回合（开始流失）
       //   税率 50% → -8%/回合（高税导致人口严重流失）
-      const newMaxPop = Math.floor(castle.maxWallHp / 50) * 100
-      const growthRate = 0.08 - castle.taxRate * 0.32
+      const newMaxPop = Math.floor(castle.maxWallHp / WALL_HP_PER_POPULATION_LEVEL) * 100
+      const taxOffice = castle.buildings.find(building => building.type === 'tax_office')
+      const effectiveTaxRate = taxOffice ? castle.taxRate : 0
+      const growthRate = 0.08 - effectiveTaxRate * 0.32
       const growth = Math.floor(newMaxPop * growthRate)
       // 人口流失时不能低于 0；增长时不能超过上限
       const newPop = Math.max(0, Math.min(newMaxPop, castle.population + growth))
@@ -1018,7 +1190,6 @@ battleRewards: null,
 
       // ===== 税收累积：taxGold = floor(population * taxRate * taxOfficeLevel) =====
       // 仅当城堡建有税收所时产出，金币累积在城堡金库（不自动计入总账）
-      const taxOffice = updated.buildings.find(b => b.type === 'tax_office')
       if (taxOffice) {
         const taxGold = Math.floor(updated.population * updated.taxRate * taxOffice.level)
         if (taxGold > 0) {
@@ -1353,6 +1524,12 @@ battleRewards: null,
   // 使用药水
   ...createHeroActions(set, get),
 
+  // 调试秘籍
+  ...createDebugCheatActions(set, get),
+
+  // 大地图势力战斗准入
+  ...createWorldCombatActions(set, get),
+
   // 英雄死亡机制
   checkHeroDeath: (heroId: string) => {
     const state = get()
@@ -1431,6 +1608,10 @@ battleRewards: null,
     set({ currentBattleCastleId: id })
   },
 
+  setCurrentBattleEnemyHeroId: (id: string | null) => {
+    set({ currentBattleEnemyHeroId: id })
+  },
+
   // 结束战斗并处理后续：移除怪物/给经验/英雄死亡/返回地图
   finishBattle: (result) => finishBattleAction(get, set, result),
 
@@ -1455,7 +1636,7 @@ battleRewards: null,
     set({ turnNotifications: [] })
   },
 
-  // 同意中立部队加入我方
+  // 同意中立部队加入我方（支持混编队伍，整体归顺）
   acceptRecruit: () => {
     const state = get()
     const prompt = state.recruitPrompt
@@ -1466,18 +1647,25 @@ battleRewards: null,
       set({ recruitPrompt: null })
       return
     }
+    const totalRecruitCount = prompt.army.reduce((sum, slot) => sum + slot.count, 0)
     const capacity = getHeroArmyCapacity(hero)
-    if (getHeroArmyCount(hero) + prompt.count > capacity) {
+    if (getHeroArmyCount(hero) + totalRecruitCount > capacity) {
       set({ recruitPrompt: null })
-      ui.toast.error(`无法收编：带兵上限 ${capacity}，当前已有 ${getHeroArmyCount(hero)} 人`)
+      ui.toast.error(`无法收编：带兵上限 ${capacity}，当前已有 ${getHeroArmyCount(hero)} 人，需 ${totalRecruitCount} 人`)
       return
     }
 
-    // 把怪物部队加入英雄军队
-    const existingSlot = hero.army.slots.find(s => s.unitType === prompt.unitType)
-    const newSlots = existingSlot
-      ? hero.army.slots.map(s => s.unitType === prompt.unitType ? { ...s, count: s.count + prompt.count } : s)
-      : [...hero.army.slots, { unitType: prompt.unitType, count: prompt.count, followingHero: true }]
+    // 把怪物军队的所有兵种合并入英雄军队（按 unitType 聚合）
+    const newSlotMap = new Map<string, number>()
+    hero.army.slots.forEach(slot => newSlotMap.set(slot.unitType, slot.count))
+    prompt.army.forEach(slot => {
+      newSlotMap.set(slot.unitType, (newSlotMap.get(slot.unitType) || 0) + slot.count)
+    })
+    const newSlots = Array.from(newSlotMap.entries()).map(([unitType, count]) => ({
+      unitType,
+      count,
+      followingHero: true
+    }))
 
     // 根据当前所在层移除对应实体
     const inDungeon = state.currentLayer === 'dungeon' && state.currentDungeonId
@@ -1498,7 +1686,8 @@ battleRewards: null,
     })
 
     AudioManager.play('recruit')
-    ui.toast.success(`中立部队 ${UNIT_CONFIGS[prompt.unitType]?.name || prompt.unitType} x${prompt.count} 加入了你的军队！`)
+    const armyDesc = prompt.army.map(slot => `${UNIT_CONFIGS[slot.unitType]?.name || slot.unitType}×${slot.count}`).join('、')
+    ui.toast.success(`中立部队 ${armyDesc} 加入了你的军队！`)
   },
 
   // 拒绝招募，进入战斗
@@ -1512,6 +1701,11 @@ battleRewards: null,
       currentBattleEntityId: prompt.entityId,
       gamePhase: 'battle'
     })
+  },
+
+  // 关闭怪物逃跑战利品提示（战利品已在触发时发放，此操作仅关闭弹窗）
+  dismissFleeLoot: () => {
+    set({ fleeLootPrompt: null })
   },
 
   // 贿赂中立部落：花金币提升好感度（+15），好感≥100则归顺玩家
@@ -1539,6 +1733,10 @@ battleRewards: null,
       ui.toast.warning('该部落已是其他势力附属，必须攻打才能夺占')
       return
     }
+    if (entity.data.lastBribeTurn === state.turn) {
+      ui.toast.warning('该部落本回合已经贿赂过了')
+      return
+    }
     const cost = 300 * (entity.data.level || 1)
     if (state.resources.gold < cost) {
       ui.toast.error(`金币不足，需要 ${cost} 金币`)
@@ -1555,7 +1753,8 @@ battleRewards: null,
         data: {
           ...e.data,
           favor: newFavor,
-          ownerFactionId: becomeVassal ? 'player' : e.data.ownerFactionId
+          ownerFactionId: becomeVassal ? 'player' : e.data.ownerFactionId,
+          lastBribeTurn: state.turn
         }
       }
     })
@@ -1573,6 +1772,50 @@ battleRewards: null,
     }
   },
 
+  // 攻打部落：合法发起时立即消耗本回合的攻打机会，避免撤退后重复挑战
+  attackTribe: (entityId, heroId) => {
+    const state = get()
+    const hero = state.heroes.find(h => h.id === heroId)
+    if (!hero) {
+      ui.toast.error('未选择英雄')
+      return false
+    }
+    const entity = state.mapEntities.find(e => e.id === entityId && e.type === 'neutral_tribe')
+    if (!entity) {
+      ui.toast.error('未找到该部落')
+      return false
+    }
+    const dist = Math.abs(hero.position.x - entity.position.x) + Math.abs(hero.position.y - entity.position.y)
+    if (dist > 1) {
+      ui.toast.warning('英雄需移动到部落相邻位置才能攻打')
+      return false
+    }
+    if (entity.data.ownerFactionId === 'player') {
+      ui.toast.warning('不能攻打自己的附属部落')
+      return false
+    }
+    if (entity.data.lastAttackTurn === state.turn) {
+      ui.toast.warning('该部落本回合已经攻打过了')
+      return false
+    }
+    const heroes = spendWorldAttackActionPoint(state.heroes, heroId)
+    if (!heroes) {
+      ui.toast.warning('行动力不足，无法攻打部落')
+      return false
+    }
+
+    set({
+      heroes,
+      mapEntities: state.mapEntities.map(current => current.id === entityId
+        ? { ...current, data: { ...current.data, lastAttackTurn: state.turn } }
+        : current),
+      currentBattleEntityId: entityId,
+      currentBattleCastleId: null,
+      gamePhase: 'battle'
+    })
+    return true
+  },
+
   // 升级附属地：消耗资源提升朝贡等级（1→2→3，最高3级）
   // 消耗 = 金币 1000*新等级 + 木材 20*新等级 + 矿石 10*新等级
   upgradeVassal: (entityId) => {
@@ -1581,6 +1824,10 @@ battleRewards: null,
     if (!entity) return
     if (entity.data.ownerFactionId !== 'player') {
       ui.toast.warning('只能升级自己的附属地')
+      return
+    }
+    if (entity.data.lastTributeUpgradeTurn === state.turn) {
+      ui.toast.warning('该部落本回合已经升级过朝贡')
       return
     }
     const currentLevel = entity.data.tributeLevel || 1
@@ -1603,7 +1850,7 @@ battleRewards: null,
       if (e.id !== entityId) return e
       return {
         ...e,
-        data: { ...e.data, tributeLevel: newLevel }
+        data: { ...e.data, tributeLevel: newLevel, lastTributeUpgradeTurn: state.turn }
       }
     })
 
@@ -1824,26 +2071,6 @@ battleRewards: null,
     }
   },
 
-  // 修复城墙
-  repairCastleWall: (castleId, amount) => {
-    const state = get()
-    const castle = state.castles.find(c => c.id === castleId)
-    if (!castle) return
-
-    const repairCost = Math.ceil(amount * 10)
-    if (state.resources.gold < repairCost) return
-
-    const updatedCastle = {
-      ...castle,
-      wallHp: Math.min(castle.maxWallHp, castle.wallHp + amount)
-    }
-
-    set({
-      castles: state.castles.map(c => c.id === castleId ? updatedCastle : c),
-      resources: { ...state.resources, gold: state.resources.gold - repairCost }
-    })
-  },
-
   // 生产攻城装备
   produceSiegeEquipment: (castleId, equipmentType) => {
     const state = get()
@@ -1953,7 +2180,14 @@ battleRewards: null,
     }
 
     const occupied = new Set(dungeon.entities.map(e => `${e.position.x}-${e.position.y}`))
-    const arrival = findNearestPassable(dungTerrain as any, dungeon.entryPosition, 8, occupied)
+    let arrival = findNearestPassable(dungTerrain as any, dungeon.entryPosition, 15, occupied)
+    if (!arrival) {
+      // 兜底：强制入口南侧一格可通行再尝试（迷宫入口房偶尔被随机房间挤压时救援）
+      const sx = dungeon.entryPosition.x
+      const sy = Math.min(dungeon.entryPosition.y + 1, dungeon.size - 1)
+      if (dungTerrain[sy]?.[sx] !== undefined) dungTerrain[sy][sx] = 'cave'
+      arrival = findNearestPassable(dungTerrain as any, dungeon.entryPosition, 3, occupied)
+    }
     if (!arrival) {
       ui.toast.error('地下城入口附近没有可用落点')
       return

@@ -42,6 +42,7 @@ export interface ItemTemplate {
   mana?: number
   critRate?: number
   critDamage?: number
+  lifeSteal?: number
   special?: string
   levelRequired: number
   // 制造所需铁匠铺等级（0=不可制造，仅掉落）
@@ -52,12 +53,16 @@ export interface ItemTemplate {
 
 // ===== 武器（攻击 + 暴击） =====
 // T1-T2 普通, T3 稀有, T4 史诗, T5 传说
+// ★ 需求 6：武器攻击力大幅增强（约 3 倍），让装备成长更有吸引力
 const WEAPON_TEMPLATES: ItemTemplate[] = [
-  { id: 'tpl_iron_sword', name: '铁剑', type: 'weapon', rarity: 'common', attack: 3, critRate: 5, levelRequired: 1, smithyLevel: 1, craftCost: { gold: 500, wood: 2, ore: 5 } },
-  { id: 'tpl_steel_sword', name: '钢剑', type: 'weapon', rarity: 'common', attack: 6, critRate: 10, levelRequired: 2, smithyLevel: 2, craftCost: { gold: 900, wood: 3, ore: 9 } },
-  { id: 'tpl_mithril_sword', name: '秘银剑', type: 'weapon', rarity: 'rare', attack: 10, critRate: 15, speed: 1, levelRequired: 4, smithyLevel: 3, craftCost: { gold: 1800, wood: 3, ore: 15, gems: 1 } },
-  { id: 'tpl_dragon_sword', name: '龙晶剑', type: 'weapon', rarity: 'epic', attack: 16, critRate: 20, speed: 2, critDamage: 1.8, levelRequired: 6, smithyLevel: 3, special: '攻击附带灼烧效果' },
-  { id: 'tpl_holy_sword', name: '圣剑·裁决', type: 'weapon', rarity: 'legendary', attack: 25, critRate: 30, speed: 3, critDamage: 2.0, levelRequired: 8, special: '圣光加持，对亡灵造成额外伤害' },
+  { id: 'tpl_iron_sword', name: '铁剑', type: 'weapon', rarity: 'common', attack: 9, critRate: 5, levelRequired: 1, smithyLevel: 1, craftCost: { gold: 500, wood: 2, ore: 5 } },
+  { id: 'tpl_steel_sword', name: '钢剑', type: 'weapon', rarity: 'common', attack: 18, critRate: 10, levelRequired: 2, smithyLevel: 2, craftCost: { gold: 900, wood: 3, ore: 9 } },
+  { id: 'tpl_mithril_sword', name: '秘银剑', type: 'weapon', rarity: 'rare', attack: 30, critRate: 15, speed: 1, levelRequired: 4, smithyLevel: 3, craftCost: { gold: 1800, wood: 3, ore: 15, gems: 1 } },
+  { id: 'tpl_dragon_sword', name: '龙晶剑', type: 'weapon', rarity: 'epic', attack: 48, critRate: 20, speed: 2, critDamage: 1.8, levelRequired: 6, smithyLevel: 3, special: '攻击附带灼烧效果' },
+  { id: 'tpl_holy_sword', name: '圣剑·裁决', type: 'weapon', rarity: 'legendary', attack: 75, critRate: 30, speed: 3, critDamage: 2.0, levelRequired: 8, special: '圣光加持，对亡灵造成额外伤害' },
+  // 宝箱专属高攻击武器（仅掉落，不可制造 —— 无 smithyLevel/craftCost）
+  { id: 'tpl_phoenix_sword', name: '凤凰之剑', type: 'weapon', rarity: 'legendary', attack: 65, critRate: 25, speed: 3, critDamage: 2.0, levelRequired: 7, special: '浴火重生，攻击附带灼烧' },
+  { id: 'tpl_abyss_blade', name: '深渊之刃', type: 'weapon', rarity: 'legendary', attack: 70, critRate: 20, speed: 2, critDamage: 2.2, levelRequired: 8, special: '深渊吞噬，对 Boss 额外伤害' },
 ]
 
 // ===== 护甲（防御 + 生命） =====
@@ -87,10 +92,10 @@ export const ALL_ITEM_TEMPLATES: ItemTemplate[] = [
 
 // 兼容旧代码的 ITEM_CONFIGS（保留接口）
 export const ITEM_CONFIGS: Record<string, Item> = {
-  iron_sword: { id: 'iron_sword', name: '铁剑', type: 'weapon', attack: 3, critRate: 5, rarity: 'common', levelRequired: 1 },
-  steel_sword: { id: 'steel_sword', name: '钢剑', type: 'weapon', attack: 6, critRate: 10, rarity: 'common', levelRequired: 2 },
-  magic_sword: { id: 'magic_sword', name: '秘银剑', type: 'weapon', attack: 10, critRate: 15, speed: 1, rarity: 'rare', levelRequired: 4 },
-  legendary_sword: { id: 'legendary_sword', name: '圣剑·裁决', type: 'weapon', attack: 25, critRate: 30, speed: 3, critDamage: 2.0, rarity: 'legendary', special: '圣光加持', levelRequired: 8 },
+  iron_sword: { id: 'iron_sword', name: '铁剑', type: 'weapon', attack: 9, critRate: 5, rarity: 'common', levelRequired: 1 },
+  steel_sword: { id: 'steel_sword', name: '钢剑', type: 'weapon', attack: 18, critRate: 10, rarity: 'common', levelRequired: 2 },
+  magic_sword: { id: 'magic_sword', name: '秘银剑', type: 'weapon', attack: 30, critRate: 15, speed: 1, rarity: 'rare', levelRequired: 4 },
+  legendary_sword: { id: 'legendary_sword', name: '圣剑·裁决', type: 'weapon', attack: 75, critRate: 30, speed: 3, critDamage: 2.0, rarity: 'legendary', special: '圣光加持', levelRequired: 8 },
   leather_armor: { id: 'leather_armor', name: '皮甲', type: 'armor', defense: 3, hp: 20, rarity: 'common', levelRequired: 1 },
   chain_mail: { id: 'chain_mail', name: '锁子甲', type: 'armor', defense: 6, hp: 40, rarity: 'common', levelRequired: 2 },
   plate_armor: { id: 'plate_armor', name: '板甲', type: 'armor', defense: 10, hp: 80, rarity: 'rare', levelRequired: 4 },
@@ -98,6 +103,32 @@ export const ITEM_CONFIGS: Record<string, Item> = {
   ring_of_power: { id: 'ring_of_power', name: '力量之戒', type: 'accessory', attack: 3, rarity: 'common', levelRequired: 1 },
   amulet_of_protection: { id: 'amulet_of_protection', name: '守护护符', type: 'accessory', defense: 3, hp: 30, rarity: 'common', levelRequired: 2 },
   cloak_of_kings: { id: 'cloak_of_kings', name: '王者之冠', type: 'accessory', attack: 10, defense: 10, hp: 100, mana: 10, speed: 1, rarity: 'legendary', special: '全属性提升', levelRequired: 8 }
+}
+
+// 固定地图事件“父亲的遗物”专属装备，不进入普通掉落与铁匠铺池。
+export function createRoyalLegacyItems(uniqueSeed = Date.now()): Item[] {
+  return [
+    {
+      id: `royal_sword_${uniqueSeed}`,
+      name: '皇家宝剑',
+      type: 'weapon',
+      rarity: 'legendary',
+      attack: 50,
+      lifeSteal: 10,
+      special: '王室传承：普通攻击造成实际伤害的10%转化为生命',
+      levelRequired: 1
+    },
+    {
+      id: `royal_armor_${uniqueSeed}`,
+      name: '皇家宝甲',
+      type: 'armor',
+      rarity: 'legendary',
+      defense: 10,
+      hp: 100,
+      special: '先王亲征时所穿的王室宝甲',
+      levelRequired: 1
+    }
+  ]
 }
 
 // 根据铁匠铺等级获取可制造的装备模板
@@ -134,6 +165,7 @@ export function createItemFromTemplate(template: ItemTemplate): Item {
     mana: template.mana,
     critRate: template.critRate,
     critDamage: template.critDamage,
+    lifeSteal: template.lifeSteal,
     special: template.special,
     levelRequired: template.levelRequired
   }
@@ -205,8 +237,9 @@ export function calculateEquipmentBonuses(equipment: {
   mana: number
   critRate: number
   critDamage: number
+  lifeSteal: number
 } {
-  const bonus = { attack: 0, defense: 0, hp: 0, speed: 0, mana: 0, critRate: 0, critDamage: 0 }
+  const bonus = { attack: 0, defense: 0, hp: 0, speed: 0, mana: 0, critRate: 0, critDamage: 0, lifeSteal: 0 }
   const allItems = [equipment.weapon, equipment.armor, equipment.accessory].filter(Boolean) as Item[]
   allItems.forEach(item => {
     bonus.attack += item.attack || 0
@@ -215,6 +248,7 @@ export function calculateEquipmentBonuses(equipment: {
     bonus.speed += item.speed || 0
     bonus.mana += item.mana || 0
     bonus.critRate += item.critRate || 0
+    bonus.lifeSteal += item.lifeSteal || 0
     // 暴击伤害默认 1.5，取最大值而非累加
     if (item.critDamage) {
       bonus.critDamage = Math.max(bonus.critDamage, item.critDamage)

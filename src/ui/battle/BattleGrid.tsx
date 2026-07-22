@@ -21,7 +21,8 @@ const REGION_BG: Record<string, string> = {
 }
 // 障碍物图标
 const OBSTACLE_ICON: Record<string, string> = {
-  rock: '🪨', tree: '🌲', bush: '🌿', stump: '🪵', log: '🪵'
+  rock: '🪨', tree: '🌲', bush: '🌿', stump: '🪵', log: '🪵',
+  stalagmite: '🗿', crystal: '💎', bones: '🦴', pillar: '🏛️', web: '🕸️'
 }
 
 export function BattleGrid() {
@@ -40,6 +41,7 @@ export function BattleGrid() {
   const setActionMode = useBattleStore(s => s.setActionMode)
   const battleType = useBattleStore(s => s.battleType)
   const region = useBattleStore(s => s.region)
+  const isUnderground = region === 'cave' || region === 'crypt'
   const obstacles = useBattleStore(s => s.obstacles)
   const siegeStructures = useBattleStore(s => s.siegeStructures)
   const attackableStructureIds = useBattleStore(s => s.attackableStructureIds)
@@ -359,14 +361,22 @@ export function BattleGrid() {
           className="absolute inset-0 rounded-lg border-2 border-medieval-gold/60"
           style={{
             backgroundImage:
-              'linear-gradient(rgba(120,80,40,0.08) 1px, transparent 1px),' +
-              'linear-gradient(90deg, rgba(120,80,40,0.08) 1px, transparent 1px)',
+              isUnderground
+                ? 'radial-gradient(circle at 25% 30%, rgba(120,90,160,0.16) 0 3px, transparent 4px),' +
+                  'linear-gradient(rgba(150,130,180,0.09) 1px, transparent 1px),' +
+                  'linear-gradient(90deg, rgba(150,130,180,0.09) 1px, transparent 1px)'
+                : 'linear-gradient(rgba(120,80,40,0.08) 1px, transparent 1px),' +
+                  'linear-gradient(90deg, rgba(120,80,40,0.08) 1px, transparent 1px)',
             backgroundSize: `${CELL_SIZE}px ${CELL_SIZE}px`,
             backgroundColor: battleType === 'siege'
               ? 'rgba(50,40,35,0.5)'
               : (REGION_BG[region] || 'rgba(40,30,20,0.4)')
           }}
         />
+
+        {isUnderground && (
+          <div className="absolute inset-0 pointer-events-none rounded-lg shadow-[inset_0_0_90px_rgba(0,0,0,0.85)] ring-2 ring-purple-950/70" />
+        )}
 
         {/* 网格单元（红色攻击范围高亮 - 显示在底层） */}
         {Array.from({ length: GRID_HEIGHT }).map((_, y) =>

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { X, Scroll, CheckCircle, Circle, Gift } from 'lucide-react'
 import { useGameStore } from '../../stores/gameStore'
 import { useShallow } from 'zustand/react/shallow'
@@ -8,6 +9,7 @@ interface TaskPanelProps {
 }
 
 export function TaskPanel({ onClose }: TaskPanelProps) {
+  const [cheatCommand, setCheatCommand] = useState('')
   // 中危 #11：原 `const state = useGameStore()` 订阅整个 store，
   // 任何字段（包括 aiTurnActive / mapOffset 等 UI 状态）变化都会触发重组件重渲染。
   // 改为 useShallow 选择任务进度计算所需的字段，仅在列表中字段真正变化时重渲染。
@@ -27,10 +29,16 @@ export function TaskPanel({ onClose }: TaskPanelProps) {
     currentDungeonId: s.currentDungeonId,
     heroes: s.heroes,
     castles: s.castles,
-    hasEmperorSword: s.hasEmperorSword
+    hasEmperorSword: s.hasEmperorSword,
+    executeDebugCheat: s.executeDebugCheat
   })))
-  const { claimedTaskIds, claimTaskReward } = state
+  const { claimedTaskIds, claimTaskReward, executeDebugCheat } = state
   const tasks = state.tasks.filter(task => task.available)
+
+  const submitCheat = () => {
+    if (!cheatCommand.trim()) return
+    if (executeDebugCheat(cheatCommand)) setCheatCommand('')
+  }
 
   return (
     <div className="absolute inset-0 bg-black/70 flex items-center justify-center z-50">
@@ -122,6 +130,31 @@ export function TaskPanel({ onClose }: TaskPanelProps) {
             })
           )}
         </div>
+
+        <form
+          className="flex items-center gap-2 border-t border-medieval-gold/30 p-3"
+          onSubmit={(event) => {
+            event.preventDefault()
+            submitCheat()
+          }}
+        >
+          <input
+            type="text"
+            value={cheatCommand}
+            onChange={event => setCheatCommand(event.target.value)}
+            placeholder="输入游戏秘籍（调试）"
+            aria-label="游戏秘籍"
+            autoComplete="off"
+            className="min-w-0 flex-1 rounded border border-medieval-gold/40 bg-stone-950/70 px-3 py-2 text-sm text-medieval-parchment outline-none placeholder:text-medieval-parchment/35 focus:border-medieval-gold"
+          />
+          <button
+            type="submit"
+            disabled={!cheatCommand.trim()}
+            className="medieval-button whitespace-nowrap px-4 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            确定
+          </button>
+        </form>
       </div>
     </div>
   )

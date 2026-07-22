@@ -52,6 +52,7 @@ export function getItemPower(item: Item | null): number {
     + (item.speed || 0) * 35
     + (item.mana || 0) * 12
     + (item.critRate || 0) * 8
+    + (item.lifeSteal || 0) * 20
   return Math.floor(raw * quality)
 }
 

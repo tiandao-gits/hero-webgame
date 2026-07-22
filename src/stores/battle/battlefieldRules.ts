@@ -3,12 +3,16 @@ import { BattleObstacle, BattleRegion, BattleUnit, Castle, Position, SiegeStruct
 
 export function generateFieldObstacles(region: BattleRegion, reserved: Position[] = []): BattleObstacle[] {
   const obstacles: BattleObstacle[] = []
-  const count = 6 + Math.floor(Math.random() * 5)
+  const underground = region === 'cave' || region === 'crypt'
+  const count = underground
+    ? 9 + Math.floor(Math.random() * 6)
+    : 6 + Math.floor(Math.random() * 5)
   const pools: Record<BattleRegion, BattleObstacle['kind'][]> = {
     forest: ['tree', 'tree', 'tree', 'bush', 'log'], grass: ['tree', 'bush', 'bush', 'rock', 'stump'],
     desert: ['rock', 'rock', 'rock', 'stump', 'bush'], mountain: ['rock', 'rock', 'rock', 'stump', 'bush'],
-    snow: ['rock', 'stump', 'bush', 'log', 'tree'], cave: ['rock', 'rock', 'stump', 'bush', 'log'],
-    crypt: ['rock', 'stump', 'bush', 'log', 'rock']
+    snow: ['rock', 'stump', 'bush', 'log', 'tree'],
+    cave: ['stalagmite', 'stalagmite', 'crystal', 'rock', 'web'],
+    crypt: ['bones', 'bones', 'pillar', 'web', 'rock']
   }
   const pool = pools[region] || pools.grass
   const used = new Set(reserved.map(position => `${position.x}-${position.y}`))
@@ -50,11 +54,12 @@ function hasCrossMapRoute(obstacles: BattleObstacle[]): boolean {
 }
 
 export function createSiegeStructures(castle: Castle, _defenderSide: 'player' | 'enemy'): SiegeStructure[] {
-  const gateHp = Math.max(50, castle.wallHp)
-  const gateMaxHp = Math.max(50, castle.maxWallHp)
-  const gateDefense = Math.max(1, Math.floor(castle.maxWallHp / 50))
-  const wallHp = Math.max(20, Math.floor(castle.wallHp / 10))
-  const wallMaxHp = Math.max(20, Math.floor(castle.maxWallHp / 10))
+  const gateHp = Math.max(500, castle.wallHp)
+  const gateMaxHp = Math.max(500, castle.maxWallHp)
+  // 耐久扩大 10 倍后，防御等级仍按原比例成长。
+  const gateDefense = Math.max(1, Math.floor(castle.maxWallHp / 500))
+  const wallHp = Math.max(200, Math.floor(castle.wallHp / 10))
+  const wallMaxHp = Math.max(200, Math.floor(castle.maxWallHp / 10))
   const gates: SiegeStructure[] = [4, 5].map(y => ({
     id: `gate_${y}`, type: 'gate' as const, position: { x: 6, y }, hp: gateHp,
     maxHp: gateMaxHp, defense: gateDefense, destroyed: false

@@ -1249,3 +1249,10 @@ git diff --check
 #### 6.4.4 重玩杠杆（呼应 [quest-design-report.md](quest-design-report.md) §5）
 - 同一局中，玩家若同时集齐 `glowAwakened` + `dreamAccepted` + `letter_kept` + `oath_renewed` + `lichFreed` + `p2_promise` + `p3_acknowledge` —— 触发**隐藏结局 `end_purify_mercy`**（慈悲净化者），是设计的"全善路线"奖励。
 - 反之，若同时集齐 `caravan_taxed` + `cult_tolerated` + `tomb_violator` + `letter_burned` + `missing_blamed` —— 触发**隐藏结局 `end_lonely`**（孤王），是设计的"全冷酷路线"代价。
+## 7. 地图支线：父亲的遗物
+
+- 触发位置：主地图隐藏宝箱 `(12,2)`；玩家接近两格时显形，进入宝箱格后触发。
+- 必经守卫：唯一入口 `(12,5)`，固定约 30,000 战力，未击败前无法进入遗物密室。
+- 剧情：罗兰在狮鹫王徽宝箱中发现先王留下的遗言，决定继承父亲守护人民的誓言。
+- 奖励：皇家宝剑（攻击 +50、普通攻击吸血 10%）与皇家宝甲（防御 +10、生命 +100），均进入开启宝箱英雄的背包。
+- 运行时场景：`map_event_father_legacy`，使用显式三段 dialogue 节点，不依赖新增语音或图片资源。

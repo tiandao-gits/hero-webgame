@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { useGameStore } from './gameStore'
 import { GameState } from '../types/game'
+import { repairSavedMapAccessibility } from './game/saveMigrationRules'
+import { WALL_HP_PER_POPULATION_LEVEL, WALL_HP_SCALE } from './game/castleMaintenanceRules'
 
 // 玩家可手动存档的槽位数量
 export const SAVE_SLOT_COUNT = 5
@@ -12,7 +14,7 @@ const STORAGE_KEY = 'heroes3_save_slots'
 
 // 存档格式版本号：旧存档缺字段或字段语义变更时递增。
 // 读档时若存档版本号低于当前版本，会触发 migrateSaveState 补齐/转换字段。
-export const SAVE_VERSION = 2
+export const SAVE_VERSION = 3
 
 // 单个存档槽位的元信息（列表展示用）
 export interface SaveSlotMeta {
@@ -150,16 +152,25 @@ function buildStateToSave(): Partial<GameState> & { saveVersion: number } {
 // 不修改 narrativeScene 等运行时 UI 状态——读档时强制重置为默认值，避免残留卡住玩家。
 function migrateSaveState(state: Partial<GameState> & { saveVersion?: number }): Partial<GameState> {
   const s = state as any
-  // 城堡字段迁移（保留原行为）
-  const migratedCastles = (s.castles || []).map((c: any) => ({
-    ...c,
-    gold: c.gold ?? 0,
-    population: c.population ?? 100,
-    maxPopulation: c.maxPopulation ?? Math.floor((c.maxWallHp || 100) / 50) * 100,
-    taxRate: c.taxRate ?? 0.1,
-    // 旧档城堡可能缺 garrison 结构
-    garrison: c.garrison ?? { slots: [] }
-  }))
+  // v3 将全地图城墙/城门耐久统一扩大 10 倍；旧存档只迁移一次。
+  const shouldScaleCastleHp = (s.saveVersion ?? 0) < 3
+  const migratedCastles = (s.castles || []).map((c: any) => {
+    const legacyWallHp = c.wallHp ?? 100
+    const legacyMaxWallHp = c.maxWallHp ?? 100
+    const wallHp = shouldScaleCastleHp ? legacyWallHp * WALL_HP_SCALE : legacyWallHp
+    const maxWallHp = shouldScaleCastleHp ? legacyMaxWallHp * WALL_HP_SCALE : legacyMaxWallHp
+    return {
+      ...c,
+      wallHp,
+      maxWallHp,
+      gold: c.gold ?? 0,
+      population: c.population ?? 100,
+      maxPopulation: c.maxPopulation ?? Math.floor(maxWallHp / WALL_HP_PER_POPULATION_LEVEL) * 100,
+      taxRate: c.taxRate ?? 0.1,
+      // 旧档城堡可能缺 garrison 结构
+      garrison: c.garrison ?? { slots: [] }
+    }
+  })
   // 英雄字段迁移：补齐后期新增的 inventory/potions/equipment/skillPoints 等字段
   // 旧档缺这些字段时打开英雄详情会崩溃
   const migratedHeroes = (s.heroes || []).map((h: any) => ({
@@ -268,7 +279,7 @@ export const useSaveStore = create<SaveStore>((set, get) => ({
       const stateToRestore = save.state
       // 旧存档字段迁移：补齐新增字段（heroes/potions/inventory、factions 外交字段、
       // lastMonsterRefreshTurn 等）。版本号低于当前版本的存档都会经过这里。
-      const migrated = migrateSaveState(stateToRestore)
+      const migrated = repairSavedMapAccessibility(migrateSaveState(stateToRestore))
       // 重置战斗状态，避免加载后卡在战斗界面
       useGameStore.setState({
         ...migrated,
@@ -277,9 +288,11 @@ export const useSaveStore = create<SaveStore>((set, get) => ({
         deathAnimation: null,
         currentBattleEntityId: null,
         currentBattleCastleId: null,
+        currentBattleEnemyHeroId: null,
         castleBattleMode: null,
         turnNotifications: [],
         recruitPrompt: null,
+        fleeLootPrompt: null,
         castleBattlePrompt: null,
         pendingActivityLog: [],
         aiTurnActive: false,

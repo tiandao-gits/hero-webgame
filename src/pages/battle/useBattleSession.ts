@@ -5,15 +5,11 @@ import { UNIT_CONFIGS } from '../../game/config/units'
 import { useBattleStore } from '../../stores/battleStore'
 import { useGameStore } from '../../stores/gameStore'
 import { BattleRegion, Position } from '../../types/game'
+import { deriveBattleRegion as deriveRegionFromWorld } from '../../game/utils/battleEnvironmentRules'
 
 function deriveBattleRegion(position: Position): BattleRegion {
-  const terrain = useGameStore.getState().terrain
-  const terrainType = terrain?.[position.y]?.[position.x] || 'grass'
-  const regions: Record<string, BattleRegion> = {
-    grass: 'grass', forest: 'forest', valley: 'grass', desert: 'desert', snow: 'snow',
-    mountain: 'mountain', stone: 'mountain', cave: 'cave', crypt: 'crypt'
-  }
-  return regions[terrainType] || 'grass'
+  const state = useGameStore.getState()
+  return deriveRegionFromWorld(state.currentLayer, state.currentDungeonId, state.terrain, position)
 }
 
 export function useBattleSession() {
@@ -32,7 +28,7 @@ export function useBattleSession() {
     // 覆盖：刷新页面（store 无持久化，heroes 为空）、直接输入 /battle、
     // 战斗结算后浏览器前进/后退残留。否则玩家会被困在空战斗页（无任何出口），
     // 或被初始化一场无来源的幻影战斗。
-    const hasBattleContext = Boolean(state.currentBattleEntityId || state.currentBattleCastleId)
+    const hasBattleContext = Boolean(state.currentBattleEntityId || state.currentBattleCastleId || state.currentBattleEnemyHeroId)
     if (!hero || state.gamePhase !== 'battle' || !hasBattleContext) {
       if (state.gamePhase === 'battle') {
         // gamePhase 卡在 battle 会让 GamePage 把用户弹回本路由，先解开死循环
@@ -51,7 +47,8 @@ export function useBattleSession() {
       id: hero.id,
       name: hero.name,
       level: hero.level,
-      hp: hero.hp + equipment.hp,
+      // 装备只提高战斗生命上限，不能在每次开战时免费恢复当前血量。
+      hp: Math.min(hero.hp, hero.maxHp + equipment.hp),
       maxHp: hero.maxHp + equipment.hp,
       attack: hero.attributes.attack + equipment.attack,
       defense: hero.attributes.defense + equipment.defense,
@@ -60,6 +57,7 @@ export function useBattleSession() {
       maxMana: hero.maxMana + equipment.mana,
       critRate: equipment.critRate,
       critDamage: equipment.critDamage,
+      lifeSteal: equipment.lifeSteal,
       skills: hero.skills,
       troopAttackBonuses: hero.troopAttackBonuses
     }
@@ -81,6 +79,45 @@ export function useBattleSession() {
             playerArmy, enemyArmy: fallbackArmy, playerHero, enemyHero: null,
             battleType: 'siege', defenderSide: 'enemy', castle
           })
+      return
+    }
+
+    // ===== 敌方英雄野战：从 currentBattleEnemyHeroId 派生敌方英雄 + 军队 =====
+    if (state.currentBattleEnemyHeroId) {
+      const enemyHeroData = state.heroes.find(h => h.id === state.currentBattleEnemyHeroId)
+      if (!enemyHeroData) {
+        // 敌方英雄已不存在：回退到地图（可能已被其它流程清理）
+        useGameStore.setState({ gamePhase: 'map', currentBattleEnemyHeroId: null })
+        navigate('/game', { replace: true })
+        return
+      }
+      const enemyArmy = enemyHeroData.army.slots
+        .filter(slot => slot.followingHero && slot.count > 0)
+        .map(slot => ({ unitType: slot.unitType, count: slot.count }))
+      const enemyHero = {
+        id: enemyHeroData.id,
+        name: enemyHeroData.name,
+        level: enemyHeroData.level,
+        hp: enemyHeroData.hp,
+        maxHp: enemyHeroData.maxHp,
+        attack: enemyHeroData.attributes.attack,
+        defense: enemyHeroData.attributes.defense,
+        speed: 8,
+        mana: enemyHeroData.mana,
+        maxMana: enemyHeroData.maxMana,
+        critRate: 0,
+        critDamage: 1.5,
+        skills: enemyHeroData.skills || [],
+        troopAttackBonuses: enemyHeroData.troopAttackBonuses
+      }
+      initBattle({
+        playerArmy,
+        enemyArmy: enemyArmy.length ? enemyArmy : [{ unitType: 'pikeman', count: 3 }],
+        playerHero,
+        enemyHero,
+        battleType: 'field',
+        region: deriveBattleRegion(hero.position)
+      })
       return
     }
 

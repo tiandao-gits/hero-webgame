@@ -6,6 +6,7 @@ export function BattleInfoBar() {
   const units = useBattleStore(s => s.units)
   const selectedUnit = useBattleStore(s => s.selectedUnit)
   const battleType = useBattleStore(s => s.battleType)
+  const region = useBattleStore(s => s.region)
   const siegeStructures = useBattleStore(s => s.siegeStructures)
   const heroes = useGameStore(s => s.heroes)
   const selectedHero = useGameStore(s => s.selectedHero)
@@ -51,7 +52,9 @@ export function BattleInfoBar() {
 
           <div className="flex flex-col items-center justify-center">
             <span className="font-medieval text-xl font-bold leading-none text-medieval-gold">VS</span>
-            <span className="mt-1 text-[8px] text-medieval-parchment/55">{battleType === 'siege' ? '攻城战' : '野战'}</span>
+            <span className="mt-1 text-[8px] text-medieval-parchment/55">
+              {battleType === 'siege' ? '攻城战' : region === 'cave' || region === 'crypt' ? '地下城战' : '野战'}
+            </span>
           </div>
 
           <div className="flex min-w-0 items-center gap-2 rounded-lg border border-red-500/40 bg-red-950/25 px-2.5 py-1.5">

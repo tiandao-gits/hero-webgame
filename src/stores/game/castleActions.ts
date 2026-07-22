@@ -4,12 +4,24 @@ import { AudioManager } from '../../game/audio/AudioManager'
 import { UNIT_CONFIGS } from '../../game/config/units'
 import { getHeroArmyCapacity, getHeroArmyCount } from '../../game/utils/gameRules'
 import { ui } from '../uiStore'
+import { spendWorldAttackActionPoint } from './worldActionRules'
 import type { GameStore } from '../gameStore'
+import {
+  WALL_MAX_LIMIT,
+  WALL_HP_PER_POPULATION_LEVEL,
+  WALL_REPAIR_COST,
+  WALL_UPGRADE_HP,
+  WALL_UPGRADE_COST,
+  hasEnoughResources,
+  subtractResources
+} from './castleMaintenanceRules'
 
 type CastleActionKeys =
   | 'isHeroNearCastle'
   | 'collectCastleGold'
   | 'setTaxRate'
+  | 'repairCastleWall'
+  | 'upgradeCastleWall'
   | 'addPendingActivity'
   | 'setCastleBattlePrompt'
   | 'resolveCastleBattle'
@@ -44,6 +56,7 @@ export function createCastleActions(
       // 查找英雄相邻或同格的玩家城堡
       const adjacentCastles = state.castles.filter(c =>
         (c.owner === 'player' || c.factionId === 'player') &&
+        c.buildings.some(building => building.type === 'tax_office') &&
         Math.abs(c.position.x - hero.position.x) <= 1 &&
         Math.abs(c.position.y - hero.position.y) <= 1
       )
@@ -80,6 +93,65 @@ export function createCastleActions(
         )
       })
     },
+
+    repairCastleWall: (castleId, amount) => {
+      const state = get()
+      const castle = state.castles.find(candidate => candidate.id === castleId)
+      if (!castle || (castle.owner !== 'player' && castle.factionId !== 'player')) return
+      if (castle.lastWallRepairTurn === state.turn) {
+        ui.toast.warning('该城堡本回合已经修复过城墙')
+        return
+      }
+      if (castle.wallHp >= castle.maxWallHp) {
+        ui.toast.info('城墙已满，无需修复')
+        return
+      }
+      if (!hasEnoughResources(state.resources, WALL_REPAIR_COST)) {
+        ui.toast.error('资源不足，无法修复城墙')
+        return
+      }
+      const repairedHp = Math.min(castle.maxWallHp, castle.wallHp + Math.max(1, Math.floor(amount)))
+      set({
+        resources: subtractResources(state.resources, WALL_REPAIR_COST),
+        castles: state.castles.map(candidate => candidate.id === castleId
+          ? { ...candidate, wallHp: repairedHp, lastWallRepairTurn: state.turn }
+          : candidate)
+      })
+      ui.toast.success(`城墙修复 +${repairedHp - castle.wallHp} HP`)
+    },
+
+    upgradeCastleWall: (castleId) => {
+      const state = get()
+      const castle = state.castles.find(candidate => candidate.id === castleId)
+      if (!castle || (castle.owner !== 'player' && castle.factionId !== 'player')) return
+      if (castle.lastWallUpgradeTurn === state.turn) {
+        ui.toast.warning('该城堡本回合已经升级过城墙')
+        return
+      }
+      if (castle.maxWallHp >= WALL_MAX_LIMIT) {
+        ui.toast.info('城墙已达最高等级')
+        return
+      }
+      if (!hasEnoughResources(state.resources, WALL_UPGRADE_COST)) {
+        ui.toast.error('资源不足，无法升级城墙')
+        return
+      }
+      const maxWallHp = Math.min(WALL_MAX_LIMIT, castle.maxWallHp + WALL_UPGRADE_HP)
+      const maxPopulation = Math.floor(maxWallHp / WALL_HP_PER_POPULATION_LEVEL) * 100
+      set({
+        resources: subtractResources(state.resources, WALL_UPGRADE_COST),
+        castles: state.castles.map(candidate => candidate.id === castleId
+          ? {
+              ...candidate,
+              maxWallHp,
+              wallHp: maxWallHp,
+              maxPopulation,
+              lastWallUpgradeTurn: state.turn
+            }
+          : candidate)
+      })
+      ui.toast.success(`城墙升级！最大 HP ${maxWallHp}，人口上限 ${maxPopulation}`)
+    },
   
     // 添加待报告活动日志
     addPendingActivity: (msg) => {
@@ -103,10 +175,19 @@ export function createCastleActions(
       const prompt = state.castleBattlePrompt
       if (!prompt) return
       const castle = state.castles.find(c => c.id === prompt.castleId)
+      if (!castle) return
+
+      const heroes = spendWorldAttackActionPoint(state.heroes, prompt.heroId)
+      if (!heroes) {
+        ui.toast.warning('行动力不足，无法攻打城堡')
+        return
+      }
+      // 在玩家确认抢夺/攻城后扣除；关闭选择框不消耗行动力。
+      set({ heroes })
   
       // ★ 驻军为空时直接结算，不进入战斗（避免打无意义的空战斗）
-      const hasGarrison = castle && castle.garrison.slots.some(s => s.count > 0)
-      if (castle && !hasGarrison) {
+      const hasGarrison = castle.garrison.slots.some(s => s.count > 0)
+      if (!hasGarrison) {
         if (mode === 'raid') {
           // 抢夺空驻军城堡：直接获得金库金币
           const raidedGold = castle.gold
@@ -297,4 +378,3 @@ export function createCastleActions(
     },
   }
 }
-

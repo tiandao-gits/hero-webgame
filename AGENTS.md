@@ -9,19 +9,29 @@
 - 游戏类型：回合制英雄、城堡经营、大地图势力 AI 与网格战斗。
 - 主要入口：
   - `src/pages/`：路由页面与页面级编排。
-  - `src/ui/`：可复用界面及领域面板。
+  - `src/ui/`：可复用界面及领域面板，按 `audio`、`battle`、`castle`、
+    `diplomacy`、`feedback`、`hero`、`map`、`story`、`task` 等领域分子化组织。
   - `src/stores/`：Zustand 状态入口与领域 action。
-  - `src/game/`：配置、规则、地图、音频和 AI 算法。
+  - `src/game/`：配置、规则、地图、音频、AI 算法和剧情规则。
+  - `src/game/story/`：剧情节点图、任务规则、剧情效果引擎与资源查询。
+  - `src/assets/`：静态资源；`src/assets/data/` 是剧情、任务、语音索引等
+    JSON 数据的事实来源，由 `scripts/generate-story-data.mjs` 生成。
   - `src/types/game.ts`：跨领域核心类型。
-  - `scripts/`：数值模拟和回归验证脚本。
+  - `scripts/`：数值模拟、回归验证与剧情/语音资源生成脚本。
   - `docs/`：设计、架构和分析报告。
 
 开始修改前，按任务范围阅读：
 
-- 页面或 Store 重构：`docs/PAGES_STORES_ARCHITECTURE.md`
-- 战斗 AI 或大地图势力 AI：`docs/AI_SYSTEM_DESIGN.md`
-- 数值调整：`docs/current-balance-report.md` 及对应模拟脚本
-- 任务剧情：`docs/quest-design-report.md`
+- 页面或 Store 重构：阅读 `stores/game/`、`stores/battle/` 切片与
+  `gameStore.ts`、`battleStore.ts` 兼容入口；数据架构参考
+  `docs/data-architecture.md`。
+- 战斗 AI 或大地图势力 AI：阅读 `game/ai/battle/`、`game/ai/world/`
+  与 `game/ai/AIManager.ts`。
+- 数值调整：`docs/current-balance-report.md`。
+- 任务剧情与节点图：`docs/quest-design-report.md`、
+  `docs/story-script.md`、`docs/story-node-graph-design.md`；多轮对话
+  问题排查见 `docs/multi-round-dialogue-diagnostic.md`。
+- 资源审计：`docs/resource-audit-report.md`。
 
 ## 2. 架构边界
 
@@ -46,6 +56,9 @@
   - `stores/game/*Actions.ts`：世界、英雄、城堡、外交、任务和结算动作。
   - `stores/battle/*Actions.ts`：攻击、技能、物品、回合和自动战斗动作。
   - `stores/game/*Rules.ts`、`stores/battle/*Rules.ts`：无副作用的纯规则。
+  - 切片目录还可放 `initialState.ts`、`power.ts`、`progression.ts`、
+    `battleLog.ts`、`unitFactory.ts` 等与本切片强相关的辅助文件；不要把
+    跨领域通用逻辑塞进这些文件。
 - Action 切片统一接收 Zustand 的 `set/get`，不得创建第二份平行 Store。
 - 纯规则模块不得直接读取 Zustand；依赖数据必须通过参数传入。
 - 领域模块不得反向导入 `pages/` 或 UI 组件。
@@ -57,8 +70,27 @@
 - `game/config/` 是兵种、建筑、物品、技能等静态配置的事实来源。
 - `game/ai/battle/` 只负责战术候选、评分和目标选择，不直接修改 Store。
 - `game/ai/world/` 负责势力经济、外交、战略、防守、后勤和合法寻路。
-- `AIManager.ts` 保持为稳定编排入口，不重新堆积具体算法。
+- `game/ai/simulation/` 提供战斗模拟、固定场景与种子随机，供 AI 评估与
+  离线脚本复用，不得引入 Store 依赖。
+- `game/ai/AIManager.ts` 保持为稳定编排入口，不重新堆积具体算法。
 - 跨领域类型优先加入 `types/game.ts`；仅模块内部使用的类型留在模块内。
+
+### 剧情与数据资产
+
+- `src/assets/data/` 下的 `narrative-scenes.json`、`tasks.json`、
+  `dialog_voice.json`、`characters.json`、`random-events.json`、
+  `story-effects.json`、`resource-manifest.json` 由
+  `scripts/generate-story-data.mjs`（依赖 `scripts/lib/convert-to-node-graph.mjs`）
+  生成，不要手工直接编辑这些 JSON，改剧本应回到 `docs/story-script.md` 与
+  生成脚本。
+- `src/game/story/` 中的 `nodeGraph.ts`、`storyData.ts`、`assetQueries.ts`、
+  `taskRules.ts`、`storyEffectEngine.ts`、`storyEffects.ts`、
+  `storyProgression.ts`、`storyWorldRules.ts` 负责运行时从数据重建剧情状态，
+  属于纯规则层；副作用写回仍由 `stores/game/` 对应 action 承担。
+- 剧情节点必须设置 `speaker`/`characterId`；`resp` 节点按语音段拆分为独立
+  节点，避免不同说话人台词合并在同一对话框。
+- 语音、图片、BGM、SFX 等资源路径以 `resource-manifest.json` 为准，不在
+  源码中硬编码资源文件名。
 
 ## 3. 必须保持的游戏不变量
 
@@ -102,9 +134,9 @@ npm.cmd run build
 
 ### 战斗 AI、世界 AI、兵力转移或势力同步
 
-```powershell
-node scripts/validate-ai-p0.mjs
-```
+当前仓库暂无独立的 AI 回归脚本（`validate-ai-p0.mjs` 等尚未提供）。
+此类修改以 `npm.cmd run build` 与下文 `validate-world.mjs` 为最低验收标准，
+并人工检查合法移动格、合法目标、兵力守恒与结算单次写回等不变量。
 
 ### 地图生成、实体落位、寻路、障碍或远征军
 
@@ -112,14 +144,32 @@ node scripts/validate-ai-p0.mjs
 node scripts/validate-world.mjs
 ```
 
-### 数值与长期可玩性
+地图难度曲线还可辅以：
 
 ```powershell
-node scripts/current-balance-simulation.mjs
+node scripts/validate-map-difficulty.mjs
 ```
 
-调整数值后，应在报告中记录输入参数、随机次数、关键分位数和判断结论，不能只给
-出单次随机结果。
+### 剧情、语音与数据资产
+
+修改 `src/assets/data/`、`src/game/story/` 或剧情/语音生成脚本后：
+
+```powershell
+node scripts/audit-story-loading.mjs
+```
+
+该脚本审计节点图结构、孤儿 voice 引用与资源加载链路。语音播放顺序问题可辅以：
+
+```powershell
+node scripts/validate-playback-sequences.mjs
+```
+
+### 数值与长期可玩性
+
+数值结论以 `docs/current-balance-report.md` 为准。当前仓库暂无
+`current-balance-simulation.mjs`，调整数值时应在报告中记录输入参数、
+随机次数、关键分位数和判断结论，不能只给出单次随机结果；重建模拟脚本后
+以脚本输出为验收依据。
 
 ### 提交前格式检查
 
@@ -129,6 +179,9 @@ git diff --check
 
 `package.json` 虽保留 `npm.cmd run lint`，但使用前应先确认仓库中的 ESLint 配置
 完整；不可用时以生产构建和上述领域验证为最低验收标准，并在交付说明中注明。
+`package.json` 中 `validate:ai:p2`、`validate:ai:remaining`、`calibrate:ai:p3`
+等脚本当前指向的文件尚不存在，调用前应先确认脚本已提供，否则以本节列出的
+可用脚本为准。
 
 ## 6. 文档与交付
 

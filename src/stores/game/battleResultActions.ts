@@ -16,6 +16,37 @@ import { appendForeignInvasionWave } from '../../game/story/storyWorldRules'
 type GameStoreGet = StoreApi<GameStore>['getState']
 type GameStoreSet = StoreApi<GameStore>['setState']
 
+/** 将战斗中的真实剩余生命写回地图，避免装备生命加成造成满血或超上限。 */
+function persistedHeroHp(hero: Hero, battleHp: number | undefined): number {
+  if (battleHp === undefined || battleHp <= 0) return hero.hp
+  return Math.max(1, Math.min(hero.maxHp, Math.floor(battleHp)))
+}
+
+// 罗兰（大主角）阵亡 → 游戏失败结局
+// hero_1 是 createInitialHero 中固定的罗兰 ID
+function isRoland(heroId: string | null | undefined): boolean {
+  return heroId === 'hero_1'
+}
+
+// 检查当前战斗是否为 Boss 战（用于禁止撤退 + 失败=游戏结束）
+function isBossBattle(): boolean {
+  return useBattleStore.getState().units.some(u => u.side === 'enemy' && u.isBoss)
+}
+
+// 英雄阵亡后检查是否触发游戏失败结局
+// 条件1: 阵亡英雄是罗兰（大主角）
+// 条件2: 在 Boss 战中失败（任何英雄）
+function shouldTriggerGameOver(heroId: string | null | undefined): boolean {
+  return isRoland(heroId) || isBossBattle()
+}
+
+// 触发游戏失败结局：设置 gameOver 并由 checkTasks 推进到失败结局场景
+// 注意：Zustand 的 get() 返回状态快照，没有 set 方法；必须用传入的 set 写回。
+function triggerGameOver(set: GameStoreSet, get: GameStoreGet): void {
+  set({ gameOver: 'lose' })
+  get().checkTasks()
+}
+
 function appendRegentHero(state: GameStore, heroes: Hero[]): Hero[] {
   if (!state.storyFlags.regentJoinAfterBattle || heroes.some(hero => hero.id === 'regent_adrian')) return heroes
   const leader = heroes.find(hero => hero.factionId === 'player')
@@ -79,7 +110,7 @@ export function finishBattleAction(
         acc[u.unitType] = (acc[u.unitType] || 0) + u.count
         return acc
       }, {})
-    const battleHeroUnit = battleUnits.find(u => u.side === 'player' && u.isHero)
+    const battleHeroUnit = battleUnits.find(u => u.side === 'player' && u.isHero && u.heroId === state.selectedHero)
     const heroSurvivedHp = battleHeroUnit ? battleHeroUnit.currentHp : 0
 
     const baseHeroUpdate = (h: typeof state.heroes[number]) => {
@@ -93,7 +124,7 @@ export function finishBattleAction(
       Object.entries(survivingSlots).forEach(([unitType, count]) => {
         if (count > 0) newSlots.push({ unitType, count, followingHero: true })
       })
-      return { ...h, hp: heroSurvivedHp > 0 ? heroSurvivedHp : h.hp, army: { slots: newSlots } }
+      return { ...h, hp: persistedHeroHp(h, heroSurvivedHp), army: { slots: newSlots } }
     }
 
     if (result === 'victory') {
@@ -128,8 +159,8 @@ export function finishBattleAction(
             // 排除被其他英雄占据的格子
             const occupied = updatedHeroes.some(h => h.id !== heroId && h.position.x === c.x && h.position.y === c.y)
             if (occupied) continue
-            // 排除敌方城堡格子（避免又踩到敌方城堡）
-            const isEnemyCastle = state.castles.some(c2 => c2.owner === 'enemy' && c2.position.x === c.x && c2.position.y === c.y)
+            // 排除敌方/中立城堡格子（避免又踩到敌方或中立城堡）
+            const isEnemyCastle = state.castles.some(c2 => (c2.owner === 'enemy' || c2.owner === 'neutral') && c2.position.x === c.x && c2.position.y === c.y)
             if (isEnemyCastle) continue
             updatedHeroes = updatedHeroes.map(h => h.id === heroId ? { ...h, position: c } : h)
             break
@@ -215,6 +246,10 @@ export function finishBattleAction(
         factions: synchronizeFactionMembers(state.factions, remainingHeroes, updatedCastles),
         selectedHero: nextHero ? nextHero.id : null,
       })
+      // ★ 罗兰阵亡 → 游戏失败结局
+      if (shouldTriggerGameOver(heroId)) {
+        triggerGameOver(set, get)
+      }
       return
     } else if (result === 'retreat') {
       // 撤退：英雄存活但受损，部队随机损失 20%-50%，城堡保留守军与城墙 HP
@@ -228,7 +263,7 @@ export function finishBattleAction(
           acc[u.unitType] = (acc[u.unitType] || 0) + remaining
           return acc
         }, {})
-      const retreatHeroUnit = battleUnits.find(u => u.side === 'player' && u.isHero)
+      const retreatHeroUnit = battleUnits.find(u => u.side === 'player' && u.isHero && u.heroId === heroId)
       const updatedHeroes = state.heroes.map(h => {
         if (h.id !== heroId) return h
         const newSlots = h.army.slots
@@ -242,7 +277,7 @@ export function finishBattleAction(
         let newHp = h.hp
         if (retreatHeroUnit) {
           const hpLossRate = 0.2 + Math.random() * 0.2
-          newHp = Math.max(1, Math.floor(h.hp * (1 - hpLossRate)))
+          newHp = Math.max(1, Math.floor(persistedHeroHp(h, retreatHeroUnit.currentHp) * (1 - hpLossRate)))
         }
         return { ...h, hp: newHp, army: { slots: newSlots } }
       })
@@ -283,6 +318,172 @@ export function finishBattleAction(
 
   const entityId = state.currentBattleEntityId
   const inDungeon = state.currentLayer === 'dungeon' && state.currentDungeonId
+
+  // ===== 敌方英雄野战结算分支 =====
+  // 玩家攻击大地图上的非己方英雄时设置 currentBattleEnemyHeroId，此分支负责：
+  // - 胜利：移除敌方英雄、给玩家经验、同步势力成员
+  // - 失败：玩家英雄阵亡（复用 defeat 流程）
+  // - 撤退/和局：双方都保留
+  const enemyHeroId = state.currentBattleEnemyHeroId
+  if (enemyHeroId) {
+    const enemyHero = state.heroes.find(h => h.id === enemyHeroId)
+    const battleUnits = useBattleStore.getState().units
+    const survivingPlayerSlots = battleUnits
+      .filter(u => u.side === 'player' && !u.isHero && u.count > 0)
+      .reduce<Record<string, number>>((acc, u) => {
+        acc[u.unitType] = (acc[u.unitType] || 0) + u.count
+        return acc
+      }, {})
+    const battleHeroUnit = battleUnits.find(u => u.side === 'player' && u.isHero && u.heroId === state.selectedHero)
+    const heroSurvivedHp = battleHeroUnit ? battleHeroUnit.currentHp : 0
+
+    const writePlayerSurvivors = (heroes: typeof state.heroes): typeof state.heroes =>
+      heroes.map(h => {
+        if (h.id !== state.selectedHero) return h
+        const newSlots = h.army.slots.map(slot => {
+          if (!slot.followingHero) return slot
+          const remaining = survivingPlayerSlots[slot.unitType] || 0
+          if (remaining > 0) { delete survivingPlayerSlots[slot.unitType]; return { ...slot, count: remaining } }
+          return null
+        }).filter((s): s is NonNullable<typeof s> => s !== null)
+        Object.entries(survivingPlayerSlots).forEach(([unitType, count]) => {
+          if (count > 0) newSlots.push({ unitType, count, followingHero: true })
+        })
+        return { ...h, hp: persistedHeroHp(h, heroSurvivedHp), army: { slots: newSlots } }
+      })
+
+    if (result === 'victory' && enemyHero) {
+      // 经验奖励：按敌方英雄等级计算（每级 200 基础经验）
+      const expGain = 200 + (enemyHero.level || 1) * 100
+      const currentHero = state.heroes.find(h => h.id === state.selectedHero)
+      const oldLevel = currentHero?.level || 1
+      const oldExp = currentHero?.exp || 0
+      const newExp = oldExp + expGain
+      const levelUp = newExp >= EXP_FOR_LEVEL(oldLevel)
+      const newLevel = levelUp ? oldLevel + 1 : oldLevel
+
+      let updatedHeroes = writePlayerSurvivors(state.heroes)
+      updatedHeroes = updatedHeroes.map(h =>
+        h.id === state.selectedHero ? applyHeroExperience(h, expGain) : h
+      )
+
+      // 移除被击败的敌方英雄
+      updatedHeroes = updatedHeroes.filter(h => h.id !== enemyHeroId)
+
+      AudioManager.play('victory')
+      set({
+        heroes: updatedHeroes,
+        factions: synchronizeFactionMembers(state.factions, updatedHeroes, state.castles),
+        gamePhase: 'map',
+        currentBattleEnemyHeroId: null,
+        battleRewards: {
+          exp: expGain,
+          gold: 0,
+          items: [],
+          bossKilled: false,
+          levelUp,
+          newLevel
+        }
+      })
+      ui.toast.success(`击败了敌方英雄 ${enemyHero.name}！获得 ${expGain} 经验`)
+      get().checkTasks()
+      return
+    }
+
+    if (result === 'defeat') {
+      // 玩家英雄阵亡（复用 entityId defeat 分支逻辑：移除英雄，幸存部队转最近城堡）
+      const heroId = state.selectedHero
+      AudioManager.play('defeat')
+      const hero = state.heroes.find(h => h.id === heroId)
+      const px = hero?.position.x ?? 0
+      const py = hero?.position.y ?? 0
+      const nearestCastle = state.castles
+        .filter(c => c.owner === 'player')
+        .sort((a, b) =>
+          (Math.abs(a.position.x - px) + Math.abs(a.position.y - py)) -
+          (Math.abs(b.position.x - px) + Math.abs(b.position.y - py))
+        )[0]
+      const surviving = battleUnits.filter(u => u.side === 'player' && !u.isHero && u.count > 0)
+      let updatedCastles = state.castles
+      if (nearestCastle) {
+        const merged = [...nearestCastle.garrison.slots]
+        surviving.forEach(u => {
+          const idx = merged.findIndex(s => s.unitType === u.unitType)
+          if (idx >= 0) merged[idx] = { ...merged[idx], count: merged[idx].count + u.count }
+          else merged.push({ unitType: u.unitType, count: u.count, followingHero: false })
+        })
+        updatedCastles = state.castles.map(c =>
+          c.id === nearestCastle.id ? { ...c, garrison: { ...c.garrison, slots: merged } } : c
+        )
+      }
+      if (hero && nearestCastle) set({ showHeroDeathAnimation: true, deathAnimation: { hero, castle: nearestCastle } })
+      const remainingHeroes = state.heroes.filter(h => h.id !== heroId)
+      const nextHero = remainingHeroes.find(h => h.factionId === 'player' && h.hp > 0)
+      set({
+        gamePhase: 'map',
+        currentBattleEnemyHeroId: null,
+        battleRewards: null,
+        castles: updatedCastles,
+        heroes: remainingHeroes,
+        factions: synchronizeFactionMembers(state.factions, remainingHeroes, updatedCastles),
+        selectedHero: nextHero ? nextHero.id : null,
+      })
+      // ★ 罗兰阵亡 → 游戏失败结局
+      if (shouldTriggerGameOver(heroId)) {
+        triggerGameOver(set, get)
+      }
+      return
+    }
+
+    if (result === 'retreat') {
+      // 撤退：玩家英雄与部队受损，敌方英雄保留
+      const heroId = state.selectedHero
+      AudioManager.play('defeat')
+      const retreatSurvivingSlots = battleUnits
+        .filter(u => u.side === 'player' && !u.isHero && u.count > 0)
+        .reduce<Record<string, number>>((acc, u) => {
+          const lossRate = 0.2 + Math.random() * 0.3
+          const remaining = Math.floor(u.count * (1 - lossRate))
+          acc[u.unitType] = (acc[u.unitType] || 0) + remaining
+          return acc
+        }, {})
+      const retreatHeroUnit = battleUnits.find(u => u.side === 'player' && u.isHero && u.heroId === heroId)
+      const updatedHeroes = state.heroes.map(h => {
+        if (h.id !== heroId) return h
+        const newSlots = h.army.slots
+          .map(slot => {
+            if (!slot.followingHero) return slot
+            const remaining = retreatSurvivingSlots[slot.unitType] || 0
+            if (remaining > 0) { delete retreatSurvivingSlots[slot.unitType]; return { ...slot, count: remaining } }
+            return null
+          })
+          .filter((s): s is NonNullable<typeof s> => s !== null)
+        let newHp = h.hp
+        if (retreatHeroUnit) {
+          const hpLossRate = 0.2 + Math.random() * 0.2
+          newHp = Math.max(1, Math.floor(persistedHeroHp(h, retreatHeroUnit.currentHp) * (1 - hpLossRate)))
+        }
+        return { ...h, hp: newHp, army: { slots: newSlots } }
+      })
+      set({
+        heroes: updatedHeroes,
+        gamePhase: 'map',
+        currentBattleEnemyHeroId: null,
+        battleRewards: null
+      })
+      return
+    }
+
+    // 和局：双方都保留，玩家部队按战斗剩余兵力回写
+    const updatedHeroesDraw = writePlayerSurvivors(state.heroes)
+    set({
+      heroes: updatedHeroesDraw,
+      gamePhase: 'map',
+      currentBattleEnemyHeroId: null,
+      battleRewards: null
+    })
+    return
+  }
 
   if (result === 'victory' && entityId) {
     // 胜利：移除怪物实体，给英雄加经验 + 金币 + 可能掉落装备
@@ -400,7 +601,7 @@ export function finishBattleAction(
       }, {})
 
     // 同步英雄战斗剩余血量到地图（英雄在战斗中受到的真实伤害）
-    const battleHeroUnit = battleUnits.find(u => u.side === 'player' && u.isHero)
+    const battleHeroUnit = battleUnits.find(u => u.side === 'player' && u.isHero && u.heroId === state.selectedHero)
     const heroSurvivedHp = battleHeroUnit ? battleHeroUnit.currentHp : 0
 
     let updatedHeroes = state.heroes.map(h => {
@@ -426,7 +627,7 @@ export function finishBattleAction(
 
         const updated = {
           ...applyHeroExperience(h, expGain),
-          hp: heroSurvivedHp > 0 ? heroSurvivedHp : h.hp,
+          hp: persistedHeroHp(h, heroSurvivedHp),
           army: { slots: newSlots }
         }
         if (newInventoryItem) {
@@ -585,6 +786,10 @@ export function finishBattleAction(
       factions: synchronizeFactionMembers(state.factions, remainingHeroes, updatedCastles),
       selectedHero: nextHero ? nextHero.id : null,
     })
+    // ★ 罗兰阵亡 或 Boss 战失败 → 游戏失败结局
+    if (shouldTriggerGameOver(heroId)) {
+      triggerGameOver(set, get)
+    }
   } else if (result === 'retreat') {
     // 撤退：英雄存活但受损，随机损失一部分士兵和英雄血量，不溃退城堡
     const heroId = state.selectedHero
@@ -601,7 +806,7 @@ export function finishBattleAction(
         return acc
       }, {})
     // 英雄血量随机损失 20%-40%（不低于 1）
-    const retreatHeroUnit = battleUnits.find(u => u.side === 'player' && u.isHero)
+    const retreatHeroUnit = battleUnits.find(u => u.side === 'player' && u.isHero && u.heroId === heroId)
     const updatedHeroes = state.heroes.map(h => {
       if (h.id !== heroId) return h
       const newSlots = h.army.slots
@@ -619,7 +824,7 @@ export function finishBattleAction(
       let newHp = h.hp
       if (retreatHeroUnit) {
         const hpLossRate = 0.2 + Math.random() * 0.2
-        newHp = Math.max(1, Math.floor(h.hp * (1 - hpLossRate)))
+        newHp = Math.max(1, Math.floor(persistedHeroHp(h, retreatHeroUnit.currentHp) * (1 - hpLossRate)))
       }
       return { ...h, hp: newHp, army: { slots: newSlots } }
     })
@@ -639,7 +844,7 @@ export function finishBattleAction(
         return acc
       }, {})
     // 同步英雄战斗剩余血量
-    const drawHeroUnit = battleUnitsDraw.find(u => u.side === 'player' && u.isHero)
+    const drawHeroUnit = battleUnitsDraw.find(u => u.side === 'player' && u.isHero && u.heroId === heroIdDraw)
     const drawHeroHp = drawHeroUnit ? drawHeroUnit.currentHp : 0
     const updatedHeroesDraw = state.heroes.map(h => {
       if (h.id !== heroIdDraw) return h
@@ -654,7 +859,7 @@ export function finishBattleAction(
           return null
         })
         .filter((s): s is NonNullable<typeof s> => s !== null)
-      return { ...h, hp: drawHeroHp > 0 ? drawHeroHp : h.hp, army: { slots: newSlots } }
+      return { ...h, hp: persistedHeroHp(h, drawHeroHp), army: { slots: newSlots } }
     })
     set({ gamePhase: 'map', currentBattleEntityId: null, battleRewards: null, heroes: updatedHeroesDraw })
   }

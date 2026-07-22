@@ -421,9 +421,9 @@ function generateStoryEffects() {
       { type: 'flag', key: 'missing_investigated' },
       { type: 'pendingStoryEvent', key: 'E20b', turnsLater: 3, jitter: 3 },
     ]},
-    missing_ignore: { reward: '+25 城墙', penalty: '10% 概率触发报复军', effects: [
-      { type: 'castleWallHp', amount: 25 },
-      { type: 'castleMaxWallHp', factor: 1.0 }, // 注：原代码是 maxWallHp += 25, wallHp += 25
+    missing_ignore: { reward: '+250 城墙', penalty: '10% 概率触发报复军', effects: [
+      { type: 'castleWallHp', amount: 250 },
+      { type: 'castleMaxWallHp', factor: 1.0 }, // 耐久扩大 10 倍后等价于原来的 +25
       { type: 'flag', key: 'missing_ignored' },
       { type: 'appendRetaliationRaid', id: 'missing_crisis', strength: 1.15, prob: 0.1 },
     ]},

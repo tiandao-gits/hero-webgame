@@ -18,9 +18,11 @@ export function HeroPanel({ onTaskClick, onDiplomacyClick, mapData, onCenterMap,
   const selectedHero = useGameStore(s => s.selectedHero)
   const selectHero = useGameStore(s => s.selectHero)
   const endTurn = useGameStore(s => s.endTurn)
-const aiTurnActive = useGameStore(s => s.aiTurnActive)
+  const aiTurnActive = useGameStore(s => s.aiTurnActive)
   const castles = useGameStore(s => s.castles)
   const [expandedHero, setExpandedHero] = useState<string | null>(null)
+  const [castlesExpanded, setCastlesExpanded] = useState(true)
+  const [heroesExpanded, setHeroesExpanded] = useState(true)
 
   // 右侧栏只显示玩家方英雄，不显示也不能控制其他势力的英雄
   const playerHeroes = heroes.filter(h => h.factionId === 'player')
@@ -62,16 +64,24 @@ const aiTurnActive = useGameStore(s => s.aiTurnActive)
         </div>
       )}
 
-      {/* 城堡列表：展示玩家所有城堡图标和城墙血量，点击跳到地图位置 */}
+      {/* 城堡列表默认展开，可手动折叠。 */}
       <div className="p-2 border-b border-medieval-gold/30">
-        <div className="flex items-center gap-1.5 mb-1.5">
+        <button
+          type="button"
+          onClick={() => setCastlesExpanded(expanded => !expanded)}
+          aria-expanded={castlesExpanded}
+          className={`flex w-full cursor-pointer items-center gap-1.5 hover:text-medieval-gold ${castlesExpanded ? 'mb-1.5' : ''}`}
+        >
           <Castle className="w-3.5 h-3.5 text-medieval-gold" />
           <h3 className="text-medieval-gold font-medieval text-xs">城堡</h3>
           <span className="ml-auto text-[10px] text-medieval-parchment/60">{playerCastles.length}</span>
-        </div>
-        {playerCastles.length === 0 ? (
+          {castlesExpanded
+            ? <ChevronUp className="h-3.5 w-3.5 text-medieval-gold" />
+            : <ChevronDown className="h-3.5 w-3.5 text-medieval-gold" />}
+        </button>
+        {castlesExpanded && playerCastles.length === 0 ? (
           <div className="text-[10px] text-medieval-parchment/50 text-center py-1">暂无城堡</div>
-        ) : (
+        ) : castlesExpanded ? (
           <div className="space-y-1 max-h-32 overflow-y-auto">
             {playerCastles.map(castle => {
               const wallPercent = castle.maxWallHp > 0 ? (castle.wallHp / castle.maxWallHp) * 100 : 0
@@ -93,7 +103,12 @@ const aiTurnActive = useGameStore(s => s.aiTurnActive)
                     <Castle className="w-4 h-4 text-medieval-gold" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-[11px] text-medieval-parchment font-bold truncate">{castle.name}</div>
+                    <div className="flex min-w-0 items-center gap-1">
+                      <div className="min-w-0 flex-1 truncate text-[11px] font-bold text-medieval-parchment">{castle.name}</div>
+                      <span className="flex-shrink-0 font-mono text-[9px] text-medieval-parchment/55">
+                        ({castle.position.x},{castle.position.y})
+                      </span>
+                    </div>
                     {/* 城墙血量条 */}
                     <div className="flex items-center gap-1 mt-0.5">
                       <div className="flex-1 h-1 bg-black/50 rounded overflow-hidden">
@@ -116,26 +131,37 @@ const aiTurnActive = useGameStore(s => s.aiTurnActive)
               )
             })}
           </div>
-        )}
+        ) : null}
       </div>
 
-      <div className="p-3 border-b border-medieval-gold/30">
-        <div className="flex items-center justify-between">
-          <h3 className="text-medieval-gold font-medieval text-lg">英雄</h3>
+      <div className="border-b border-medieval-gold/30 p-3">
+        <button
+          type="button"
+          onClick={() => setHeroesExpanded(expanded => !expanded)}
+          aria-expanded={heroesExpanded}
+          className="flex w-full cursor-pointer items-center justify-between"
+        >
+          <div className="flex items-center gap-1.5">
+            <h3 className="text-medieval-gold font-medieval text-lg">英雄</h3>
+            <span className="text-[10px] text-medieval-parchment/60">{playerHeroes.length}</span>
+            {heroesExpanded
+              ? <ChevronUp className="h-4 w-4 text-medieval-gold" />
+              : <ChevronDown className="h-4 w-4 text-medieval-gold" />}
+          </div>
           <div className="text-right">
             <div className="text-[9px] text-medieval-parchment/60">势力总战力</div>
             <div className="text-sm text-yellow-400 font-bold tabular-nums">{playerFactionPower}</div>
           </div>
-        </div>
+        </button>
       </div>
 
       <div className="flex-1 overflow-y-auto p-2 space-y-2">
-        {playerHeroes.length === 0 && (
+        {heroesExpanded && playerHeroes.length === 0 && (
           <div className="text-center text-xs text-medieval-parchment/40 py-8">
             暂无英雄
           </div>
         )}
-        {playerHeroes.map(hero => {
+        {heroesExpanded && playerHeroes.map(hero => {
           const isExpanded = expandedHero === hero.id
           const isSelected = selectedHero === hero.id
 

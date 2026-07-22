@@ -46,7 +46,7 @@ function groupItems(items: Item[]): ItemStack[] {
       item.name, item.type, item.rarity, item.levelRequired,
       item.attack || 0, item.defense || 0, item.hp || 0,
       item.speed || 0, item.mana || 0, item.critRate || 0,
-      item.critDamage || 0, item.special || ''
+      item.critDamage || 0, item.lifeSteal || 0, item.special || ''
     ].join('|')
     const stack = stacks.get(key)
     if (stack) stack.items.push(item)
@@ -370,6 +370,7 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
                               {item.defense ? <span className="text-blue-300 ml-1">+{item.defense}防</span> : ''}
                               {item.hp ? <span className="text-green-300 ml-1">+{item.hp}血</span> : ''}
                               {item.critRate ? <span className="text-orange-300 ml-1">+{item.critRate}%暴</span> : ''}
+                              {item.lifeSteal ? <span className="text-rose-300 ml-1">+{item.lifeSteal}%吸血</span> : ''}
                               {item.speed ? <span className="text-yellow-300 ml-1">+{item.speed}速</span> : ''}
                             </span>
                           ) : (
@@ -391,7 +392,7 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
                 {/* 装备总加成 */}
                 {(() => {
                   const bonus = calculateEquipmentBonuses(hero.equipment)
-                  const hasBonus = bonus.attack || bonus.defense || bonus.hp || bonus.speed || bonus.critRate
+                  const hasBonus = bonus.attack || bonus.defense || bonus.hp || bonus.speed || bonus.critRate || bonus.lifeSteal
                   if (!hasBonus) return null
                   return (
                     <div className="mt-1.5 pt-1.5 border-t border-medieval-gold/20 text-[9px] text-medieval-parchment/60">
@@ -402,6 +403,7 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
                         {bonus.hp ? <span className="text-green-300">血+{bonus.hp}</span> : ''}
                         {bonus.speed ? <span className="text-yellow-300">速+{bonus.speed}</span> : ''}
                         {bonus.critRate ? <span className="text-orange-300">暴击+{bonus.critRate}%</span> : ''}
+                        {bonus.lifeSteal ? <span className="text-rose-300">吸血+{bonus.lifeSteal}%</span> : ''}
                       </div>
                       <div className="text-medieval-parchment/40 mt-0.5">※ 装备加成仅对英雄自身生效，不影响部队</div>
                     </div>
@@ -651,6 +653,7 @@ export function HeroDetailPanel({ hero, onClose }: HeroDetailPanelProps) {
                                 {ITEM_TYPE_LABEL[item.type] || item.type}
                                 {item.attack ? ` · +${item.attack}攻` : ''}
                                 {item.defense ? ` · +${item.defense}防` : ''}
+                                {item.lifeSteal ? ` · +${item.lifeSteal}%吸血` : ''}
                               </div>
                             </div>
                           </div>

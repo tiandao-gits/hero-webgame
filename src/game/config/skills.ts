@@ -22,7 +22,38 @@ export interface SkillConfig {
   castRange?: number
   /** 主动技能：效果类型（决定伤害/治疗/链式逻辑） */
   castType?: 'single' | 'aoe' | 'chain' | 'heal'
+  /** 主动伤害公式：基础伤害 + 攻击力倍率；升级可同时提高两部分。 */
+  damage?: {
+    base: number
+    basePerLevel: number
+    attackScale: number
+    attackScalePerLevel: number
+    chainDecay?: number
+  }
   effect: (level: number) => string
+}
+
+export function getActiveSkillDamageFormula(config: SkillConfig, level: number) {
+  const damage = config.damage
+  if (!damage) return null
+  const normalizedLevel = Math.max(1, Math.min(config.maxLevel, level))
+  const levelOffset = normalizedLevel - 1
+  return {
+    baseDamage: damage.base + damage.basePerLevel * levelOffset,
+    attackScale: damage.attackScale + damage.attackScalePerLevel * levelOffset,
+    chainDecay: damage.chainDecay ?? 1
+  }
+}
+
+export function getActiveSkillRawDamage(config: SkillConfig, level: number, attack: number): number {
+  const formula = getActiveSkillDamageFormula(config, level)
+  if (!formula) return 0
+  return Math.max(1, Math.floor(formula.baseDamage + formula.attackScale * Math.max(0, attack)))
+}
+
+function describeDamage(config: SkillConfig, level: number): string {
+  const formula = getActiveSkillDamageFormula(config, level)
+  return formula ? `${formula.baseDamage} + ${formula.attackScale.toFixed(1)}× 攻击力` : '0'
 }
 
 export const SKILL_CONFIGS: Record<string, SkillConfig> = {
@@ -168,7 +199,8 @@ export const SKILL_CONFIGS: Record<string, SkillConfig> = {
     targetType: 'enemy',
     castRange: 5,
     castType: 'single',
-    effect: (level) => `对单体造成 ${(1.8 + level * 0.45).toFixed(2)}× 攻击力的陨星伤害`
+    damage: { base: 200, basePerLevel: 80, attackScale: 3, attackScalePerLevel: 0.75 },
+    effect: (level) => `对单体造成 ${describeDamage(SKILL_CONFIGS.fireball, level)} 的陨星伤害`
   },
   frost_nova: {
     id: 'frost_nova',
@@ -183,7 +215,8 @@ export const SKILL_CONFIGS: Record<string, SkillConfig> = {
     targetType: 'enemy',
     castRange: 4,
     castType: 'aoe',
-    effect: (level) => `对目标及相邻敌人造成 ${(1.3 + level * 0.3).toFixed(1)}× 攻击力的寒潮伤害`
+    damage: { base: 140, basePerLevel: 50, attackScale: 2, attackScalePerLevel: 0.4 },
+    effect: (level) => `对目标及相邻敌人各造成 ${describeDamage(SKILL_CONFIGS.frost_nova, level)} 的寒潮伤害`
   },
   heal: {
     id: 'heal',
@@ -213,6 +246,7 @@ export const SKILL_CONFIGS: Record<string, SkillConfig> = {
     targetType: 'enemy',
     castRange: 5,
     castType: 'chain',
-    effect: (level) => `连锁 ${3 + level} 个敌人，每跳造成 1.5× 攻击力伤害（递减 20%）`
+    damage: { base: 160, basePerLevel: 60, attackScale: 2.2, attackScalePerLevel: 0.4, chainDecay: 0.8 },
+    effect: (level) => `连锁 ${3 + level} 个敌人，首击造成 ${describeDamage(SKILL_CONFIGS.lightning, level)}，每跳递减 20%`
   }
 }

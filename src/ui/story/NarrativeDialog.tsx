@@ -124,25 +124,38 @@ export function NarrativeDialog() {
     const audio = new Audio(url)
     audio.volume = 0.8
     audioQueueRef.current = [audio]
+    let disposed = false
 
     // 兜底：60 秒后强制推进，防止 ended 事件不触发
     voiceFallbackTimerRef.current = window.setTimeout(() => {
       setVoiceIdx(idx => idx + 1)
     }, INTRO_VOICE_FALLBACK_TIMEOUT_MS)
 
-    audio.addEventListener('ended', () => {
+    const handleEnded = () => {
+      if (disposed) return
       setVoiceIdx(idx => idx + 1)
-    })
-    audio.addEventListener('error', () => {
+    }
+    const handleError = () => {
+      if (disposed) return
       setVoiceIdx(idx => idx + 1)
-    })
+    }
+    audio.addEventListener('ended', handleEnded)
+    audio.addEventListener('error', handleError)
 
     audio.play().catch(() => {
+      // play() 的 Promise 可能在场景关闭、组件卸载之后才 reject。
+      // 此时禁止再注册全局恢复监听器，否则玩家在开始页的下一次点击会复活旧结局语音。
+      if (disposed) {
+        audio.pause()
+        audio.currentTime = 0
+        return
+      }
       // autoplay policy 拒绝：监听下一次用户交互重试。
       // 必须把 resume 监听器注册到 ref 中，组件卸载 / 切换语音 / 手动推进时
       // 通过 clearResumeHandlers 统一清理，否则旧 audio 会在下次用户点击时
       // "幽灵复活"与当前语音重叠播放。
       const resume = () => {
+        if (disposed) return
         audio.play().catch(() => undefined)
         window.removeEventListener('pointerdown', resume)
         window.removeEventListener('keydown', resume)
@@ -154,6 +167,9 @@ export function NarrativeDialog() {
     })
 
     return () => {
+      disposed = true
+      audio.removeEventListener('ended', handleEnded)
+      audio.removeEventListener('error', handleError)
       audioQueueRef.current.forEach(a => { a.pause(); a.currentTime = 0 })
       audioQueueRef.current = []
       if (voiceFallbackTimerRef.current !== null) {
@@ -228,7 +244,7 @@ export function NarrativeDialog() {
   // - 所有语音已播完 + dialogue 模式 → 触发"继续"（关闭场景或进入回应）
   const handleAdvance = () => {
     if (isPlayingVoice) {
-      // 中断当前语音，跳到下一段
+      // 中断当前语音，直接跳过整个对话节点（不再逐段推进语音）
       audioQueueRef.current.forEach(a => { a.pause(); a.currentTime = 0 })
       audioQueueRef.current = []
       if (voiceFallbackTimerRef.current !== null) {
@@ -240,7 +256,12 @@ export function NarrativeDialog() {
         noVoiceWaitTimerRef.current = null
       }
       clearResumeHandlers()
-      setVoiceIdx(idx => idx + 1)
+      // 直接跳过整个对话：dialogue 模式关闭场景，choice 模式弹出选择框
+      if (isDialogue) {
+        choose('dialogue_continue')
+      } else {
+        setAllVoicesPlayed(true)
+      }
       return
     }
     // 无语音等待中：用户主动点击 → 立即结束等待
@@ -301,11 +322,11 @@ export function NarrativeDialog() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3, ease: 'easeOut' }}
         className="absolute bottom-0 left-0 right-0
-                   h-[10rem] min-h-[9rem]
-                   [@media(orientation:portrait)]:h-[12rem]
+                   h-[7rem] min-h-[6rem]
+                   [@media(orientation:portrait)]:h-[8.5rem]
                    bg-black/55 backdrop-blur-md
                    border-t-2 border-medieval-gold/50
-                   px-8 py-3 flex flex-col"
+                   px-8 py-2 flex flex-col"
       >
         {/* 说话人栏：精简，无 mandatory 标签 */}
         <div className="flex items-baseline gap-2 mb-2">

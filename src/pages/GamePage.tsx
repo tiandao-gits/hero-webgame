@@ -13,6 +13,7 @@ import { ArmyTransferPanel } from '../ui/hero/ArmyTransferPanel'
 import { TurnMessage } from '../ui/feedback/TurnMessage'
 import { AITurnOverlay } from '../ui/feedback/AITurnOverlay'
 import { RecruitPrompt } from '../ui/feedback/RecruitPrompt'
+import { MonsterFleePrompt } from '../ui/feedback/MonsterFleePrompt'
 import { CastleBattlePrompt } from '../ui/map/CastleBattlePrompt'
 import { GameLoadingOverlay } from '../ui/feedback/GameLoadingOverlay'
 import { NarrativeDialog } from '../ui/story/NarrativeDialog'
@@ -20,6 +21,8 @@ import { NarrativeDialog } from '../ui/story/NarrativeDialog'
 export default function GamePage() {
   // 细粒度 selector
   const gamePhase = useGameStore(s => s.gamePhase)
+  const gameOver = useGameStore(s => s.gameOver)
+  const endingResolved = useGameStore(s => Boolean(s.storyFlags.endingResolved))
   const startNewGame = useGameStore(s => s.startNewGame)
   const selectedHero = useGameStore(s => s.selectedHero)
   const heroes = useGameStore(s => s.heroes)
@@ -72,6 +75,13 @@ export default function GamePage() {
       navigate('/battle')
     }
   }, [gamePhase, initializingNewGame, navigate])
+
+  // 失败结局播放完成后结束本局并返回开始页；胜利结局仍停留在地图供玩家查看。
+  useEffect(() => {
+    if (!initializingNewGame && gameOver === 'lose' && endingResolved) {
+      navigate('/', { replace: true })
+    }
+  }, [endingResolved, gameOver, initializingNewGame, navigate])
 
   // 英雄阵亡且没有下一位英雄时，地图无法发出“定位英雄完成”信号；
   // 战斗返回使用短兜底，保证加载层绝不会永久卡住。
@@ -174,8 +184,11 @@ export default function GamePage() {
       {/* Hero death animation */}
       <HeroDeathAnimation />
 
-      {/* 中立部队招募提示 */}
-      <RecruitPrompt />
+{/* 中立部队招募提示 */}
+<RecruitPrompt />
+
+{/* 怪物逃跑战利品提示 */}
+<MonsterFleePrompt />
 
       {/* 城堡战斗抢夺/攻城选择提示 */}
       <CastleBattlePrompt />

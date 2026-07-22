@@ -708,12 +708,12 @@
       ]
     },
     "missing_ignore": {
-      "reward": "+25 城墙",
+      "reward": "+250 城墙",
       "penalty": "10% 概率触发报复军",
       "effects": [
         {
           "type": "castleWallHp",
-          "amount": 25
+          "amount": 250
         },
         {
           "type": "castleMaxWallHp",

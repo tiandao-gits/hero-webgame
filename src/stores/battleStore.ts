@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { BattleUnit, Position, HeroSkill, BattleType, BattleRegion, SiegeStructure, BattleObstacle, Castle } from '../types/game'
-import { UNIT_CONFIGS, getAttackRange, isMageUnit, getAttackRangeClass } from '../game/config/units'
+import { UNIT_CONFIGS, getAttackRange, isMageUnit } from '../game/config/units'
 import { AudioManager } from '../game/audio/AudioManager'
 import { BATTLE_GRID_HEIGHT as GRID_HEIGHT, BATTLE_GRID_WIDTH as GRID_WIDTH, getMoveRange, isRanged, manhattan } from '../game/ai/battle/rules'
 import {
@@ -34,6 +34,7 @@ import { makeBattleLog as makeLog } from './battle/battleLog'
 import { checkPlayerStalemate, checkStalemate } from './battle/turnRules'
 import { createBattleUnit, getRemainingStackCount } from './battle/unitFactory'
 import { createSkillActions } from './battle/skillActions'
+import { calculateSiegeStructureDamage } from './battle/siegeDamageRules'
 import { ui } from './uiStore'
 
 // 英雄战斗单位配置
@@ -50,6 +51,7 @@ interface HeroBattleData {
   maxMana: number
   critRate?: number
   critDamage?: number
+  lifeSteal?: number
   skills?: HeroSkill[]
   troopAttackBonuses?: Record<string, number>
 }
@@ -235,6 +237,7 @@ aiThinking: false,
         maxMana: playerHero.maxMana,
         critRate: playerHero.critRate || 0,
         critDamage: playerHero.critDamage || 1.5,
+        lifeSteal: playerHero.lifeSteal || 0,
         skillCooldowns: {},
         heroSkills: playerHero.skills || []
       })
@@ -273,6 +276,7 @@ aiThinking: false,
         maxMana: enemyHero.maxMana,
         critRate: enemyHero.critRate || 0,
         critDamage: enemyHero.critDamage || 1.5,
+        lifeSteal: enemyHero.lifeSteal || 0,
         skillCooldowns: {},
         heroSkills: enemyHero.skills || []
       })
@@ -405,6 +409,10 @@ aiThinking: false,
     }
 
     const newTargetHp = target.currentHp - damage
+    const effectiveDamage = Math.min(damage, target.currentHp)
+    const lifeStealHealing = attacker.isHero
+      ? Math.min(attacker.maxHp - attacker.currentHp, Math.floor(effectiveDamage * (attacker.lifeSteal || 0) / 100))
+      : 0
     const targetDead = newTargetHp <= 0
     const newCount = getRemainingStackCount(target, newTargetHp)
     const soldiersLost = Math.max(0, target.count - newCount)
@@ -416,6 +424,9 @@ aiThinking: false,
       `${attackerName}（${attacker.count}）攻击 ${targetName}，造成 ${damage} 伤害${soldiersLost > 0 && !target.isHero ? `，消灭 ${soldiersLost} 名士兵` : ''}${isCrit ? '（暴击！）' : ''}${targetDead ? '并全灭该部队！' : ''}`,
       attacker.side
     ))
+    if (lifeStealHealing > 0) {
+      newLogs.push(makeLog(`皇家宝剑汲取生命，英雄恢复 ${lifeStealHealing} 点生命。`, attacker.side))
+    }
 
     // ===== Boss AOE 吐息：Boss 攻击时对目标相邻的敌方单位造成 50% 溅射伤害 =====
     const splashDamageTargets: { unit: BattleUnit; dmg: number }[] = []
@@ -451,7 +462,7 @@ aiThinking: false,
         return { ...u, currentHp: splashHp, count: splashCount }
       }
       if (u.id === attackerId) {
-        return { ...u, hasAttacked: true, hasMoved: true }
+        return { ...u, currentHp: u.currentHp + lifeStealHealing, hasAttacked: true, hasMoved: true }
       }
       return u
     })
@@ -490,9 +501,9 @@ aiThinking: false,
         return
       }
       if (playerHeroDead) {
-        newLogs.push(makeLog('英雄阵亡导致军心崩溃，幸存部队开始撤退。', 'system'))
+        newLogs.push(makeLog('英雄阵亡，战斗失败。幸存部队将在结算后撤回城堡。', 'system'))
         set({ logs: newLogs.slice(-30) })
-        get().endBattle('retreat')
+        get().endBattle('defeat')
         return
       }
     }
@@ -527,15 +538,7 @@ aiThinking: false,
     const dist = manhattan(attacker.position, structure.position)
     if (dist > range) return
 
-    // 伤害计算：扣除结构体防御值
-    const rawDamage = attacker.attack * attacker.count - (structure.defense || 0)
-    // 原始伤害 ≤ 0 表示被防御完全抵消，游戏机制仍保底 1 伤害，但反馈为"擦边未破防"
-    const grazed = rawDamage <= 0
-    let damage = Math.max(1, rawDamage)
-    // 攻城类单位（range=5）对结构体伤害 ×2
-    if (!attacker.isHero && getAttackRangeClass(attacker.unitType) === 'siege') {
-      damage = Math.floor(damage * 2)
-    }
+    const { damage, grazed, isSiegeWeapon } = calculateSiegeStructureDamage(attacker, structure)
 
     const newHp = Math.max(0, structure.hp - damage)
     const newlyDestroyed = !structure.destroyed && newHp <= structure.maxHp * 0.1
@@ -549,7 +552,7 @@ aiThinking: false,
     const structName = structure.type === 'gate' ? '城门' : '城墙'
     const newLogs = [...state.logs]
     newLogs.push(makeLog(
-      `${attackerName} 攻击 ${structName}，${grazed ? '勉强擦边，仅造成' : '造成'} ${damage} 伤害${newlyDestroyed ? '并将其攻破！' : ''}`,
+      `${attackerName} 攻击 ${structName}，${grazed ? '勉强擦边，仅造成' : '造成'} ${damage} 伤害${isSiegeWeapon ? '（攻城武器，无结构减伤）' : '（城防减伤 90%）'}${newlyDestroyed ? '并将其攻破！' : ''}`,
       attacker.side
     ))
 
@@ -666,9 +669,9 @@ const caster = state.units.find(u => u.id === casterId)
         return
       }
       if (playerHeroDead) {
-        newLogs.push(makeLog('英雄阵亡导致军心崩溃，幸存部队开始撤退。', 'system'))
+        newLogs.push(makeLog('英雄阵亡，战斗失败。幸存部队将在结算后撤回城堡。', 'system'))
         set({ logs: newLogs.slice(-30) })
-        get().endBattle('retreat')
+        get().endBattle('defeat')
         return
       }
     }
@@ -835,9 +838,10 @@ const caster = state.units.find(u => u.id === casterId)
     }
 
     // ★ 1v1残血追击僵局检测：连续5回合无法触及对方 → AI自动撤退
+    // ★ Boss 战跳过僵局撤退：Boss 战不可撤退，必须分出胜负
     let newStalemateRounds = state.stalemateRounds
     let newPlayerStalemateRounds = state.playerStalemateRounds
-    if (wrapped) {
+    if (wrapped && !resetUnits.some(u => u.side === 'enemy' && u.isBoss)) {
       const { shouldRetreat, newStalemate } = checkStalemate(resetUnits, newTurn, state.stalemateRounds)
       if (shouldRetreat) {
         set(state2 => ({
@@ -946,9 +950,10 @@ const caster = state.units.find(u => u.id === casterId)
     }
 
     // ★ 1v1残血追击僵局检测：连续5回合无法触及对方 → AI自动撤退
+    // ★ Boss 战跳过僵局撤退：Boss 战不可撤退，必须分出胜负
     let newStalemateRounds = state.stalemateRounds
     let newPlayerStalemateRounds = state.playerStalemateRounds
-    if (wrapped) {
+    if (wrapped && !newUnits.some(u => u.side === 'enemy' && u.isBoss)) {
       const { shouldRetreat, newStalemate } = checkStalemate(newUnits, newTurn, state.stalemateRounds)
       if (shouldRetreat) {
         set(state2 => ({

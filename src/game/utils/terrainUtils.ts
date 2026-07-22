@@ -4,7 +4,8 @@ export type TerrainType =
   | 'grass' | 'forest' | 'mountain' | 'road' | 'water' | 'stone' | 'valley' | 'cave' | 'crypt' | 'desert' | 'snow'
 
 // 不可通行的地形（英雄无法踩踏）
-export const BLOCKED_TERRAINS: TerrainType[] = ['mountain', 'water']
+// forest（树木）现为障碍：需求7 要求树木不可穿越，增加路径策略性
+export const BLOCKED_TERRAINS: TerrainType[] = ['mountain', 'water', 'forest']
 
 export function isPassable(terrain: TerrainType | undefined): boolean {
   if (!terrain) return false
@@ -62,8 +63,8 @@ export function generateTerrain(
 
         let t: TerrainType = 'grass'
         if (regionBias === 0) {
-          // 北西：森林+草地
-          if (noise > 0.5) t = 'forest'
+          // 北西：森林+草地（forest 现为障碍，提高阈值降低密度避免封路）
+          if (noise > 0.62) t = 'forest'
           else if (noise > 0.2) t = 'valley'
           else t = 'grass'
         } else if (regionBias === 1) {
@@ -74,17 +75,17 @@ export function generateTerrain(
         } else if (regionBias === 2) {
           // 南西：山脉+水
           if (noise > 0.45) t = 'mountain'
-          else if (noise < -0.4) t = 'water'
+          else if (noise < -0.5) t = 'water'
           else t = 'valley'
         } else {
-          // 南东：雪地+森林
+          // 南东：雪地+森林（forest 阈值大幅提高，原 0.1 会大面积封路）
           if (noise > 0.5) t = 'snow'
-          else if (noise > 0.1) t = 'forest'
+          else if (noise > 0.35) t = 'forest'
           else t = 'grass'
         }
 
-        // 道路网（贯穿地图）
-        if ((x % 12 === 0 || y % 12 === 0) && r > 0.6 && t !== 'mountain' && t !== 'water') {
+        // 零散古道作为支路；贯穿式干道在地貌生成完成后统一铺设。
+        if ((x % 17 === 0 || y % 19 === 0) && r > 0.78 && t !== 'mountain' && t !== 'water') {
           t = 'road'
         }
         // 随机点缀岩石
@@ -103,6 +104,61 @@ export function generateTerrain(
       if (map[i][0] === 'mountain' || map[i][0] === 'water') map[i][0] = 'valley'
       if (map[i][size - 1] === 'mountain' || map[i][size - 1] === 'water') map[i][size - 1] = 'valley'
     }
+    // 两条蜿蜒水系，先于道路生成；道路穿越处会自然形成桥梁。
+    for (let river = 0; river < 2; river++) {
+      const baseX = Math.floor(size * (river === 0 ? 0.32 : 0.68))
+      for (let y = 2; y < size - 2; y++) {
+        const x = Math.max(2, Math.min(size - 3, Math.round(baseX + Math.sin(y * 0.19 + river * 2.7) * 4)))
+        map[y][x] = 'water'
+        if ((y + river) % 3 !== 0) map[y][x + 1] = 'water'
+      }
+    }
+
+    // 多段弯曲山脊替代小型方块山堆，形成谷口、绕行与区域边界。
+    const ridgeCount = 9 + Math.floor(rand2(size, size, 4.2) * 5)
+    for (let i = 0; i < ridgeCount; i++) {
+      let cx = 5 + Math.floor(rand2(i, size, 8.1) * Math.max(1, size - 10))
+      let cy = 5 + Math.floor(rand2(size, i, 9.7) * Math.max(1, size - 10))
+      const horizontal = rand2(i, i, 3.6) > 0.5
+      const length = 5 + Math.floor(rand2(i, size, 12.4) * 8)
+      for (let step = 0; step < length; step++) {
+        if (cx < 2 || cx >= size - 2 || cy < 2 || cy >= size - 2) break
+        map[cy][cx] = 'mountain'
+        if (step % 2 === 0) map[Math.min(size - 2, cy + 1)][cx] = 'mountain'
+        if (horizontal) {
+          cx++
+          if (step % 3 === 2) cy += rand2(step, i, 2.1) > 0.5 ? 1 : -1
+        } else {
+          cy++
+          if (step % 3 === 2) cx += rand2(i, step, 5.4) > 0.5 ? 1 : -1
+        }
+      }
+    }
+
+    const paintRoad = (x: number, y: number, width = 1) => {
+      for (let oy = 0; oy < width; oy++) {
+        for (let ox = 0; ox < width; ox++) {
+          const px = x + ox
+          const py = y + oy
+          if (px > 0 && px < size - 1 && py > 0 && py < size - 1) map[py][px] = 'road'
+        }
+      }
+    }
+    // 三横三纵的蜿蜒干道相互交汇，并覆盖河流/山脊形成桥梁与山口。
+    ;[0.22, 0.5, 0.78].forEach((ratio, route) => {
+      const baseY = Math.floor(size * ratio)
+      for (let x = 1; x < size - 1; x++) {
+        const y = Math.round(baseY + Math.sin(x * 0.12 + route * 1.9) * 2)
+        paintRoad(x, y, route === 1 ? 2 : 1)
+      }
+    })
+    ;[0.2, 0.48, 0.76].forEach((ratio, route) => {
+      const baseX = Math.floor(size * ratio)
+      for (let y = 1; y < size - 1; y++) {
+        const x = Math.round(baseX + Math.sin(y * 0.1 + route * 2.3) * 2)
+        paintRoad(x, y, route === 1 ? 2 : 1)
+      }
+    })
   }
 
   return map

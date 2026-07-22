@@ -150,18 +150,31 @@ export function createDiplomacyActions(
         .slice(0, 5)
         .map(slot => `${UNIT_CONFIGS[slot.unitType]?.name || slot.unitType}×${slot.count}`)
         .join('、')
+      const warText = `${aggressor} 已正式向 ${defender} 宣战。${aggressorHero ? `${aggressorHero.name} 正率领 ${armyDescription || '主力军团'} 集结。` : ''}${defenderCastle ? `侦察报告显示其首要方向是 ${defenderCastle.name} 附近的薄弱防线。` : ''}从现在起双方地图单位的进攻行动均处于战争状态。`
       set({
         factions: updatedFactions,
+        // 节点图模式：必须提供 nodes 字段才能被 NarrativeDialog 渲染，
+        // 否则 useNarrativeNode 返回兜底空上下文，UI 显示空白对话框 5 秒后自动关闭。
+        // 此处构造单 dialogue 节点（无 voices，无 next），用户点击继续或 5 秒后自动关闭。
         narrativeScene: involvesPlayer ? {
           id: `war_declaration_${state.turn}_${factionId1}_${factionId2}`,
           title: '宣战书',
           speaker: `${aggressor}使者`,
           portrait: '⚔️',
-          text: `${aggressor} 已正式向 ${defender} 宣战。${aggressorHero ? `${aggressorHero.name} 正率领 ${armyDescription || '主力军团'} 集结。` : ''}${defenderCastle ? `侦察报告显示其首要方向是 ${defenderCastle.name} 附近的薄弱防线。` : ''}从现在起双方地图单位的进攻行动均处于战争状态。`,
+          text: warText,
           mandatory: true,
           mode: 'dialogue',
           continueLabel: '确认宣战',
-          choices: []
+          choices: [],
+          startNodeId: 'war_intro',
+          currentNodeId: 'war_intro',
+          nodes: [{
+            id: 'war_intro',
+            type: 'dialogue',
+            speaker: `${aggressor}使者`,
+            text: warText,
+            end: true
+          }]
         } : state.narrativeScene
       })
       AudioManager.play('warDeclare')

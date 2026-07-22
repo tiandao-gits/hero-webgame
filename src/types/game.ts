@@ -40,6 +40,7 @@ export interface Item {
   mana?: number        // 法力值加成
   critRate?: number    // 暴击率（0-100）
   critDamage?: number  // 暴击伤害倍率（1.5=150%伤害）
+  lifeSteal?: number   // 普通攻击吸血比例（10=造成实际伤害的10%）
   rarity?: ItemRarity  // 品质
   special?: string
   levelRequired: number
@@ -147,10 +148,13 @@ construction?: Construction | null
 gold: number
 /** 当前人口 */
 population: number
-/** 人口上限（由城墙等级派生：floor(maxWallHp/50)*100） */
+/** 人口上限（由城墙等级派生：floor(maxWallHp/500)*100） */
 maxPopulation: number
 /** 税率 0~0.5（0%~50%），默认 0.1 */
 taxRate: number
+/** 最近执行城墙修复/升级的回合；用于每座城堡每回合各限一次。 */
+lastWallRepairTurn?: number
+lastWallUpgradeTurn?: number
 }
 
 export interface MapEntity {
@@ -255,6 +259,9 @@ export interface NeutralTribeData {
   ownerFactionId: string | null                            // null=中立 / 'player' / 'enemy_1' / 'enemy_2' = 已附属
   favor: number                                            // 好感度 0-100，贿赂提升，≥100 自动归顺玩家
   tributeLevel: number                                     // 朝贡等级 1-3，升级后增加朝贡
+  lastBribeTurn?: number                                   // 最近一次贿赂回合
+  lastAttackTurn?: number                                  // 最近一次攻打回合
+  lastTributeUpgradeTurn?: number                          // 最近一次升级朝贡回合
 }
 
 // 地下城地图配置
@@ -293,6 +300,7 @@ export interface BattleUnit {
   // 暴击属性（来自装备）
   critRate?: number
   critDamage?: number
+  lifeSteal?: number
   // Boss 单位标识（Boss 有阶段机制：50%HP 狂暴、召唤小怪、AOE 吐息）
   isBoss?: boolean
   // Boss 狂暴状态（HP < 50% 时触发，攻击 +50%，速度 +2）
@@ -331,7 +339,7 @@ export interface SiegeStructure {
 // 野战障碍物（占据一个战斗格，单位必须绕行）
 export interface BattleObstacle {
   position: Position
-  kind: 'rock' | 'tree' | 'bush' | 'stump' | 'log'
+  kind: 'rock' | 'tree' | 'bush' | 'stump' | 'log' | 'stalagmite' | 'crystal' | 'bones' | 'pillar' | 'web'
 }
 
 export type GamePhase = 'menu' | 'map' | 'battle' | 'castle' | 'hero'

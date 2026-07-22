@@ -117,7 +117,12 @@ export function resolveStoryChoice(state: GameStore, choice: NarrativeChoice | u
   if (choiceId === 'dialogue_continue') {
     if (sceneId.startsWith('end_')) {
       draft.storyFlags.endingShown = sceneId
-      draft.narrativeScene = getNarrativeScene('story_epilogue')
+      if (sceneId === 'end_defeat') {
+        // 失败结局本身就是终点，不再串接胜利线的终章尾声。
+        draft.storyFlags.endingResolved = true
+      } else {
+        draft.narrativeScene = getNarrativeScene('story_epilogue')
+      }
     } else if (sceneId === 'story_epilogue') {
       draft.storyFlags.endingResolved = true
     }

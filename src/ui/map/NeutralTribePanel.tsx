@@ -15,11 +15,13 @@ export function NeutralTribePanel({ entity, heroId, onAttack, onClose }: Neutral
   const heroes = useGameStore(s => s.heroes)
   const bribeTribe = useGameStore(s => s.bribeTribe)
   const upgradeVassal = useGameStore(s => s.upgradeVassal)
+  const turn = useGameStore(s => s.turn)
+  const liveEntity = useGameStore(s => s.mapEntities.find(candidate => candidate.id === entity.id))
   const hero = heroes.find(h => h.id === heroId)
 
   if (!hero) return null
 
-  const data = entity.data
+  const data = (liveEntity || entity).data
   const myPower = calculateHeroPower(hero)
 
   // 计算部落原始部队总战力
@@ -34,6 +36,9 @@ export function NeutralTribePanel({ entity, heroId, onAttack, onClose }: Neutral
   const isOtherOwned = ownerFactionId !== null && ownerFactionId !== 'player'
   const favor: number = data.favor || 0
   const tributeLevel: number = data.tributeLevel || 1
+  const bribedThisTurn = data.lastBribeTurn === turn
+  const attackedThisTurn = data.lastAttackTurn === turn
+  const upgradedTributeThisTurn = data.lastTributeUpgradeTurn === turn
   const tribeLevel: number = data.level || 1
 
 // 贿赂消耗 = 300 * 部落等级
@@ -181,12 +186,12 @@ const tributeFood = 8 * tribeLevel * tributeLevel
           {!isPlayerOwned && (
             <button
               onClick={onAttack}
-              disabled={!isAdjacent}
+              disabled={!isAdjacent || attackedThisTurn}
               className="w-full medieval-button flex items-center justify-center gap-1.5 py-1.5 text-xs disabled:opacity-40"
-              title="攻打部落，胜利后成为你的附属地"
+              title={attackedThisTurn ? '该部落本回合已经攻打过了' : '攻打部落，胜利后成为你的附属地'}
             >
               <Swords className="w-4 h-4" />
-              {isOtherOwned ? `攻打（从 ${ownerName} 夺占）` : '攻打部落'}
+              {attackedThisTurn ? '本回合已攻打' : isOtherOwned ? `攻打（从 ${ownerName} 夺占）` : '攻打部落'}
             </button>
           )}
 
@@ -194,12 +199,12 @@ const tributeFood = 8 * tribeLevel * tributeLevel
           {!isPlayerOwned && !isOtherOwned && (
             <button
               onClick={handleBribe}
-              disabled={!isAdjacent}
+              disabled={!isAdjacent || bribedThisTurn}
               className="w-full bg-gradient-to-b from-yellow-600 to-yellow-900 text-yellow-100 rounded border-2 border-yellow-500 py-1.5 text-xs flex items-center justify-center gap-1.5 hover:from-yellow-500 hover:to-yellow-800 transition-all disabled:opacity-40"
-              title={`花 ${bribeCost} 金币提升 20 好感度，好感度≥100时部落归顺`}
+              title={bribedThisTurn ? '该部落本回合已经贿赂过了' : `花 ${bribeCost} 金币提升 20 好感度，好感度≥100时部落归顺`}
             >
               <Coins className="w-4 h-4" />
-              贿赂（{bribeCost} 金币，+20 好感）
+              {bribedThisTurn ? '本回合已贿赂' : `贿赂（${bribeCost} 金币，+20 好感）`}
             </button>
           )}
 
@@ -207,11 +212,14 @@ const tributeFood = 8 * tribeLevel * tributeLevel
           {isPlayerOwned && tributeLevel < 3 && (
             <button
               onClick={handleUpgrade}
-              className="w-full bg-gradient-to-b from-amber-600 to-amber-900 text-amber-100 rounded border-2 border-amber-500 py-1.5 text-xs flex items-center justify-center gap-1.5 hover:from-amber-500 hover:to-amber-800 transition-all"
+              disabled={upgradedTributeThisTurn}
+              className="w-full bg-gradient-to-b from-amber-600 to-amber-900 text-amber-100 rounded border-2 border-amber-500 py-1.5 text-xs flex items-center justify-center gap-1.5 hover:from-amber-500 hover:to-amber-800 transition-all disabled:cursor-not-allowed disabled:opacity-40"
               title={`升级到 ${upgradeNewLevel} 级朝贡，每回合产出更多资源`}
             >
               <TrendingUp className="w-4 h-4" />
-              升级朝贡到 Lv.{upgradeNewLevel}（{upgradeCost.gold}金 + {upgradeCost.wood}木 + {upgradeCost.ore}矿）
+              {upgradedTributeThisTurn
+                ? '本回合已升级朝贡'
+                : `升级朝贡到 Lv.${upgradeNewLevel}（${upgradeCost.gold}金 + ${upgradeCost.wood}木 + ${upgradeCost.ore}矿）`}
             </button>
           )}
           {isPlayerOwned && tributeLevel >= 3 && (

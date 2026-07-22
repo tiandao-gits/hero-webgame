@@ -9,6 +9,13 @@ import { BuildingType, Hero } from '../../types/game'
 import { CostDisplay, canAfford } from '../feedback/CostDisplay'
 import { RESOURCE_ICONS } from '../../game/config/resources'
 import { describeMissingRecruitResources, getMaxRecruitable, getRecruitCost } from '../../game/utils/recruitmentRules'
+import {
+  WALL_MAX_LIMIT,
+  WALL_HP_PER_POPULATION_LEVEL,
+  WALL_REPAIR_COST,
+  WALL_REPAIR_HP,
+  WALL_UPGRADE_COST
+} from '../../stores/game/castleMaintenanceRules'
 
 interface CastlePanelProps {
   onClose: () => void
@@ -61,6 +68,7 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
   const resources = useGameStore(s => s.resources)
   const spendResources = useGameStore(s => s.spendResources)
   const updateCastle = useGameStore(s => s.updateCastle)
+  const turn = useGameStore(s => s.turn)
   const addHero = useGameStore(s => s.addHero)
   const heroes = useGameStore(s => s.heroes)
   const addItemToInventory = useGameStore(s => s.addItemToInventory)
@@ -75,6 +83,8 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
   const recycleUnits = useGameStore(s => s.recycleUnits)
   const upgradeEquipmentQuality = useGameStore(s => s.upgradeEquipmentQuality)
   const produceSiegeEquipment = useGameStore(s => s.produceSiegeEquipment)
+  const repairCastleWall = useGameStore(s => s.repairCastleWall)
+  const upgradeCastleWall = useGameStore(s => s.upgradeCastleWall)
   const [selectedTab, setSelectedTab] = useState<'buildings' | 'recruit' | 'train' | 'recycle' | 'craft' | 'shop' | 'garrison' | 'tax'>('buildings')
   const [shopHeroId, setShopHeroId] = useState<string>(selectedHero || '')
   const [craftView, setCraftView] = useState<'forge' | 'upgrade'>('forge')
@@ -98,6 +108,8 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
 
   const hasBuilding = (type: BuildingType) => playerCastle.buildings.some(b => b.type === type)
   const getBuildingLevel = (type: BuildingType) => playerCastle.buildings.find(b => b.type === type)?.level || 0
+  const taxOffice = playerCastle.buildings.find(building => building.type === 'tax_office')
+  const effectiveTaxRate = taxOffice ? playerCastle.taxRate : 0
 
   const handleBuild = (buildingType: BuildingType) => {
     const config = BUILDING_CONFIGS[buildingType]
@@ -230,26 +242,30 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
   const garrisonCount = playerCastle.garrison.slots.reduce((s, slot) => s + slot.count, 0)
 
   // ===== 城墙维护 =====
-  // 修复：每次恢复 30 HP，消耗 300 金币 + 5 矿石
-  const REPAIR_HP = 30
-  const repairCost = { gold: 300, wood: 0, ore: 5, gems: 0, sulfur: 0, mercury: 0, food: 0 }
+  // 修复：耐久扩大 10 倍后，每次恢复 300 HP，成本保持不变。
   const wallDamaged = playerCastle.wallHp < playerCastle.maxWallHp
-  const canRepair = wallDamaged && canAfford(repairCost, resources)
+  const repairedThisTurn = playerCastle.lastWallRepairTurn === turn
+  const canRepair = wallDamaged && !repairedThisTurn && canAfford(WALL_REPAIR_COST, resources)
 
-  // 升级：maxWallHp +50，同时回满 wallHp
-  const wallUpgradeCost = { gold: 1500, wood: 10, ore: 30, gems: 0, sulfur: 0, mercury: 0, food: 0 }
-  const WALL_MAX_LIMIT = 500
-  const canUpgradeWall = playerCastle.maxWallHp < WALL_MAX_LIMIT && canAfford(wallUpgradeCost, resources)
+  // 升级：maxWallHp +500，同时回满 wallHp
+  const upgradedThisTurn = playerCastle.lastWallUpgradeTurn === turn
+  const canUpgradeWall = playerCastle.maxWallHp < WALL_MAX_LIMIT
+    && !upgradedThisTurn
+    && canAfford(WALL_UPGRADE_COST, resources)
 
-  // 城墙防御值 = floor(maxWallHp / 50)，代表城墙等级带来的防御加成（攻城时减少敌方伤害）
+  // 城墙防御等级不随耐久的 10 倍放大而额外增长。
   // 当前耐久度（wallHp）影响实际能承受的伤害量；防御值代表墙厚
-  const wallDefense = Math.max(1, Math.floor(playerCastle.maxWallHp / 50))
+  const wallDefense = Math.max(1, Math.floor(playerCastle.maxWallHp / WALL_HP_PER_POPULATION_LEVEL))
   // 当前防御效率 = wallHp / maxWallHp（满血 100%，破损时按比例衰减）
   const wallDefenseEfficiency = playerCastle.maxWallHp > 0
     ? Math.round((playerCastle.wallHp / playerCastle.maxWallHp) * 100)
     : 0
 
   const handleRepairWall = () => {
+    if (repairedThisTurn) {
+      ui.toast.warning('该城堡本回合已经修复过城墙')
+      return
+    }
     if (!canRepair) {
       if (!wallDamaged) {
         ui.toast.info('城墙已满，无需修复')
@@ -258,36 +274,23 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
       }
       return
     }
-    if (!spendResources(repairCost)) {
-      ui.toast.error('资源不足')
-      return
-    }
-    const newHp = Math.min(playerCastle.maxWallHp, playerCastle.wallHp + REPAIR_HP)
-    updateCastle(playerCastle.id, { wallHp: newHp })
-    ui.toast.success(`城墙修复 +${newHp - playerCastle.wallHp} HP`)
+    repairCastleWall(playerCastle.id, WALL_REPAIR_HP)
   }
 
   const handleUpgradeWall = () => {
+    if (upgradedThisTurn) {
+      ui.toast.warning('该城堡本回合已经升级过城墙')
+      return
+    }
     if (playerCastle.maxWallHp >= WALL_MAX_LIMIT) {
       ui.toast.info('城墙已达最高等级')
       return
     }
-    if (!canAfford(wallUpgradeCost, resources)) {
+    if (!canAfford(WALL_UPGRADE_COST, resources)) {
       ui.toast.error('资源不足，无法升级城墙')
       return
     }
-    if (!spendResources(wallUpgradeCost)) {
-      ui.toast.error('资源不足')
-      return
-    }
-    const newMax = playerCastle.maxWallHp + 50
-    const newMaxPop = Math.floor(newMax / 50) * 100
-    updateCastle(playerCastle.id, {
-      maxWallHp: newMax,
-      wallHp: newMax,
-      maxPopulation: newMaxPop
-    })
-    ui.toast.success(`城墙升级！最大 HP ${newMax}，人口上限 ${newMaxPop}`)
+    upgradeCastleWall(playerCastle.id)
   }
 
   return (
@@ -382,10 +385,10 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
                   {/* 修复 */}
                   <div className="bg-stone-800/50 rounded p-2 border border-medieval-gold/20">
                     <div className="text-[10px] text-medieval-parchment/70 mb-1">
-                      修复 +{REPAIR_HP} HP
+                      修复 +{WALL_REPAIR_HP} HP
                     </div>
                     <div className="mb-1.5">
-                      <CostDisplay cost={repairCost} resources={resources} />
+                      <CostDisplay cost={WALL_REPAIR_COST} resources={resources} />
                     </div>
                     <button
                       onClick={handleRepairWall}
@@ -393,7 +396,7 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
                       className="medieval-button w-full text-[11px] py-1 flex items-center justify-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <Hammer className="w-3 h-3" />
-                      {wallDamaged ? '修复城墙' : '已满血'}
+                      {repairedThisTurn ? '本回合已修复' : wallDamaged ? '修复城墙' : '已满血'}
                     </button>
                   </div>
                   {/* 升级 */}
@@ -402,7 +405,7 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
                       升级 +50 最大 HP（回满）· 防御 +1 · 人口上限 +100
                     </div>
                     <div className="mb-1.5">
-                      <CostDisplay cost={wallUpgradeCost} resources={resources} />
+                      <CostDisplay cost={WALL_UPGRADE_COST} resources={resources} />
                     </div>
                     <button
                       onClick={handleUpgradeWall}
@@ -410,7 +413,7 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
                       className="medieval-button w-full text-[11px] py-1 flex items-center justify-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <ArrowUp className="w-3 h-3" />
-                      {playerCastle.maxWallHp >= WALL_MAX_LIMIT ? '已满级' : '升级城墙'}
+                      {upgradedThisTurn ? '本回合已升级' : playerCastle.maxWallHp >= WALL_MAX_LIMIT ? '已满级' : '升级城墙'}
                     </button>
                   </div>
                 </div>
@@ -1178,15 +1181,19 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
                   <span className="text-yellow-300 font-bold text-lg">{playerCastle.gold} 金币</span>
                 </div>
                 <div className="text-[10px] text-medieval-parchment/50 mt-1.5">
-                  英雄到达城堡周围（相邻格子）时自动收取，也可点击下方按钮手动收取
+                  {taxOffice
+                    ? '英雄到达城堡周围（相邻格子）时自动收取，也可点击下方按钮手动收取'
+                    : '未建造税收所，城堡不会产生税收，也不能收取金库金币'}
                 </div>
                 <button
                   onClick={() => selectedHeroData && collectCastleGold(selectedHeroData.id)}
-                  disabled={!selectedHeroData || !isHeroNearCastle(selectedHeroData.id) || playerCastle.gold <= 0}
+                  disabled={!taxOffice || !selectedHeroData || !isHeroNearCastle(selectedHeroData.id) || playerCastle.gold <= 0}
                   className="medieval-button w-full py-1.5 mt-2 flex items-center justify-center gap-2 text-xs disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <span>💰</span>
-                  {playerCastle.gold <= 0
+                  {!taxOffice
+                    ? '需先建造税收所'
+                    : playerCastle.gold <= 0
                     ? '金库为空'
                     : !selectedHeroData
                     ? '请先选中英雄'
@@ -1215,7 +1222,7 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
                   </div>
                   <div className="text-[10px] text-medieval-parchment/50 mt-1.5">
                     {(() => {
-                      const gr = 0.08 - playerCastle.taxRate * 0.32
+                      const gr = 0.08 - effectiveTaxRate * 0.32
                       const grText = gr > 0 ? `+${(gr * 100).toFixed(1)}%` : `${(gr * 100).toFixed(1)}%`
                       const grColor = gr > 0.001 ? 'text-emerald-400' : gr < -0.001 ? 'text-red-400' : 'text-yellow-400'
                       return (
@@ -1225,7 +1232,7 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
                         </>
                       )
                     })()}
-                    <br />城墙等级越高人口上限越高（floor(maxWallHp/50)×100）
+                    <br />城墙等级越高人口上限越高（floor(maxWallHp/500)×100）
                   </div>
                 </div>
               </div>
@@ -1236,12 +1243,11 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
                   <span className="text-lg">🏦</span>
                   <h3 className="text-medieval-gold font-medieval text-sm">税率调整</h3>
                   <span className="text-xs text-medieval-parchment/60 ml-auto">
-                    当前: <span className="text-yellow-300 font-bold">{Math.round(playerCastle.taxRate * 100)}%</span>
+                    当前: <span className="text-yellow-300 font-bold">{taxOffice ? `${Math.round(playerCastle.taxRate * 100)}%` : '无税收'}</span>
                   </span>
                 </div>
                 {(() => {
                   // ★ 必须建造税收所才能进行税率调整
-                  const taxOffice = playerCastle.buildings.find(b => b.type === 'tax_office')
                   if (!taxOffice) {
                     return (
                       <div className="text-center py-2">

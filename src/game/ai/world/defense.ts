@@ -2,6 +2,7 @@ import { Castle, Faction, Hero } from '../../../types/game'
 import { calculateHeroPower, calculateMonsterPower, useGameStore } from '../../../stores/gameStore'
 import { calculateDistance } from './navigation'
 import { ensureFactionAIState, spendResources } from './factionAIState'
+import { WALL_HP_SCALE } from '../../../stores/game/castleMaintenanceRules'
 
 export interface CastleThreat {
   castle: Castle
@@ -68,7 +69,7 @@ export function updateDefensePlan(faction: Faction): Record<string, number> {
   return defenseReserve
 }
 
-/** 受威胁城堡优先用势力资金修墙，每回合最多恢复 25 点，不允许资源变负。 */
+/** 受威胁城堡优先用势力资金修墙；耐久和修复量同步扩大 10 倍。 */
 export function maintainCastleDefense(faction: Faction): void {
   const state = useGameStore.getState()
   const target = assessCastleThreats(faction)
@@ -78,10 +79,10 @@ export function maintainCastleDefense(faction: Faction): void {
   const currentFaction = state.factions.find(candidate => candidate.id === faction.id) || faction
   const ai = ensureFactionAIState(currentFaction)
   const missing = Math.max(0, target.maxWallHp - target.wallHp)
-  const affordableHp = Math.floor(Math.max(0, ai.resources.gold - 200) / 10)
-  const amount = Math.min(25, missing, affordableHp)
+  const affordableHp = Math.floor(Math.max(0, ai.resources.gold - 200))
+  const amount = Math.min(25 * WALL_HP_SCALE, missing, affordableHp)
   if (amount <= 0) return
-  const paid = spendResources(ai.resources, { gold: amount * 10 })
+  const paid = spendResources(ai.resources, { gold: amount })
   if (!paid) return
   useGameStore.setState(current => ({
     castles: current.castles.map(castle => castle.id === target.id ? { ...castle, wallHp: castle.wallHp + amount } : castle),
@@ -89,7 +90,7 @@ export function maintainCastleDefense(faction: Faction): void {
       ? { ...candidate, ai: { ...ensureFactionAIState(candidate), resources: paid } }
       : candidate)
   }))
-  useGameStore.getState().addTurnNotification('ai_action', `${faction.name} 支付 ${amount * 10} 金币修复 ${target.name} 城墙 ${amount} 点`)
+  useGameStore.getState().addTurnNotification('ai_action', `${faction.name} 支付 ${amount} 金币修复 ${target.name} 城墙 ${amount} 点`)
 }
 
 /** 每座受威胁城堡只分配最近的一名健康英雄，避免全军同时回防。 */

@@ -1,7 +1,7 @@
 import type { StoreApi } from 'zustand'
 import type { BattleUnit } from '../../types/game'
 import { AudioManager } from '../../game/audio/AudioManager'
-import { SKILL_CONFIGS } from '../../game/config/skills'
+import { getActiveSkillDamageFormula, getActiveSkillRawDamage, SKILL_CONFIGS } from '../../game/config/skills'
 import { manhattan } from '../../game/ai/battle/rules'
 import { checkBossEnrage } from './bossRules'
 import { checkSiegeWinCondition } from './battlefieldRules'
@@ -67,24 +67,25 @@ export function createSkillActions(
       const healMap = new Map<string, number>()
   
       if (config.castType === 'single') {
-        const baseDmg = Math.floor(hero.attack * (1.8 + level * 0.45))
+        const baseDmg = getActiveSkillRawDamage(config, level, hero.attack)
         dmgMap.set(target.id, baseDmg)
       } else if (config.castType === 'aoe') {
         // 冰霜新星：目标及曼哈顿≤1 的所有敌方单位
-        const baseDmg = Math.floor(hero.attack * (1.3 + level * 0.3))
+        const baseDmg = getActiveSkillRawDamage(config, level, hero.attack)
         const aoeTargets = state.units.filter(u =>
           u.side !== hero.side && manhattan(u.position, target.position) <= 1
         )
         aoeTargets.forEach(u => dmgMap.set(u.id, baseDmg))
       } else if (config.castType === 'chain') {
         const maxJumps = 3 + level
-        const baseDmg = hero.attack * 1.5
+        const baseDmg = getActiveSkillRawDamage(config, level, hero.attack)
+        const chainDecay = getActiveSkillDamageFormula(config, level)?.chainDecay ?? 1
         const hitIds = new Set<string>()
         let current = target
         for (let i = 0; i < maxJumps; i++) {
           if (!current || hitIds.has(current.id)) break
           hitIds.add(current.id)
-          const dmg = Math.floor(baseDmg * Math.pow(0.8, i))
+          const dmg = Math.floor(baseDmg * Math.pow(chainDecay, i))
           dmgMap.set(current.id, dmg)
           // 找下一个最近的未命中敌方单位（距离 ≤2）
           const next = state.units
@@ -178,9 +179,9 @@ export function createSkillActions(
           return
         }
         if (playerHeroDead) {
-          newLogs.push(makeLog('英雄阵亡导致军心崩溃，幸存部队开始撤退。', 'system'))
+          newLogs.push(makeLog('英雄阵亡，战斗失败。幸存部队将在结算后撤回城堡。', 'system'))
           set({ logs: newLogs.slice(-30), pendingActiveSkill: null })
-          get().endBattle('retreat')
+          get().endBattle('defeat')
           return
         }
       }
