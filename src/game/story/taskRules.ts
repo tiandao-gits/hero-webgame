@@ -133,9 +133,20 @@ export function isTaskComplete(task: Task, state: TaskProgressState): boolean {
     && (task.objectives || []).every(objective => getObjectiveProgress(objective, state).complete)
 }
 
+const OBJECTIVE_PREFIX: Partial<Record<QuestObjective['type'], string>> = {
+  tributary: '朝贡 ',
+  alliance: '同盟 ',
+  defeatOrAlliance: '臣服/同盟 ',
+  sign: '签署 ',
+}
+
 export function getTaskProgressText(task: Task, state: TaskProgressState): string {
   if (!task.available) return '尚未解锁'
-  const progress = (task.objectives || []).map(objective => getObjectiveProgress(objective, state))
+  const progress = (task.objectives || []).map(objective => {
+    const item = getObjectiveProgress(objective, state)
+    const prefix = OBJECTIVE_PREFIX[objective.type] || ''
+    return `${prefix}${Math.min(item.current, item.required)}/${item.required}`
+  })
   if (progress.length === 0) return task.completed ? '已完成' : '进行中'
-  return progress.map(item => `${Math.min(item.current, item.required)}/${item.required}`).join(' · ')
+  return progress.join(' · ')
 }

@@ -106,6 +106,7 @@ export function resolveStoryChoice(state: GameStore, choice: NarrativeChoice | u
     hasEmperorSword: state.hasEmperorSword,
     gamePhase: state.gamePhase,
     currentBattleEntityId: state.currentBattleEntityId,
+    tasks: state.tasks,
     narrativeScene: null
   }
   const choiceId = choice?.id || ''
@@ -169,7 +170,8 @@ export function resolveStoryChoice(state: GameStore, choice: NarrativeChoice | u
       storyFlags: draft.storyFlags,
       reputation: draft.reputation,
       oathBroken: draft.oathBroken,
-      pendingStoryEvents: draft.pendingStoryEvents
+      pendingStoryEvents: draft.pendingStoryEvents,
+      tasks: draft.tasks
     },
     declareWarTargetId
   }

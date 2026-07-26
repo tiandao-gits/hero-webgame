@@ -32,7 +32,7 @@
         }
       ],
       "unlocks": [
-        "task_5"
+        "task_2"
       ],
       "storyFlags": {},
       "failable": false,
@@ -48,7 +48,9 @@
       "act": "act1",
       "title": "击败怪物",
       "description": "清剿狮鹫领边境的5个怪物营地，为城堡打开安全通道",
-      "prerequisites": [],
+      "prerequisites": [
+        "task_1"
+      ],
       "objectives": [
         {
           "type": "kill",
@@ -57,7 +59,7 @@
         }
       ],
       "unlocks": [
-        "task_5"
+        "task_4"
       ],
       "storyFlags": {},
       "failable": false,
@@ -99,7 +101,6 @@
       "title": "挑战Boss",
       "description": "找到并击败地图上的任意一个终极Boss",
       "prerequisites": [
-        "task_1",
         "task_2"
       ],
       "objectives": [
@@ -127,30 +128,9 @@
       "title": "帝王之剑（主线）",
       "description": "击败地图上三大终极Boss（赤焰龙皇、巫妖之王、深渊魔王），获得三道本源碎片，进入魂渊收复帝王魂魄，重铸帝王之剑",
       "prerequisites": [
-        "task_1",
-        "task_2"
+        "task_collect_shards"
       ],
       "objectives": [
-        {
-          "type": "kill",
-          "targetId": "boss_lich",
-          "required": 1
-        },
-        {
-          "type": "kill",
-          "targetId": "boss_dragon",
-          "required": 1
-        },
-        {
-          "type": "kill",
-          "targetId": "boss_demon",
-          "required": 1
-        },
-        {
-          "type": "reach",
-          "targetId": "dungeon_3",
-          "required": 1
-        },
         {
           "type": "kill",
           "targetId": "BossEmperorSoul",
@@ -281,17 +261,284 @@
       "failable": false,
       "reward": "走向 end_uprising_monarch 或 end_uprising_republic",
       "rewardData": {}
+    },
+    {
+      "id": "Q_tribute",
+      "type": "side",
+      "act": "act1",
+      "title": "朝贡之约",
+      "description": "与至少 3 个中立部落建立朝贡关系（好感≥60 且 tributeLevel≥1）",
+      "prerequisites": ["task_2"],
+      "unlocks": ["story_act1"],
+      "objectives": [
+        { "type": "tributary", "targetId": "neutral_tribe_*", "required": 3 }
+      ],
+      "storyFlags": { "setOnComplete": "Q_tribute_completed" },
+      "failable": false,
+      "reward": "解锁主线四 重铸剑的前置条件",
+      "rewardData": {}
+    },
+    {
+      "id": "Q_tribe_feud",
+      "type": "side",
+      "act": "act1",
+      "title": "部族恩怨",
+      "description": "部落 A 控诉邻部落 B 偷袭牲畜，部落 B 控诉 A 抢水井。罗兰需走访两部落并决断。",
+      "prerequisites": ["first_contact_with_neutral_tribe"],
+      "unlocks": ["story_tribe_feud_scene"],
+      "objectives": [
+        { "type": "reach", "targetId": "neutral_tribe_2", "required": 1 }
+      ],
+      "storyFlags": {},
+      "failable": false,
+      "branches": [
+        {
+          "id": "feud_mediate",
+          "label": "调停斡旋",
+          "description": "走访两部落、置 flag.tribe_feud_mediate",
+          "voice": "quests/q_tribe_feud_mediate"
+        },
+        {
+          "id": "feud_side_a",
+          "label": "选部落 A",
+          "description": "强收部落 B 归顺",
+          "voice": "quests/q_tribe_feud_side_a"
+        },
+        {
+          "id": "feud_side_b",
+          "label": "选部落 B",
+          "description": "强收部落 A 归顺",
+          "voice": "quests/q_tribe_feud_side_b"
+        },
+        {
+          "id": "feud_ignore",
+          "label": "置之不理",
+          "description": "不掺和部族私怨",
+          "voice": "quests/q_tribe_feud_ignore"
+        }
+      ]
+    },
+    {
+      "id": "Q_exile_knight",
+      "type": "side",
+      "act": "act2",
+      "title": "流亡骑士",
+      "description": "深渊教团炼狱武士长·格瑞姆携残部逃至野外，向罗兰求助。",
+      "prerequisites": ["defeated_any_enemy_3_hero"],
+      "unlocks": ["story_exile_knight_scene"],
+      "objectives": [
+        { "type": "recruit", "targetId": "grim", "required": 1 }
+      ],
+      "storyFlags": {},
+      "failable": true,
+      "branches": [
+        {
+          "id": "exile_accept",
+          "label": "收留并忏悔",
+          "description": "收编格瑞姆残部为玩家军队",
+          "voice": "quests/q_exile_knight_accept"
+        },
+        {
+          "id": "exile_trial",
+          "label": "公审后判决",
+          "description": "随机 60% 收编但 1 兵力减员 / 40% 格瑞姆反抗触发战斗",
+          "voice": "quests/q_exile_knight_trial"
+        },
+        {
+          "id": "exile_reject",
+          "label": "引渡回教团",
+          "description": "教团 relation +20（暂时），格瑞姆被处决",
+          "voice": "quests/q_exile_knight_reject"
+        }
+      ]
+    },
+    {
+      "id": "Q_stolen_relic",
+      "type": "side",
+      "act": "act2",
+      "title": "失窃圣物",
+      "description": "玩家城堡地下宝库的\"辉光圣徽\"被盗，线索指向邻国某贵族。",
+      "prerequisites": ["hero.level >= 5", "any_non_player_relation_below_50"],
+      "unlocks": ["story_stolen_relic_scene"],
+      "objectives": [
+        { "type": "collect", "targetId": "relic_thief", "required": 1 }
+      ],
+      "storyFlags": {},
+      "failable": true,
+      "branches": [
+        {
+          "id": "relic_buy",
+          "label": "付金赎回",
+          "description": "和平赎回圣徽",
+          "voice": "quests/q_stolen_relic_buy"
+        },
+        {
+          "id": "relic_raid",
+          "label": "出兵强夺",
+          "description": "以剑夺回圣徽",
+          "voice": "quests/q_stolen_relic_raid"
+        },
+        {
+          "id": "relic_diplomacy",
+          "label": "外交施压",
+          "description": "以高关系换取让步",
+          "voice": "quests/q_stolen_relic_diplomacy"
+        }
+      ]
+    },
+    {
+      "id": "Q_bounty",
+      "type": "side",
+      "act": "act2",
+      "title": "清剿令",
+      "description": "邻国发出清剿令，悬赏一名流窜的巨型野怪。",
+      "prerequisites": ["act2_unlocked"],
+      "unlocks": ["story_bounty_scene"],
+      "objectives": [
+        { "type": "kill", "targetId": "bounty_target", "required": 1 }
+      ],
+      "storyFlags": {},
+      "failable": true,
+      "branches": [
+        {
+          "id": "bounty_accept",
+          "label": "接令，悬赏追杀",
+          "description": "击杀目标",
+          "voice": "quests/q_bounty_accept"
+        },
+        {
+          "id": "bounty_share",
+          "label": "接令但分润给贫民",
+          "description": "劫富济贫",
+          "voice": "quests/q_bounty_share"
+        },
+        {
+          "id": "bounty_refuse",
+          "label": "拒令，认为流寇有冤",
+          "description": "流寇暗中投靠",
+          "voice": "quests/q_bounty_refuse"
+        }
+      ]
+    },
+    {
+      "id": "Q_royal_tomb",
+      "type": "side",
+      "act": "act2",
+      "title": "王陵祭拜",
+      "description": "罗兰自问是否够格，前往先王奥兰多之墓祭拜。",
+      "prerequisites": ["flag.t1_doubt"],
+      "unlocks": ["story_royal_tomb_scene"],
+      "objectives": [
+        { "type": "reach", "targetId": "royal_tomb", "required": 1 }
+      ],
+      "storyFlags": {},
+      "failable": false,
+      "branches": [
+        {
+          "id": "tomb_pray",
+          "label": "祭拜先王",
+          "description": "在墓前立誓",
+          "voice": "quests/q_royal_tomb_pray"
+        },
+        {
+          "id": "tomb_question",
+          "label": "在墓前质疑自己",
+          "description": "罗兰问先王为何留下剑魂",
+          "voice": "quests/q_royal_tomb_question"
+        }
+      ]
+    },
+    {
+      "id": "Q_lich_origin",
+      "type": "side",
+      "act": "act2",
+      "title": "沙下智者往事",
+      "description": "调查巫妖之王堕落前的真相（沙下智者哈伦）。",
+      "prerequisites": ["flag.knowsLichOrigin"],
+      "unlocks": ["story_pre_lich"],
+      "objectives": [
+        { "type": "reach", "targetId": "sand_old_tower", "required": 1 }
+      ],
+      "storyFlags": {},
+      "failable": false
+    },
+    {
+      "id": "Q_dragon_origin",
+      "type": "side",
+      "act": "act2",
+      "title": "焰主守火往事",
+      "description": "调查龙皇堕化前的真相（焰主）。",
+      "prerequisites": ["flag.knowsDragonOrigin"],
+      "unlocks": ["story_pre_dragon"],
+      "objectives": [
+        { "type": "reach", "targetId": "flame_altar", "required": 1 }
+      ],
+      "storyFlags": {},
+      "failable": false
+    },
+    {
+      "id": "Q_seal_research",
+      "type": "side",
+      "act": "act2",
+      "title": "封印研究",
+      "description": "前往地下城图书馆研究薇拉一族血脉封印的解除之法。",
+      "prerequisites": ["flag.p2_research_selected"],
+      "unlocks": [],
+      "objectives": [
+        { "type": "collect", "targetId": "seal_book", "required": 1 }
+      ],
+      "storyFlags": {},
+      "failable": true,
+      "branches": [
+        {
+          "id": "seal_book_found",
+          "label": "找到典籍，解除封印",
+          "description": "SC-B2 多\"以典籍解除血脉封印\"分支",
+          "voice": "quests/q_seal_research_found"
+        }
+      ]
+    },
+    {
+      "id": "Q_federation_pact",
+      "type": "side",
+      "act": "act4",
+      "title": "联邦之约",
+      "description": "与所有同盟国共签联邦契约，确立共治之约。",
+      "prerequisites": ["flag.t3_republic"],
+      "unlocks": [],
+      "objectives": [
+        { "type": "sign", "targetId": "all_allies", "required": "all" }
+      ],
+      "storyFlags": { "setOnComplete": "federation_pact_signed" },
+      "failable": false,
+      "branches": [
+        {
+          "id": "pact_sign",
+          "label": "签署联邦契约",
+          "description": "全盟友共签",
+          "voice": "quests/q_federation_pact_sign"
+        }
+      ]
     }
   ],
   "taskTree": {
     "act1": [
       "task_1",
       "task_2",
-      "task_3"
+      "task_3",
+      "Q_tribute",
+      "Q_tribe_feud"
     ],
     "act2": [
       "task_4",
-      "task_collect_shards"
+      "task_collect_shards",
+      "Q_exile_knight",
+      "Q_stolen_relic",
+      "Q_bounty",
+      "Q_royal_tomb",
+      "Q_lich_origin",
+      "Q_dragon_origin",
+      "Q_seal_research"
     ],
     "act3": [
       "task_5"
@@ -299,7 +546,8 @@
     "act4": [
       "unify_conquest",
       "unify_federation",
-      "uprising_defense"
+      "uprising_defense",
+      "Q_federation_pact"
     ]
   },
   "source": "docs/story-script.md + docs/quest-design-report.md §4"

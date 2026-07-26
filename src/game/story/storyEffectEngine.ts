@@ -1,7 +1,8 @@
-import type { ArmySlot, Castle, Faction, Hero, MapEntity, Resources } from '../../types/game'
+import type { ArmySlot, Castle, Faction, Hero, MapEntity, Resources, Task } from '../../types/game'
 import type { GameStore } from '../../stores/gameStore'
 import { getHeroArmyCapacity, getHeroArmyCount } from '../utils/gameRules'
 import { appendForeignInvasionWave, appendRetaliationRaid, appendWeakRaid } from './storyWorldRules'
+import { findTaskRecord } from './storyData'
 import storyEffectsData from '../../assets/data/story-effects.json'
 
 /**
@@ -33,6 +34,7 @@ export interface MutableStoryDraft {
   hasEmperorSword: boolean
   gamePhase: GameStore['gamePhase']
   currentBattleEntityId: string | null
+  tasks: Task[]
   narrativeScene: NarrativeScene | null
 }
 
@@ -160,6 +162,7 @@ export type Effect =
   | { type: 'pendingStoryEvent'; key: string; turnsLater: number; jitter?: number }
   | { type: 'appendRetaliationRaid'; id: string; strength: number; prob?: number }
   | { type: 'appendForeignInvasionWave'; wave: number }
+  | { type: 'addTask'; taskId: string }
   | { type: 'special'; handler: string }
 
 interface ChoiceEffectEntry {
@@ -283,6 +286,22 @@ export function applyEffects(draft: MutableStoryDraft, effects: Effect[], state:
       case 'appendForeignInvasionWave':
         draft.mapEntities = appendForeignInvasionWave({ ...state, mapEntities: draft.mapEntities }, effect.wave)
         break
+      case 'addTask': {
+        const existing = draft.tasks.find(task => task.id === effect.taskId)
+        if (existing) {
+          // 幂等：任务已存在则标记为 available（显式激活，覆盖前置条件检查）
+          draft.tasks = draft.tasks.map(task =>
+            task.id === effect.taskId ? { ...task, available: true } : task
+          )
+        } else {
+          // 安全兜底：任务不在列表中则从 tasks.json 查找并添加
+          const record = findTaskRecord(effect.taskId)
+          if (record) {
+            draft.tasks = [...draft.tasks, { ...record, completed: false, available: true }]
+          }
+        }
+        break
+      }
       case 'special': {
         const specialWar = applySpecialEffect(draft, effect.handler, state)
         if (specialWar) warTarget = specialWar

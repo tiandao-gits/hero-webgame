@@ -10,7 +10,7 @@ import type { GameStore } from '../gameStore'
 import { ui } from '../uiStore'
 import { calculateHeroPower, calculateMapEntityPower, calculateMonsterPower } from './power'
 import { applyHeroExperience, EXP_FOR_LEVEL } from './progression'
-import type { Hero, Item, MapEntity } from '../../types/game'
+import type { ArmySlot, BattleUnit, Hero, Item, MapEntity } from '../../types/game'
 import { appendForeignInvasionWave } from '../../game/story/storyWorldRules'
 
 type GameStoreGet = StoreApi<GameStore>['getState']
@@ -20,6 +20,101 @@ type GameStoreSet = StoreApi<GameStore>['setState']
 function persistedHeroHp(hero: Hero, battleHp: number | undefined): number {
   if (battleHp === undefined || battleHp <= 0) return hero.hp
   return Math.max(1, Math.min(hero.maxHp, Math.floor(battleHp)))
+}
+
+function survivingArmySlots(
+  units: BattleUnit[],
+  side: BattleUnit['side'],
+  followingHero: boolean
+): ArmySlot[] {
+  const byType = new Map<string, ArmySlot>()
+  units
+    .filter(unit => unit.side === side && !unit.isHero && unit.count > 0 && unit.currentHp > 0)
+    .forEach(unit => {
+      const existing = byType.get(unit.unitType)
+      if (existing) {
+        existing.count += unit.count
+        existing.currentHp = (existing.currentHp || 0) + unit.currentHp
+      } else {
+        byType.set(unit.unitType, {
+          unitType: unit.unitType,
+          count: unit.count,
+          currentHp: unit.currentHp,
+          followingHero
+        })
+      }
+    })
+  return [...byType.values()]
+}
+
+function writeHeroBattleSurvivors(
+  hero: Hero,
+  battleUnits: BattleUnit[],
+  side: 'player' | 'enemy' = 'player'
+): Hero {
+  const reserveSlots = hero.army.slots.filter(slot => !slot.followingHero)
+  return {
+    ...hero,
+    army: { slots: [...reserveSlots, ...survivingArmySlots(battleUnits, side, true)] }
+  }
+}
+
+function mergeBattleSurvivorsIntoArmy(slots: ArmySlot[], units: BattleUnit[]): ArmySlot[] {
+  const merged = slots.map(slot => ({ ...slot }))
+  units
+    .filter(unit => !unit.isHero && unit.count > 0 && unit.currentHp > 0)
+    .forEach(unit => {
+      const index = merged.findIndex(slot => slot.unitType === unit.unitType)
+      if (index < 0) {
+        merged.push({
+          unitType: unit.unitType,
+          count: unit.count,
+          currentHp: unit.currentHp,
+          followingHero: false
+        })
+        return
+      }
+      const existing = merged[index]
+      const hpPerUnit = UNIT_CONFIGS[existing.unitType]?.hp || 1
+      const existingHp = existing.currentHp ?? existing.count * hpPerUnit
+      merged[index] = {
+        ...existing,
+        count: existing.count + unit.count,
+        currentHp: existingHp + unit.currentHp
+      }
+    })
+  return merged
+}
+
+function persistEntityDefenderDamage(
+  state: GameStore,
+  entityId: string | null,
+  battleUnits: BattleUnit[]
+): Pick<GameStore, 'mapEntities' | 'dungeons'> {
+  if (!entityId) return { mapEntities: state.mapEntities, dungeons: state.dungeons }
+  const defenders = survivingArmySlots(battleUnits, 'enemy', false)
+    .map(({ unitType, count, currentHp }) => ({ unitType, count, currentHp }))
+  const updateEntity = (entity: MapEntity): MapEntity => {
+    if (entity.id !== entityId) return entity
+    if (entity.type === 'neutral_tribe') {
+      return { ...entity, data: { ...entity.data, originalArmy: defenders } }
+    }
+    return {
+      ...entity,
+      data: {
+        ...entity.data,
+        army: defenders,
+        count: defenders.reduce((sum, slot) => sum + slot.count, 0)
+      }
+    }
+  }
+  return {
+    mapEntities: state.mapEntities.map(updateEntity),
+    dungeons: state.dungeons.map(dungeon => ({
+      ...dungeon,
+      entities: dungeon.entities.map(updateEntity)
+    }))
+  }
 }
 
 // 罗兰（大主角）阵亡 → 游戏失败结局
@@ -93,8 +188,7 @@ export function finishBattleAction(
     }
     // 从 battleStore 读取攻城结构体与存活单位
     const battleState = useBattleStore.getState()
-    // 存活守军（写回城堡驻军）
-    const survivingDefenders = battleState.units.filter(u => u.side === 'enemy' && !u.isHero && u.count > 0)
+    const survivingDefenderSlots = survivingArmySlots(battleState.units, 'enemy', false)
     // 城门平均 HP 比例（同步到 castle.wallHp）
     const gateStructures = battleState.siegeStructures.filter(s => s.type === 'gate')
     const avgGateHpRatio = gateStructures.length > 0
@@ -104,27 +198,12 @@ export function finishBattleAction(
 
     // 玩家英雄存活部队回写（复用野战逻辑）
     const battleUnits = battleState.units
-    const survivingSlots = battleUnits
-      .filter(u => u.side === 'player' && !u.isHero && u.count > 0)
-      .reduce<Record<string, number>>((acc, u) => {
-        acc[u.unitType] = (acc[u.unitType] || 0) + u.count
-        return acc
-      }, {})
     const battleHeroUnit = battleUnits.find(u => u.side === 'player' && u.isHero && u.heroId === state.selectedHero)
     const heroSurvivedHp = battleHeroUnit ? battleHeroUnit.currentHp : 0
 
     const baseHeroUpdate = (h: typeof state.heroes[number]) => {
       if (h.id !== state.selectedHero) return h
-      const newSlots = h.army.slots.map(slot => {
-        if (!slot.followingHero) return slot
-        const remaining = survivingSlots[slot.unitType] || 0
-        if (remaining > 0) { delete survivingSlots[slot.unitType]; return { ...slot, count: remaining } }
-        return null
-      }).filter((s): s is NonNullable<typeof s> => s !== null)
-      Object.entries(survivingSlots).forEach(([unitType, count]) => {
-        if (count > 0) newSlots.push({ unitType, count, followingHero: true })
-      })
-      return { ...h, hp: persistedHeroHp(h, heroSurvivedHp), army: { slots: newSlots } }
+      return { ...writeHeroBattleSurvivors(h, battleUnits), hp: persistedHeroHp(h, heroSurvivedHp) }
     }
 
     if (result === 'victory') {
@@ -219,16 +298,11 @@ export function finishBattleAction(
       const surviving = battleUnits.filter(u => u.side === 'player' && !u.isHero && u.count > 0)
       let updatedCastles = state.castles.map(c =>
         c.id === castleId
-          ? { ...c, garrison: { slots: survivingDefenders.map(u => ({ unitType: u.unitType, count: u.count, followingHero: false })) }, wallHp: newWallHp }
+          ? { ...c, garrison: { slots: survivingDefenderSlots }, wallHp: newWallHp }
           : c
       )
       if (nearestCastle) {
-        const merged = [...nearestCastle.garrison.slots]
-        surviving.forEach(u => {
-          const idx = merged.findIndex(s => s.unitType === u.unitType)
-          if (idx >= 0) merged[idx] = { ...merged[idx], count: merged[idx].count + u.count }
-          else merged.push({ unitType: u.unitType, count: u.count, followingHero: false })
-        })
+        const merged = mergeBattleSurvivorsIntoArmy(nearestCastle.garrison.slots, surviving)
         updatedCastles = updatedCastles.map(c =>
           c.id === nearestCastle.id ? { ...c, garrison: { ...c.garrison, slots: merged } } : c
         )
@@ -252,38 +326,20 @@ export function finishBattleAction(
       }
       return
     } else if (result === 'retreat') {
-      // 撤退：英雄存活但受损，部队随机损失 20%-50%，城堡保留守军与城墙 HP
+      // 撤退：按战场实时结果回写，不再重复追加随机损失
       const heroId = state.selectedHero
       AudioManager.play('defeat')
-      const retreatSurvivingSlots = battleUnits
-        .filter(u => u.side === 'player' && !u.isHero && u.count > 0)
-        .reduce<Record<string, number>>((acc, u) => {
-          const lossRate = 0.2 + Math.random() * 0.3
-          const remaining = Math.floor(u.count * (1 - lossRate))
-          acc[u.unitType] = (acc[u.unitType] || 0) + remaining
-          return acc
-        }, {})
       const retreatHeroUnit = battleUnits.find(u => u.side === 'player' && u.isHero && u.heroId === heroId)
-      const updatedHeroes = state.heroes.map(h => {
-        if (h.id !== heroId) return h
-        const newSlots = h.army.slots
-          .map(slot => {
-            if (!slot.followingHero) return slot
-            const remaining = retreatSurvivingSlots[slot.unitType] || 0
-            if (remaining > 0) { delete retreatSurvivingSlots[slot.unitType]; return { ...slot, count: remaining } }
-            return null
-          })
-          .filter((s): s is NonNullable<typeof s> => s !== null)
-        let newHp = h.hp
-        if (retreatHeroUnit) {
-          const hpLossRate = 0.2 + Math.random() * 0.2
-          newHp = Math.max(1, Math.floor(persistedHeroHp(h, retreatHeroUnit.currentHp) * (1 - hpLossRate)))
-        }
-        return { ...h, hp: newHp, army: { slots: newSlots } }
-      })
+      const updatedHeroes = state.heroes.map(h => h.id === heroId
+        ? {
+            ...writeHeroBattleSurvivors(h, battleUnits),
+            hp: persistedHeroHp(h, retreatHeroUnit?.currentHp)
+          }
+        : h
+      )
       const updatedCastle = {
         ...castle,
-        garrison: { slots: survivingDefenders.map(u => ({ unitType: u.unitType, count: u.count, followingHero: false })) },
+        garrison: { slots: survivingDefenderSlots },
         wallHp: newWallHp
       }
       set({
@@ -300,7 +356,7 @@ export function finishBattleAction(
       const updatedHeroes = state.heroes.map(baseHeroUpdate)
       const updatedCastle = {
         ...castle,
-        garrison: { slots: survivingDefenders.map(u => ({ unitType: u.unitType, count: u.count, followingHero: false })) },
+        garrison: { slots: survivingDefenderSlots },
         wallHp: newWallHp
       }
       set({
@@ -328,29 +384,26 @@ export function finishBattleAction(
   if (enemyHeroId) {
     const enemyHero = state.heroes.find(h => h.id === enemyHeroId)
     const battleUnits = useBattleStore.getState().units
-    const survivingPlayerSlots = battleUnits
-      .filter(u => u.side === 'player' && !u.isHero && u.count > 0)
-      .reduce<Record<string, number>>((acc, u) => {
-        acc[u.unitType] = (acc[u.unitType] || 0) + u.count
-        return acc
-      }, {})
     const battleHeroUnit = battleUnits.find(u => u.side === 'player' && u.isHero && u.heroId === state.selectedHero)
     const heroSurvivedHp = battleHeroUnit ? battleHeroUnit.currentHp : 0
+    const enemyBattleHeroUnit = battleUnits.find(u => u.side === 'enemy' && u.isHero && u.heroId === enemyHeroId)
 
     const writePlayerSurvivors = (heroes: typeof state.heroes): typeof state.heroes =>
       heroes.map(h => {
         if (h.id !== state.selectedHero) return h
-        const newSlots = h.army.slots.map(slot => {
-          if (!slot.followingHero) return slot
-          const remaining = survivingPlayerSlots[slot.unitType] || 0
-          if (remaining > 0) { delete survivingPlayerSlots[slot.unitType]; return { ...slot, count: remaining } }
-          return null
-        }).filter((s): s is NonNullable<typeof s> => s !== null)
-        Object.entries(survivingPlayerSlots).forEach(([unitType, count]) => {
-          if (count > 0) newSlots.push({ unitType, count, followingHero: true })
-        })
-        return { ...h, hp: persistedHeroHp(h, heroSurvivedHp), army: { slots: newSlots } }
+        return {
+          ...writeHeroBattleSurvivors(h, battleUnits),
+          hp: persistedHeroHp(h, heroSurvivedHp)
+        }
       })
+    const writeEnemySurvivors = (heroes: typeof state.heroes): typeof state.heroes =>
+      heroes.map(h => h.id === enemyHeroId
+        ? {
+            ...writeHeroBattleSurvivors(h, battleUnits, 'enemy'),
+            hp: persistedHeroHp(h, enemyBattleHeroUnit?.currentHp)
+          }
+        : h
+      )
 
     if (result === 'victory' && enemyHero) {
       // 经验奖励：按敌方英雄等级计算（每级 200 基础经验）
@@ -406,18 +459,13 @@ export function finishBattleAction(
       const surviving = battleUnits.filter(u => u.side === 'player' && !u.isHero && u.count > 0)
       let updatedCastles = state.castles
       if (nearestCastle) {
-        const merged = [...nearestCastle.garrison.slots]
-        surviving.forEach(u => {
-          const idx = merged.findIndex(s => s.unitType === u.unitType)
-          if (idx >= 0) merged[idx] = { ...merged[idx], count: merged[idx].count + u.count }
-          else merged.push({ unitType: u.unitType, count: u.count, followingHero: false })
-        })
+        const merged = mergeBattleSurvivorsIntoArmy(nearestCastle.garrison.slots, surviving)
         updatedCastles = state.castles.map(c =>
           c.id === nearestCastle.id ? { ...c, garrison: { ...c.garrison, slots: merged } } : c
         )
       }
       if (hero && nearestCastle) set({ showHeroDeathAnimation: true, deathAnimation: { hero, castle: nearestCastle } })
-      const remainingHeroes = state.heroes.filter(h => h.id !== heroId)
+      const remainingHeroes = writeEnemySurvivors(state.heroes).filter(h => h.id !== heroId)
       const nextHero = remainingHeroes.find(h => h.factionId === 'player' && h.hp > 0)
       set({
         gamePhase: 'map',
@@ -436,35 +484,9 @@ export function finishBattleAction(
     }
 
     if (result === 'retreat') {
-      // 撤退：玩家英雄与部队受损，敌方英雄保留
-      const heroId = state.selectedHero
+      // 撤退：双方按战场实时结果回写
       AudioManager.play('defeat')
-      const retreatSurvivingSlots = battleUnits
-        .filter(u => u.side === 'player' && !u.isHero && u.count > 0)
-        .reduce<Record<string, number>>((acc, u) => {
-          const lossRate = 0.2 + Math.random() * 0.3
-          const remaining = Math.floor(u.count * (1 - lossRate))
-          acc[u.unitType] = (acc[u.unitType] || 0) + remaining
-          return acc
-        }, {})
-      const retreatHeroUnit = battleUnits.find(u => u.side === 'player' && u.isHero && u.heroId === heroId)
-      const updatedHeroes = state.heroes.map(h => {
-        if (h.id !== heroId) return h
-        const newSlots = h.army.slots
-          .map(slot => {
-            if (!slot.followingHero) return slot
-            const remaining = retreatSurvivingSlots[slot.unitType] || 0
-            if (remaining > 0) { delete retreatSurvivingSlots[slot.unitType]; return { ...slot, count: remaining } }
-            return null
-          })
-          .filter((s): s is NonNullable<typeof s> => s !== null)
-        let newHp = h.hp
-        if (retreatHeroUnit) {
-          const hpLossRate = 0.2 + Math.random() * 0.2
-          newHp = Math.max(1, Math.floor(persistedHeroHp(h, retreatHeroUnit.currentHp) * (1 - hpLossRate)))
-        }
-        return { ...h, hp: newHp, army: { slots: newSlots } }
-      })
+      const updatedHeroes = writeEnemySurvivors(writePlayerSurvivors(state.heroes))
       set({
         heroes: updatedHeroes,
         gamePhase: 'map',
@@ -475,7 +497,7 @@ export function finishBattleAction(
     }
 
     // 和局：双方都保留，玩家部队按战斗剩余兵力回写
-    const updatedHeroesDraw = writePlayerSurvivors(state.heroes)
+    const updatedHeroesDraw = writeEnemySurvivors(writePlayerSurvivors(state.heroes))
     set({
       heroes: updatedHeroesDraw,
       gamePhase: 'map',
@@ -589,16 +611,8 @@ export function finishBattleAction(
       newLevel
     }
 
-    // 从 battleStore 读取玩家方存活单位，按 unitType 合并 count 写回英雄军队
-    // 战斗中损失的兵力真实损失，不会自动恢复
-    // 注意：排除 isHero 英雄单位，英雄作为独立单位参战，不写回军队 slots
+    // 从 battleStore 读取玩家方存活单位，同时写回数量与堆栈剩余生命。
     const battleUnits = useBattleStore.getState().units
-    const survivingSlots = battleUnits
-      .filter(u => u.side === 'player' && !u.isHero && u.count > 0)
-      .reduce<Record<string, number>>((acc, u) => {
-        acc[u.unitType] = (acc[u.unitType] || 0) + u.count
-        return acc
-      }, {})
 
     // 同步英雄战斗剩余血量到地图（英雄在战斗中受到的真实伤害）
     const battleHeroUnit = battleUnits.find(u => u.side === 'player' && u.isHero && u.heroId === state.selectedHero)
@@ -606,29 +620,9 @@ export function finishBattleAction(
 
     let updatedHeroes = state.heroes.map(h => {
       if (h.id === state.selectedHero) {
-        // 只回写跟随英雄参战的 slot；非参战 slot（如驻军）保持原样
-        const newSlots = h.army.slots.map(slot => {
-          if (!slot.followingHero) return slot
-          const remaining = survivingSlots[slot.unitType] || 0
-          if (remaining > 0) {
-            delete survivingSlots[slot.unitType]
-            return { ...slot, count: remaining }
-          }
-          // 该类型在战斗中已全灭 → 从军队移除
-          return null
-        }).filter((s): s is NonNullable<typeof s> => s !== null)
-
-        // battleStore 中残留的、原 hero.army 没有的 unitType（理论上不会出现，兜底处理）
-        Object.entries(survivingSlots).forEach(([unitType, count]) => {
-          if (count > 0) {
-            newSlots.push({ unitType, count, followingHero: true })
-          }
-        })
-
         const updated = {
-          ...applyHeroExperience(h, expGain),
+          ...writeHeroBattleSurvivors(applyHeroExperience(h, expGain), battleUnits),
           hp: persistedHeroHp(h, heroSurvivedHp),
-          army: { slots: newSlots }
         }
         if (newInventoryItem) {
           updated.inventory = [...(updated.inventory || []), newInventoryItem]
@@ -756,15 +750,11 @@ export function finishBattleAction(
       )[0]
     // 战斗中幸存的玩家非英雄单位全部转移至最近城堡驻军
     const battleUnits = useBattleStore.getState().units
+    const persistedDefenders = persistEntityDefenderDamage(state, entityId, battleUnits)
     const surviving = battleUnits.filter(u => u.side === 'player' && !u.isHero && u.count > 0)
     let updatedCastles = state.castles
     if (nearestCastle) {
-      const merged = [...nearestCastle.garrison.slots]
-      surviving.forEach(u => {
-        const idx = merged.findIndex(s => s.unitType === u.unitType)
-        if (idx >= 0) merged[idx] = { ...merged[idx], count: merged[idx].count + u.count }
-        else merged.push({ unitType: u.unitType, count: u.count, followingHero: false })
-      })
+      const merged = mergeBattleSurvivorsIntoArmy(nearestCastle.garrison.slots, surviving)
       updatedCastles = state.castles.map(c =>
         c.id === nearestCastle.id ? { ...c, garrison: { ...c.garrison, slots: merged } } : c
       )
@@ -778,6 +768,7 @@ export function finishBattleAction(
     const nextHero = remainingHeroes.find(h => h.factionId === 'player' && h.hp > 0)
     // 从地图移除英雄
     set({
+      ...persistedDefenders,
       gamePhase: 'map',
       currentBattleEntityId: null,
       battleRewards: null,
@@ -795,40 +786,22 @@ export function finishBattleAction(
     const heroId = state.selectedHero
     AudioManager.play('defeat')
     const battleUnits = useBattleStore.getState().units
-    // 战斗中幸存的玩家非英雄单位（撤退时随机损失 20%-50%）
-    const survivingSlots = battleUnits
-      .filter(u => u.side === 'player' && !u.isHero && u.count > 0)
-      .reduce<Record<string, number>>((acc, u) => {
-        // 每种兵种随机损失 20%-50%
-        const lossRate = 0.2 + Math.random() * 0.3
-        const remaining = Math.floor(u.count * (1 - lossRate))
-        acc[u.unitType] = (acc[u.unitType] || 0) + remaining
-        return acc
-      }, {})
-    // 英雄血量随机损失 20%-40%（不低于 1）
+    const persistedDefenders = persistEntityDefenderDamage(state, entityId, battleUnits)
     const retreatHeroUnit = battleUnits.find(u => u.side === 'player' && u.isHero && u.heroId === heroId)
     const updatedHeroes = state.heroes.map(h => {
       if (h.id !== heroId) return h
-      const newSlots = h.army.slots
-        .map(slot => {
-          if (!slot.followingHero) return slot
-          const remaining = survivingSlots[slot.unitType] || 0
-          if (remaining > 0) {
-            delete survivingSlots[slot.unitType]
-            return { ...slot, count: remaining }
-          }
-          return null
-        })
-        .filter((s): s is NonNullable<typeof s> => s !== null)
-      // 英雄血量受损
-      let newHp = h.hp
-      if (retreatHeroUnit) {
-        const hpLossRate = 0.2 + Math.random() * 0.2
-        newHp = Math.max(1, Math.floor(persistedHeroHp(h, retreatHeroUnit.currentHp) * (1 - hpLossRate)))
+      return {
+        ...writeHeroBattleSurvivors(h, battleUnits),
+        hp: persistedHeroHp(h, retreatHeroUnit?.currentHp)
       }
-      return { ...h, hp: newHp, army: { slots: newSlots } }
     })
-    set({ gamePhase: 'map', currentBattleEntityId: null, battleRewards: null, heroes: updatedHeroes })
+    set({
+      ...persistedDefenders,
+      gamePhase: 'map',
+      currentBattleEntityId: null,
+      battleRewards: null,
+      heroes: updatedHeroes
+    })
   } else if (result === 'victory' && !entityId) {
     // 胜利但 entityId 已为 null（重复调用/无目标实体）：仅切回地图，不重复处理
     set({ gamePhase: 'map', currentBattleEntityId: null })
@@ -836,31 +809,23 @@ export function finishBattleAction(
     // 和局：怪物保留，英雄返回；部队按战斗剩余兵力回写
     const heroIdDraw = state.selectedHero
     const battleUnitsDraw = useBattleStore.getState().units
-    // 排除 isHero 英雄单位，避免英雄被写回军队 slots
-    const survivingSlotsDraw = battleUnitsDraw
-      .filter(u => u.side === 'player' && !u.isHero && u.count > 0)
-      .reduce<Record<string, number>>((acc, u) => {
-        acc[u.unitType] = (acc[u.unitType] || 0) + u.count
-        return acc
-      }, {})
+    const persistedDefenders = persistEntityDefenderDamage(state, entityId, battleUnitsDraw)
     // 同步英雄战斗剩余血量
     const drawHeroUnit = battleUnitsDraw.find(u => u.side === 'player' && u.isHero && u.heroId === heroIdDraw)
     const drawHeroHp = drawHeroUnit ? drawHeroUnit.currentHp : 0
     const updatedHeroesDraw = state.heroes.map(h => {
       if (h.id !== heroIdDraw) return h
-      const newSlots = h.army.slots
-        .map(slot => {
-          if (!slot.followingHero) return slot
-          const remaining = survivingSlotsDraw[slot.unitType] || 0
-          if (remaining > 0) {
-            delete survivingSlotsDraw[slot.unitType]
-            return { ...slot, count: remaining }
-          }
-          return null
-        })
-        .filter((s): s is NonNullable<typeof s> => s !== null)
-      return { ...h, hp: persistedHeroHp(h, drawHeroHp), army: { slots: newSlots } }
+      return {
+        ...writeHeroBattleSurvivors(h, battleUnitsDraw),
+        hp: persistedHeroHp(h, drawHeroHp)
+      }
     })
-    set({ gamePhase: 'map', currentBattleEntityId: null, battleRewards: null, heroes: updatedHeroesDraw })
+    set({
+      ...persistedDefenders,
+      gamePhase: 'map',
+      currentBattleEntityId: null,
+      battleRewards: null,
+      heroes: updatedHeroesDraw
+    })
   }
 }

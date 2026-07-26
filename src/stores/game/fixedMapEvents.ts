@@ -4,7 +4,7 @@ import { calculateMonsterPower } from './power'
 
 export const FATHER_LEGACY_CHEST_POSITION = { x: 12, y: 2 } as const
 export const FATHER_LEGACY_GUARD_POSITION = { x: 12, y: 5 } as const
-export const FATHER_LEGACY_GUARD_TARGET_POWER = 30_000
+export const FATHER_LEGACY_GUARD_TARGET_POWER = 15_000
 
 function createLegacyGuardArmy() {
   const army = createMixedMonsterArmy(
@@ -18,6 +18,27 @@ function createLegacyGuardArmy() {
   const correction = Math.round((FATHER_LEGACY_GUARD_TARGET_POWER - currentPower) / primaryPower)
   army[0] = { ...army[0], count: Math.max(1, army[0].count + correction) }
   return army
+}
+
+/** 将旧存档中的遗物守卫同步到当前固定战力配置。 */
+export function retuneFatherLegacyGuard(entity: MapEntity): MapEntity {
+  if (entity.id !== 'father_legacy_guard') return entity
+  const army = createLegacyGuardArmy()
+  const actualPower = army.reduce(
+    (sum, slot) => sum + calculateMonsterPower(slot.unitType, slot.count),
+    0
+  )
+  return {
+    ...entity,
+    data: {
+      ...entity.data,
+      unitType: army[0].unitType,
+      count: army[0].count,
+      army,
+      targetPower: FATHER_LEGACY_GUARD_TARGET_POWER,
+      actualPower
+    }
+  }
 }
 
 /**
@@ -47,23 +68,17 @@ export function placeFatherLegacyEncounter(terrain: string[][], occupied: Set<st
     occupied.add(`${x}-10`)
   }
 
-  const army = createLegacyGuardArmy()
-  const actualPower = army.reduce((sum, slot) => sum + calculateMonsterPower(slot.unitType, slot.count), 0)
+  const guard = retuneFatherLegacyGuard({
+    id: 'father_legacy_guard',
+    type: 'monster',
+    position: { ...FATHER_LEGACY_GUARD_POSITION },
+    data: {
+      fixedEncounter: 'father_legacy',
+      forceBattle: true
+    }
+  })
   return [
-    {
-      id: 'father_legacy_guard',
-      type: 'monster',
-      position: { ...FATHER_LEGACY_GUARD_POSITION },
-      data: {
-        unitType: army[0].unitType,
-        count: army[0].count,
-        army,
-        fixedEncounter: 'father_legacy',
-        forceBattle: true,
-        targetPower: FATHER_LEGACY_GUARD_TARGET_POWER,
-        actualPower
-      }
-    },
+    guard,
     {
       id: 'father_legacy_chest',
       type: 'chest',

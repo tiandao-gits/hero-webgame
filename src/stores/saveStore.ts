@@ -3,6 +3,7 @@ import { useGameStore } from './gameStore'
 import { GameState } from '../types/game'
 import { repairSavedMapAccessibility } from './game/saveMigrationRules'
 import { WALL_HP_PER_POPULATION_LEVEL, WALL_HP_SCALE } from './game/castleMaintenanceRules'
+import { retuneFatherLegacyGuard } from './game/fixedMapEvents'
 
 // 玩家可手动存档的槽位数量
 export const SAVE_SLOT_COUNT = 5
@@ -14,7 +15,7 @@ const STORAGE_KEY = 'heroes3_save_slots'
 
 // 存档格式版本号：旧存档缺字段或字段语义变更时递增。
 // 读档时若存档版本号低于当前版本，会触发 migrateSaveState 补齐/转换字段。
-export const SAVE_VERSION = 3
+export const SAVE_VERSION = 4
 
 // 单个存档槽位的元信息（列表展示用）
 export interface SaveSlotMeta {
@@ -154,6 +155,7 @@ function migrateSaveState(state: Partial<GameState> & { saveVersion?: number }):
   const s = state as any
   // v3 将全地图城墙/城门耐久统一扩大 10 倍；旧存档只迁移一次。
   const shouldScaleCastleHp = (s.saveVersion ?? 0) < 3
+  const shouldRetuneFatherLegacyGuard = (s.saveVersion ?? 0) < 4
   const migratedCastles = (s.castles || []).map((c: any) => {
     const legacyWallHp = c.wallHp ?? 100
     const legacyMaxWallHp = c.maxWallHp ?? 100
@@ -198,11 +200,15 @@ function migrateSaveState(state: Partial<GameState> & { saveVersion?: number }):
   // 节点图模式下不再使用；旧存档可能残留，读档时删除避免泄漏。
   const migratedStoryFlags = { ...(s.storyFlags || {}) }
   delete migratedStoryFlags.__pendingResponse
+  const migratedMapEntities = shouldRetuneFatherLegacyGuard
+    ? (s.mapEntities || []).map(retuneFatherLegacyGuard)
+    : (s.mapEntities || [])
   return {
     ...s,
     castles: migratedCastles,
     heroes: migratedHeroes,
     factions: migratedFactions,
+    mapEntities: migratedMapEntities,
     // 这些字段在旧档中可能不存在，补默认值
     exploredTiles: s.exploredTiles || {},
     storyFlags: migratedStoryFlags,

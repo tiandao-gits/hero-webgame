@@ -29,3 +29,25 @@ export function factionMembersAreSynchronized(
     faction.castles.join('|') === synchronized[index].castles.join('|')
   )
 }
+
+/**
+ * 检测并标记已灭亡的非玩家势力（英雄与城堡全部丧失）。
+ * 幂等：已标记 eliminated 的势力不会重复触发。
+ * 返回更新后的 factions 和本回合新灭亡的势力列表（用于播放退出剧情）。
+ *
+ * 调用时机：在 synchronizeFactionMembers 之后调用，确保 heroes/castles 数组已同步。
+ */
+export function detectEliminatedFactions(
+  factions: Faction[]
+): { factions: Faction[]; newlyEliminated: Faction[] } {
+  const newlyEliminated: Faction[] = []
+  const updated = factions.map(faction => {
+    if (faction.isPlayer || faction.eliminated) return faction
+    if (faction.heroes.length === 0 && faction.castles.length === 0) {
+      newlyEliminated.push(faction)
+      return { ...faction, eliminated: true }
+    }
+    return faction
+  })
+  return { factions: updated, newlyEliminated }
+}

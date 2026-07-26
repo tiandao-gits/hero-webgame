@@ -131,7 +131,7 @@ export function useBattleSession() {
       navigate('/game', { replace: true })
       return
     }
-    let enemyArmy: { unitType: string; count: number }[]
+    let enemyArmy: { unitType: string; count: number; currentHp?: number }[]
     if (entity.type === 'neutral_tribe') {
       enemyArmy = (entity.data.originalArmy || []).filter((slot: { count: number }) => slot.count > 0)
       if (!enemyArmy.length) enemyArmy = [{ unitType: 'pikeman', count: 5 }]

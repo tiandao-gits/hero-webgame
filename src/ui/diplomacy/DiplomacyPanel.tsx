@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { X, Handshake, Gift, Flag, Heart, ScrollText } from 'lucide-react'
 import { useGameStore, calculateFactionPower } from '../../stores/gameStore'
 import { ui } from '../../stores/uiStore'
+import { getPlayerAllianceIds, MAX_PLAYER_ALLIANCES } from '../../game/utils/diplomacyRules'
 import { CostDisplay, canAfford } from '../feedback/CostDisplay'
 
 interface DiplomacyPanelProps {
@@ -104,7 +105,8 @@ export function DiplomacyPanel({ onClose }: DiplomacyPanelProps) {
   const [logs, setLogs] = useState<DiplomacyLogEntry[]>([])
 
   const playerFaction = factions.find(f => f.id === 'player')
-  const otherFactions = factions.filter(f => f.id !== 'player')
+  // 过滤已灭亡势力（eliminated），外交面板不再显示
+  const otherFactions = factions.filter(f => f.id !== 'player' && !f.eliminated)
 
   // ★ 实时战力计算：基于当前 heroes + castles 计算每个势力的真实战力
   // 此前直接读 faction.power（仅每回合 endTurn 刷新一次），导致外交面板显示滞后/偏低
@@ -181,8 +183,19 @@ export function DiplomacyPanel({ onClose }: DiplomacyPanelProps) {
     const targetPower = computePower(factionId)
     const relation = faction.relation || 0
 
-    if (playerFaction.diplomacyStatus[factionId] === 'alliance') {
+    const currentStatus = playerFaction.diplomacyStatus[factionId] || 'peace'
+    if (currentStatus === 'alliance') {
       ui.toast.info('已经处于同盟关系')
+      return
+    }
+    if (currentStatus !== 'peace') {
+      ui.toast.error('交战状态不能直接结盟，请先求和恢复和平')
+      addLog(faction.name, 'alliance', 'fail', '双方仍处于交战状态，结盟国书无法递交')
+      return
+    }
+    if (getPlayerAllianceIds(factions).length >= MAX_PLAYER_ALLIANCES) {
+      ui.toast.error(`最多只能同时维持 ${MAX_PLAYER_ALLIANCES} 个势力同盟`)
+      addLog(faction.name, 'alliance', 'fail', '王国现有同盟数量已达上限')
       return
     }
 

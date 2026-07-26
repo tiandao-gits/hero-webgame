@@ -197,7 +197,7 @@ export const SKILL_CONFIGS: Record<string, SkillConfig> = {
     manaCost: 3,
     cd: 1,
     targetType: 'enemy',
-    castRange: 5,
+    castRange: 6,
     castType: 'single',
     damage: { base: 200, basePerLevel: 80, attackScale: 3, attackScalePerLevel: 0.75 },
     effect: (level) => `对单体造成 ${describeDamage(SKILL_CONFIGS.fireball, level)} 的陨星伤害`
@@ -213,7 +213,7 @@ export const SKILL_CONFIGS: Record<string, SkillConfig> = {
     manaCost: 7,
     cd: 3,
     targetType: 'enemy',
-    castRange: 4,
+    castRange: 6,
     castType: 'aoe',
     damage: { base: 140, basePerLevel: 50, attackScale: 2, attackScalePerLevel: 0.4 },
     effect: (level) => `对目标及相邻敌人各造成 ${describeDamage(SKILL_CONFIGS.frost_nova, level)} 的寒潮伤害`
@@ -229,7 +229,7 @@ export const SKILL_CONFIGS: Record<string, SkillConfig> = {
     manaCost: 6,
     cd: 2,
     targetType: 'ally',
-    castRange: 3,
+    castRange: 6,
     castType: 'heal',
     effect: (level) => `恢复 ${(1.5 + level * 0.5).toFixed(1)}× 最大法力值的生命`
   },
@@ -244,7 +244,7 @@ export const SKILL_CONFIGS: Record<string, SkillConfig> = {
     manaCost: 9,
     cd: 3,
     targetType: 'enemy',
-    castRange: 5,
+    castRange: 6,
     castType: 'chain',
     damage: { base: 160, basePerLevel: 60, attackScale: 2.2, attackScalePerLevel: 0.4, chainDecay: 0.8 },
     effect: (level) => `连锁 ${3 + level} 个敌人，首击造成 ${describeDamage(SKILL_CONFIGS.lightning, level)}，每跳递减 20%`

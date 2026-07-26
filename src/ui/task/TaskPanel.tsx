@@ -41,10 +41,10 @@ export function TaskPanel({ onClose }: TaskPanelProps) {
   }
 
   return (
-    <div className="absolute inset-0 bg-black/70 flex items-center justify-center z-50">
-      <div className="bg-gradient-to-b from-stone-800 to-medieval-dark medieval-border rounded-lg w-[560px] h-[500px] flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+      <div className="medieval-border flex h-[500px] min-h-0 w-[560px] max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-lg bg-gradient-to-b from-stone-800 to-medieval-dark">
         {/* Header */}
-        <div className="flex items-center justify-between p-3 border-b-2 border-medieval-gold">
+        <div className="flex shrink-0 items-center justify-between border-b-2 border-medieval-gold p-3">
           <div className="flex items-center gap-3">
             <Scroll className="w-6 h-6 text-medieval-gold" />
             <h2 className="text-lg font-medieval text-medieval-gold">任务列表</h2>
@@ -55,7 +55,7 @@ export function TaskPanel({ onClose }: TaskPanelProps) {
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-3 space-y-3">
+        <div className="min-h-0 flex-1 touch-pan-y overscroll-contain overflow-y-auto p-3 space-y-3">
           {tasks.length === 0 ? (
             <div className="text-center text-medieval-parchment/70 py-8 text-sm">
               暂无任务
@@ -93,9 +93,11 @@ export function TaskPanel({ onClose }: TaskPanelProps) {
                             ? 'bg-red-900/50 text-red-300'
                             : task.type === 'side'
                             ? 'bg-blue-900/50 text-blue-300'
+                            : task.type === 'transition'
+                            ? 'bg-amber-900/50 text-amber-300'
                             : 'bg-purple-900/50 text-purple-300'
                         }`}>
-                          {task.type === 'main' ? '主线' : task.type === 'side' ? '支线' : 'Boss'}
+                          {task.type === 'main' ? '主线' : task.type === 'side' ? '支线' : task.type === 'transition' ? '过渡' : 'Boss'}
                         </span>
                         {claimed && (
                           <span className="text-xs px-2 py-0.5 rounded bg-green-900/60 text-green-300">
@@ -132,7 +134,7 @@ export function TaskPanel({ onClose }: TaskPanelProps) {
         </div>
 
         <form
-          className="flex items-center gap-2 border-t border-medieval-gold/30 p-3"
+          className="flex shrink-0 items-center gap-2 border-t border-medieval-gold/30 p-3"
           onSubmit={(event) => {
             event.preventDefault()
             submitCheat()

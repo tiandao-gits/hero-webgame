@@ -103,6 +103,8 @@ export interface ArmySlot {
   unitType: string
   count: number
   followingHero: boolean
+  /** 战后持久化的整支堆栈剩余生命；旧存档缺失时按满血处理。 */
+  currentHp?: number
 }
 
 export interface Army {
@@ -472,6 +474,8 @@ export interface Faction {
   missionProgress?: Record<string, number>
   /** 非玩家势力的真实经济、建设、招募和持久战争状态。旧存档允许缺省并在 AI 回合补齐。 */
   ai?: FactionAIState
+  /** 势力是否已被消灭（英雄与城堡全部丧失）。已消灭势力不参与 AI 行动、不显示在外交面板。 */
+  eliminated?: boolean
 }
 
 export interface GameState {

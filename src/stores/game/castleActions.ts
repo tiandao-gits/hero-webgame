@@ -1,6 +1,7 @@
 import type { StoreApi } from 'zustand'
 import type { Resources } from '../../types/game'
 import { AudioManager } from '../../game/audio/AudioManager'
+import { upgradeArmySlots } from './trainingRules'
 import { UNIT_CONFIGS } from '../../game/config/units'
 import { getHeroArmyCapacity, getHeroArmyCount } from '../../game/utils/gameRules'
 import { ui } from '../uiStore'
@@ -274,9 +275,9 @@ export function createCastleActions(
       }
     },
   
-    // 训练场：升级城堡驻军中的士兵
+    // 训练场：升级城堡驻军或附近英雄部队中的士兵
     // fromUnitType → toUnitType，消耗资源，不同级别兵种自动分槽（unitType 不同）
-    upgradeUnit: (castleId, fromUnitType, toUnitType, count) => {
+    upgradeUnit: (castleId, fromUnitType, toUnitType, count, heroId) => {
       if (count <= 0) return
       const state = get()
       const castle = state.castles.find(c => c.id === castleId)
@@ -302,10 +303,20 @@ export function createCastleActions(
         return
       }
   
-      // 检查驻军中是否有足够的源兵种
-      const sourceSlot = castle.garrison.slots.find(s => s.unitType === fromUnitType)
+      const sourceHero = heroId ? state.heroes.find(hero => hero.id === heroId) : null
+      if (heroId && (
+        !sourceHero
+        || sourceHero.factionId !== 'player'
+        || Math.abs(sourceHero.position.x - castle.position.x) > 1
+        || Math.abs(sourceHero.position.y - castle.position.y) > 1
+      )) {
+        ui.toast.error('只有城堡附近的己方英雄可以使用训练场')
+        return
+      }
+      const sourceSlots = sourceHero ? sourceHero.army.slots : castle.garrison.slots
+      const sourceSlot = sourceSlots.find(s => s.unitType === fromUnitType)
       if (!sourceSlot || sourceSlot.count < count) {
-        ui.toast.error(`驻军中 ${UNIT_CONFIGS[fromUnitType]?.name || fromUnitType} 数量不足`)
+        ui.toast.error(`${sourceHero ? sourceHero.name : '驻军'}的 ${UNIT_CONFIGS[fromUnitType]?.name || fromUnitType} 数量不足`)
         return
       }
   
@@ -345,34 +356,21 @@ export function createCastleActions(
         gems: state.resources.gems - fullCost.gems,
       }
   
-      // 更新驻军：减少源兵种，增加目标兵种（不同 unitType 自动分槽）
-      const newGarrisonSlots = castle.garrison.slots
-        .map(s => {
-          if (s.unitType === fromUnitType) {
-            return { ...s, count: s.count - count }
-          }
-          return s
-        })
-        .filter(s => s.count > 0)
-  
-      // 添加升级后的兵种
-      const existingTargetSlot = newGarrisonSlots.find(s => s.unitType === toUnitType)
-      if (existingTargetSlot) {
-        const idx = newGarrisonSlots.findIndex(s => s.unitType === toUnitType)
-        newGarrisonSlots[idx] = { ...newGarrisonSlots[idx], count: newGarrisonSlots[idx].count + count }
-      } else {
-        newGarrisonSlots.push({ unitType: toUnitType, count, followingHero: false })
-      }
+      const upgradedSlots = upgradeArmySlots(sourceSlots, fromUnitType, toUnitType, count)
+      if (!upgradedSlots) return
   
       set({
         resources: newResources,
-        castles: state.castles.map(c =>
-          c.id === castleId ? { ...c, garrison: { slots: newGarrisonSlots } } : c
-        )
+        castles: sourceHero
+          ? state.castles
+          : state.castles.map(c => c.id === castleId ? { ...c, garrison: { slots: upgradedSlots } } : c),
+        heroes: sourceHero
+          ? state.heroes.map(hero => hero.id === sourceHero.id ? { ...hero, army: { slots: upgradedSlots } } : hero)
+          : state.heroes
       })
   
       AudioManager.play('recruit')
-      ui.toast.success(`${UNIT_CONFIGS[fromUnitType]?.name || fromUnitType} ×${count} 升级为 ${targetConfig.name}！`)
+      ui.toast.success(`${sourceHero ? `${sourceHero.name}的` : ''}${UNIT_CONFIGS[fromUnitType]?.name || fromUnitType} ×${count} 升级为 ${targetConfig.name}！`)
       // 写入待报告活动日志，下一回合报告中通告
       get().addPendingActivity(`🏫 训练完成：${count} 个 ${UNIT_CONFIGS[fromUnitType]?.name || fromUnitType} 升级为 ${targetConfig.name}`)
     },

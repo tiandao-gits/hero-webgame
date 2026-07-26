@@ -139,7 +139,7 @@ export const UNIT_CONFIGS: Record<string, UnitConfig> = {
     attack: 50,
     defense: 50,
     speed: 12,
-    cost: { gold: 3000, resources: { gems: 5, sulfur: 3 } },
+    cost: { gold: 3000, resources: { gems: 5 } },
     icon: '👼',
     description: '玩家势力传说生物',
     category: 'faction',
@@ -906,7 +906,7 @@ export function getBaseUnitType(unitType: string): string {
 
 // 获取某兵种的升级目标（如 pikeman → pikeman_2；已是最高级则返回 null）
 export function getUpgradeTarget(unitType: string): string | null {
-  return Object.values(UNIT_CONFIGS).find(u => u.upgradeFrom === unitType)?.id || null
+  return Object.entries(UNIT_CONFIGS).find(([, unit]) => unit.upgradeFrom === unitType)?.[0] || null
 }
 
 // 获取从基础兵种到指定等级的升级路径（如 pikeman → [pikeman_2, pikeman_3]）

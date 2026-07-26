@@ -58,8 +58,8 @@ interface HeroBattleData {
 
 // ===== 战斗初始化配置（统一 initBattle 入参） =====
 interface BattleInitConfig {
-  playerArmy: { unitType: string; count: number }[]
-  enemyArmy: { unitType: string; count: number }[]
+  playerArmy: { unitType: string; count: number; currentHp?: number }[]
+  enemyArmy: { unitType: string; count: number; currentHp?: number }[]
   playerHero?: HeroBattleData | null
   enemyHero?: HeroBattleData | null
   bossUnitTypes?: string[]
@@ -250,7 +250,7 @@ aiThinking: false,
       const y = totalSlots === 1
         ? Math.floor(GRID_HEIGHT / 2)
         : Math.floor(playerStartY + (index * (GRID_HEIGHT - 1 - playerStartY)) / (totalSlots - 1))
-      const unit = createBattleUnit(slot.unitType, slot.count, { x: 0, y }, 'player', playerHero?.level, playerHero?.skills, playerHero?.troopAttackBonuses)
+      const unit = createBattleUnit(slot.unitType, slot.count, { x: 0, y }, 'player', playerHero?.level, playerHero?.skills, playerHero?.troopAttackBonuses, slot.currentHp)
       playerUnits.push(unit)
     })
 
@@ -289,13 +289,14 @@ aiThinking: false,
       const y = totalSlots === 1
         ? Math.floor(GRID_HEIGHT / 2)
         : Math.floor(enemyStartY + (index * (GRID_HEIGHT - 1 - enemyStartY)) / (totalSlots - 1))
-      const unit = createBattleUnit(slot.unitType, slot.count, { x: enemyHeroX, y }, 'enemy')
+      const unit = createBattleUnit(slot.unitType, slot.count, { x: enemyHeroX, y }, 'enemy', undefined, undefined, undefined, slot.currentHp)
       // 标记 Boss 单位
       if (bossUnitTypes && bossUnitTypes.includes(slot.unitType)) {
         unit.isBoss = true
+        const hpRatio = unit.maxHp > 0 ? unit.currentHp / unit.maxHp : 1
         const hpMultiplier = Math.max(0.5, Math.min(1, config.bossHpMultiplier || 1))
         unit.maxHp = Math.max(1, Math.floor(unit.maxHp * hpMultiplier))
-        unit.currentHp = unit.maxHp
+        unit.currentHp = Math.max(1, Math.min(unit.maxHp, Math.floor(unit.maxHp * hpRatio)))
         if (config.skipBossFirstTurn) unit.skipTurnUntil = 1
       }
       enemyUnits.push(unit)

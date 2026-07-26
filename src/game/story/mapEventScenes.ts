@@ -1,5 +1,34 @@
 import type { NarrativeScene } from '../../types/game'
 
+/**
+ * 构造"势力退出争锋"剧情场景（单 dialogue 节点，无语音）。
+ * 仿照 diplomacyActions.ts declareWar 的场景构造模式。
+ * factionNames 可为单个势力名或多个势力名（用"、"连接）。
+ */
+export function createFactionEliminationScene(factionNames: string): NarrativeScene {
+  const isMultiple = factionNames.includes('、')
+  return {
+    id: `faction_eliminated_${Date.now()}`,
+    title: '势力覆灭',
+    speaker: '旁白',
+    characterId: 'narrator',
+    portrait: '💀',
+    mandatory: true,
+    mode: 'dialogue',
+    continueLabel: '继续',
+    startNodeId: 'elimination_intro',
+    currentNodeId: 'elimination_intro',
+    nodes: [{
+      id: 'elimination_intro',
+      type: 'dialogue',
+      speaker: '旁白',
+      characterId: 'narrator',
+      text: `${factionNames} 的最后一座城堡陷落，最后的英雄倒在了战场上。${isMultiple ? '这些势力' : '该势力'}退出争锋，从此成为历史的尘埃。`,
+      end: true
+    }]
+  }
+}
+
 export function createFatherLegacyScene(): NarrativeScene {
   return {
     id: 'map_event_father_legacy',

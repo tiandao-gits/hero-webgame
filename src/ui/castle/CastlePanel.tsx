@@ -9,6 +9,7 @@ import { BuildingType, Hero } from '../../types/game'
 import { CostDisplay, canAfford } from '../feedback/CostDisplay'
 import { RESOURCE_ICONS } from '../../game/config/resources'
 import { describeMissingRecruitResources, getMaxRecruitable, getRecruitCost } from '../../game/utils/recruitmentRules'
+import { getUnitRecycleRefund } from '../../game/utils/unitRecyclingRules'
 import {
   WALL_MAX_LIMIT,
   WALL_HP_PER_POPULATION_LEVEL,
@@ -56,6 +57,21 @@ function QuantitySelector({ value, max, onChange, compact = false }: QuantitySel
       />
       <button type="button" onClick={() => setValue(value + 1)} className="h-full px-2 text-medieval-gold hover:bg-medieval-gold/10">＋</button>
       <button type="button" onClick={() => setValue(safeMax)} className="h-full border-l border-medieval-gold/25 px-2 text-[10px] text-amber-200 hover:bg-medieval-gold/10">最大</button>
+    </div>
+  )
+}
+
+function RecycleRefundDisplay({ unitType, count }: { unitType: string; count: number }) {
+  const config = UNIT_CONFIGS[unitType]
+  if (!config) return null
+  const refund = getUnitRecycleRefund(config, count)
+
+  return (
+    <div className="min-w-[130px] text-[10px] text-medieval-parchment/60">
+      预计返还
+      <span className="ml-1 text-yellow-300">💰{refund.gold}</span>
+      {refund.ore > 0 && <span className="ml-1 text-slate-300">⛏️{refund.ore}</span>}
+      {refund.gems > 0 && <span className="ml-1 font-bold text-cyan-300">💎{refund.gems}</span>}
     </div>
   )
 }
@@ -260,6 +276,29 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
   const wallDefenseEfficiency = playerCastle.maxWallHp > 0
     ? Math.round((playerCastle.wallHp / playerCastle.maxWallHp) * 100)
     : 0
+  const trainingGroundLevel = getBuildingLevel('training_ground')
+  const trainingSources = [
+    {
+      id: 'castle',
+      label: '城堡驻军',
+      heroId: undefined as string | undefined,
+      slots: playerCastle.garrison.slots
+    },
+    ...nearbyPlayerHeroes.map(hero => ({
+      id: hero.id,
+      label: `附近英雄 · ${hero.name}`,
+      heroId: hero.id,
+      slots: hero.army.slots
+    }))
+  ]
+  const getUpgradeableSlots = (slots: typeof playerCastle.garrison.slots) => slots.filter(slot => {
+    const target = getUpgradeTarget(slot.unitType)
+    const targetConfig = target ? UNIT_CONFIGS[target] : null
+    return Boolean(
+      targetConfig
+      && (!targetConfig.trainingGroundLevel || trainingGroundLevel >= targetConfig.trainingGroundLevel)
+    )
+  })
 
   const handleRepairWall = () => {
     if (repairedThisTurn) {
@@ -294,10 +333,10 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
   }
 
   return (
-    <div className="absolute inset-0 bg-black/70 flex items-center justify-center z-50">
-      <div className="bg-gradient-to-b from-stone-800 to-medieval-dark medieval-border rounded-lg w-[640px] h-[560px] flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+      <div className="medieval-border flex h-[560px] min-h-0 w-[640px] max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-lg bg-gradient-to-b from-stone-800 to-medieval-dark">
         {/* Header */}
-        <div className="flex items-center justify-between p-3 border-b-2 border-medieval-gold">
+        <div className="flex shrink-0 items-center justify-between border-b-2 border-medieval-gold p-3">
           <div className="flex items-center gap-3">
             <span className="text-2xl">🏰</span>
             <div>
@@ -315,7 +354,7 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b border-medieval-gold/30">
+        <div className="flex shrink-0 overflow-x-auto border-b border-medieval-gold/30">
           {(['buildings', 'recruit', 'train', 'recycle', 'craft', 'shop', 'garrison', 'tax'] as const).map(tab => (
             <button
               key={tab}
@@ -339,7 +378,7 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-3">
+        <div className="min-h-0 flex-1 touch-pan-y overscroll-contain overflow-y-auto p-3">
           {selectedTab === 'buildings' && (
             <>
               {/* 城墙维护 */}
@@ -744,51 +783,54 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
                 {hasBuilding('training_ground') ? (
                   <>
                     <div className="text-[10px] text-medieval-parchment/60 mb-2 leading-relaxed">
-                      将驻军中的士兵升级为更高级别。不同级别兵种自动分槽，不可混编。
+                      城堡驻军和相邻己方英雄的士兵都可升级。不同级别兵种自动分槽，不可混编。
                       <br />Lv1 解锁精锐兵种（II级），Lv3 解锁皇家兵种（III级），Lv5 训练费用最低。
                     </div>
-                    {/* 遍历驻军中可升级的兵种 */}
-                    {playerCastle.garrison.slots.filter(slot => {
-                      const target = getUpgradeTarget(slot.unitType)
-                      const targetConfig = target ? UNIT_CONFIGS[target] : null
-                      if (!targetConfig) return false
-                      // 检查训练场等级是否足够
-                      if (targetConfig.trainingGroundLevel && getBuildingLevel('training_ground') < targetConfig.trainingGroundLevel) return false
-                      return true
-                    }).length === 0 ? (
+                    {trainingSources.every(source => getUpgradeableSlots(source.slots).length === 0) ? (
                       <div className="text-center text-medieval-parchment/50 py-3 text-xs">
-                        暂无可升级的士兵（需先招募基础兵种或升级训练场）
+                        城堡驻军与附近英雄暂无可升级士兵（可能需要提升训练场等级）
                       </div>
                     ) : (
-                      <div className="space-y-2">
-                        {playerCastle.garrison.slots.map((slot) => {
-                          const target = getUpgradeTarget(slot.unitType)
-                          const targetConfig = target ? UNIT_CONFIGS[target] : null
-                          if (!targetConfig) return null
-                          // 训练场等级不足则不显示
-                          if (targetConfig.trainingGroundLevel && getBuildingLevel('training_ground') < targetConfig.trainingGroundLevel) return null
-
-                          const sourceConfig = UNIT_CONFIGS[slot.unitType]
-                          const upgradeCost = targetConfig.upgradeCost
-                          const costPerUnit = upgradeCost
-                            ? { gold: upgradeCost.gold || 0, wood: 0, ore: upgradeCost.ore || 0, gems: upgradeCost.gems || 0, sulfur: 0, mercury: 0, food: 0 }
-                            : null
-
+                      <div className="space-y-3">
+                        {trainingSources.map(source => {
+                          const upgradeableSlots = getUpgradeableSlots(source.slots)
+                          if (upgradeableSlots.length === 0) return null
                           return (
-                            <UpgradeRow
-                              // 低危 #2：原 key={idx} 在驻军顺序变化时会复用错位组件状态
-                              // （UpgradeRow 内部数量输入框会串行）。改用 unitType 作为稳定 key。
-                              key={slot.unitType}
-                              sourceName={sourceConfig?.name || slot.unitType}
-                              sourceIcon={sourceConfig?.icon || '⚔️'}
-                              targetName={targetConfig.name}
-                              targetIcon={targetConfig.icon}
-                              targetLevel={targetConfig.upgradeLevel || 2}
-                              availableCount={slot.count}
-                              costPerUnit={costPerUnit}
-                              resources={resources}
-                              onUpgrade={(count) => upgradeUnit(playerCastle.id, slot.unitType, target!, count)}
-                            />
+                            <div key={source.id} className="space-y-2">
+                              <div className="border-b border-medieval-gold/20 pb-1 text-xs font-bold text-medieval-gold/80">
+                                {source.label}
+                              </div>
+                              {upgradeableSlots.map(slot => {
+                                const target = getUpgradeTarget(slot.unitType)!
+                                const targetConfig = UNIT_CONFIGS[target]
+                                const sourceConfig = UNIT_CONFIGS[slot.unitType]
+                                const upgradeCost = targetConfig.upgradeCost
+                                const costPerUnit = upgradeCost
+                                  ? { gold: upgradeCost.gold || 0, wood: 0, ore: upgradeCost.ore || 0, gems: upgradeCost.gems || 0, sulfur: 0, mercury: 0, food: 0 }
+                                  : null
+
+                                return (
+                                  <UpgradeRow
+                                    key={`${source.id}-${slot.unitType}`}
+                                    sourceName={sourceConfig?.name || slot.unitType}
+                                    sourceIcon={sourceConfig?.icon || '⚔️'}
+                                    targetName={targetConfig.name}
+                                    targetIcon={targetConfig.icon}
+                                    targetLevel={targetConfig.upgradeLevel || 2}
+                                    availableCount={slot.count}
+                                    costPerUnit={costPerUnit}
+                                    resources={resources}
+                                    onUpgrade={(count) => upgradeUnit(
+                                      playerCastle.id,
+                                      slot.unitType,
+                                      target,
+                                      count,
+                                      source.heroId
+                                    )}
+                                  />
+                                )
+                              })}
+                            </div>
                           )
                         })}
                       </div>
@@ -810,7 +852,7 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
                   <span className="ml-auto text-[10px] text-medieval-parchment/55">训练场功能</span>
                 </div>
                 <p className="mt-1 text-[11px] leading-5 text-medieval-parchment/65">
-                  回收后返还召唤资源的一半；皇家与高级单位可返还宝石，中立兵种同样可以回收。
+                  回收后返还招募资源的一半；皇家与消耗钻石招募的高级单位至少返还 1 颗钻石，中立兵种同样可以回收。
                 </p>
               </div>
 
@@ -837,6 +879,7 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
                             <div key={slot.unitType} className="flex flex-wrap items-center gap-2 rounded bg-stone-800/60 border border-stone-700 p-2">
                               <span>{UNIT_CONFIGS[slot.unitType]?.icon || '⚔️'}</span>
                               <span className="min-w-[140px] flex-1 text-xs text-medieval-parchment">{UNIT_CONFIGS[slot.unitType]?.name || slot.unitType} ×{slot.count}</span>
+                              <RecycleRefundDisplay unitType={slot.unitType} count={count} />
                               <QuantitySelector value={count} max={slot.count} compact onChange={value => setRecycleCounts(current => ({ ...current, [key]: value }))} />
                               <button onClick={() => recycleUnits('castle', playerCastle.id, slot.unitType, count)} className="rounded border border-red-500/40 px-2.5 py-1.5 text-[10px] text-red-200 hover:bg-red-950/40">回收所选</button>
                             </div>
@@ -864,6 +907,7 @@ export function CastlePanel({ onClose, onOpenTransfer, castleId }: CastlePanelPr
                             <div key={`${hero.id}-${slot.unitType}`} className="flex flex-wrap items-center gap-2 rounded bg-blue-950/25 border border-blue-500/30 p-2">
                               <span>{UNIT_CONFIGS[slot.unitType]?.icon || '⚔️'}</span>
                               <span className="min-w-[170px] flex-1 text-xs text-blue-100">{hero.name} · {UNIT_CONFIGS[slot.unitType]?.name || slot.unitType} ×{slot.count}</span>
+                              <RecycleRefundDisplay unitType={slot.unitType} count={count} />
                               <QuantitySelector value={count} max={slot.count} compact onChange={value => setRecycleCounts(current => ({ ...current, [key]: value }))} />
                               <button onClick={() => recycleUnits('hero', hero.id, slot.unitType, count)} className="rounded border border-red-500/40 px-2.5 py-1.5 text-[10px] text-red-200 hover:bg-red-950/40">回收所选</button>
                             </div>

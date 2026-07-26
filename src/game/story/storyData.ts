@@ -33,24 +33,21 @@ const randomEvents = randomEventSource.events as unknown as Array<{
 
 export function createStoryTasks(): Task[] {
   return taskRecords.map(record => {
-    const prerequisites = record.id === 'task_5'
-      ? ['task_collect_shards']
-      : (record.prerequisites || [])
-    const objectives = record.id === 'task_5'
-      ? [
-          { type: 'kill' as const, targetId: 'BossEmperorSoul', required: 1 },
-          { type: 'reforge' as const, targetId: 'emperor_sword', required: 1 }
-        ]
-      : record.objectives
-
+    const prerequisites = record.prerequisites || []
     return {
       ...record,
-      prerequisites,
-      objectives,
       completed: false,
       available: prerequisites.length === 0
     }
   })
+}
+
+/**
+ * 按 ID 查找 tasks.json 中的任务记录（不含运行时字段 completed/available）。
+ * 供 storyEffectEngine 的 addTask effect 在任务尚未加入 draft.tasks 时做安全兜底。
+ */
+export function findTaskRecord(taskId: string): TaskRecord | undefined {
+  return taskRecords.find(record => record.id === taskId)
 }
 
 /**
@@ -113,15 +110,19 @@ export function chooseEndingId(state: GameState, outcome: 'win' | 'lose'): strin
   if (outcome === 'lose') return 'end_defeat'
   const flags = state.storyFlags
   const allies = state.factions.filter(faction => !faction.isPlayer && faction.diplomacyStatus.player === 'alliance').length
+  const tributaryCount = state.mapEntities.filter(entity => entity.type === 'neutral_tribe' && (
+    entity.data.ownerFactionId === 'player'
+    || ((entity.data.favor || 0) >= 60 && (entity.data.tributeLevel || 0) >= 1)
+  )).length
   const candidates: Record<string, boolean> = {
     end_refusal: Boolean(flags.refusedSword),
-    end_purify_mercy: Boolean(flags.soulPurified && flags.lichFreed && flags.p2_promise && flags.p3_acknowledge),
-    end_regent: Boolean(flags.regentRevealed && flags.swordReforged && allies >= 2),
+    end_regent: Boolean(flags.regentRevealed && flags.swordReforged && allies >= 2
+      && (flags.unify_solo || flags.unify_allied)),
     end_uprising_republic: Boolean(flags.uprising_allied && allies > 0),
     end_uprising_monarch: Boolean(flags.uprising_solo),
     end_republic: Boolean((flags.unify_allied || flags.federation_signed) && hasAlliance(state)),
     end_monarch: Boolean(flags.unify_solo || flags.unify_completed),
-    end_lonely: Boolean(!state.tasks.some(task => task.id === 'Q_tribute' && task.completed)),
+    end_lonely: Boolean(tributaryCount === 0 && allies === 0),
     end_defeat: false
   }
   return endingPriority.find(id => candidates[id]) || (hasAlliance(state) ? 'end_republic' : 'end_monarch')

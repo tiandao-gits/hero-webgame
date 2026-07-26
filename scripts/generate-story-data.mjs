@@ -213,6 +213,7 @@ function generateStoryEffects() {
       pendingStoryEvent: '连锁事件 { key, turnsLater, jitter? }（jitter 为随机附加回合）',
       appendRetaliationRaid: '追加报复军 { id, strength, prob? }（prob 为触发概率）',
       appendForeignInvasionWave: '异界入侵 { wave }',
+      addTask: '添加/激活任务 { taskId }（幂等：已存在则标记 available，不存在则从 tasks.json 查找并添加）',
       special: '特殊处理 { handler }（回退到 storyEffects.ts 中的 applySpecialEffect）',
     },
     choices: {},
@@ -463,6 +464,7 @@ function generateStoryEffects() {
     ]},
     t1_doubt: { reward: '无', penalty: '无', effects: [
       { type: 'flag', key: 't1_doubt' },
+      { type: 'addTask', taskId: 'Q_royal_tomb' },
     ]},
     p1_free: { reward: '巫妖 Boss HP ×0.9', penalty: '无', effects: [
       { type: 'flag', key: 'p1_freePromise' },
@@ -484,6 +486,7 @@ function generateStoryEffects() {
     ]},
     p2_research: { reward: '无', penalty: '无', effects: [
       { type: 'flag', key: 'p2_research_selected' },
+      { type: 'addTask', taskId: 'Q_seal_research' },
     ]},
     p3_acknowledge: { reward: '魔王 Boss HP ×0.92', penalty: '无', effects: [
       { type: 'flag', key: 'p3_acknowledge' },
@@ -522,9 +525,11 @@ function generateStoryEffects() {
     ]},
     t2_lich: { reward: '揭示巫妖起源', penalty: '无', effects: [
       { type: 'flag', key: 'knowsLichOrigin' },
+      { type: 'addTask', taskId: 'Q_lich_origin' },
     ]},
     t2_dragon: { reward: '揭示龙皇起源', penalty: '无', effects: [
       { type: 'flag', key: 'knowsDragonOrigin' },
+      { type: 'addTask', taskId: 'Q_dragon_origin' },
     ]},
     t2_regent: { reward: '揭示摄政官身份', penalty: '无', effects: [
       { type: 'flag', key: 'knowsRegent' },
@@ -575,6 +580,7 @@ function generateStoryEffects() {
     ]},
     t3_republic: { reward: '无', penalty: '无', effects: [
       { type: 'flag', key: 't3_republic' },
+      { type: 'addTask', taskId: 'Q_federation_pact' },
     ]},
     t3_warning: { reward: '提前揭示异界', penalty: '无', effects: [
       { type: 'flag', key: 'knowsForeignEarly' },
@@ -593,9 +599,11 @@ function generateStoryEffects() {
     ]},
     unify_solo: { reward: '开启统一主线', penalty: '无', effects: [
       { type: 'flag', key: 'unify_solo' },
+      { type: 'addTask', taskId: 'unify_conquest' },
     ]},
     unify_allied: { reward: '开启联邦主线', penalty: '无', effects: [
       { type: 'flag', key: 'unify_allied' },
+      { type: 'addTask', taskId: 'unify_federation' },
     ]},
     uprising_solo: { reward: '开启异军主线', penalty: '异界入侵第 1 波', effects: [
       { type: 'flag', key: 'uprising_solo' },
@@ -625,7 +633,7 @@ function generateStoryEffects() {
       { type: 'special', handler: 'feud_side_b' },
       { type: 'flag', key: 'tribe_feud_partisan' },
     ]},
-    feud_ignore: { reward: '无', penalty: '两部落好感 -10', effects: [
+    feud_ignore: { reward: '无', penalty: '所有部落好感-10', effects: [
       { type: 'neutralTribesFavor', amount: -10 },
     ]},
     exile_accept: { reward: '+5 深渊战士 +1 裂隙法师', penalty: '无', effects: [

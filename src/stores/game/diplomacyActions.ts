@@ -4,7 +4,9 @@ import { UNIT_CONFIGS } from '../../game/config/units'
 import { AudioManager } from '../../game/audio/AudioManager'
 import { resolveStoryChoice } from '../../game/story/storyEffects'
 import { edgeToChoice } from '../../game/story/nodeGraph'
+import { canFormAllianceByStatus, playerAllianceLimitReached } from '../../game/utils/diplomacyRules'
 import type { GameStore } from '../gameStore'
+import { ui } from '../uiStore'
 
 type DiplomacyActionKeys =
   | 'requestAllianceWar'
@@ -300,6 +302,14 @@ export function createDiplomacyActions(
       const faction1 = state.factions.find(f => f.id === factionId1)
       const faction2 = state.factions.find(f => f.id === factionId2)
       if (!faction1 || !faction2) return
+      if (!canFormAllianceByStatus(state.factions, factionId1, factionId2)) {
+        ui.toast.warning('只有和平状态才能结盟；交战双方必须先求和')
+        return
+      }
+      if (playerAllianceLimitReached(state.factions, factionId1, factionId2)) {
+        ui.toast.warning('玩家最多只能同时维持两个势力同盟')
+        return
+      }
   
       // 结盟条件：战力达到一定条件且友好值达到
       const powerCondition = faction1.power >= faction2.power * 0.8

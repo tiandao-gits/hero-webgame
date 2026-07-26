@@ -3,6 +3,11 @@ import type { BattleUnit } from '../../types/game'
 import { AudioManager } from '../../game/audio/AudioManager'
 import { getActiveSkillDamageFormula, getActiveSkillRawDamage, SKILL_CONFIGS } from '../../game/config/skills'
 import { manhattan } from '../../game/ai/battle/rules'
+import {
+  getHpAfterActiveSkillDamage,
+  HERO_ACTIVE_SKILL_RANGE,
+  isActiveSkillTargetInRange
+} from '../../game/ai/battle/activeSkillRules'
 import { checkBossEnrage } from './bossRules'
 import { checkSiegeWinCondition } from './battlefieldRules'
 import { makeBattleLog as makeLog } from './battleLog'
@@ -52,7 +57,10 @@ export function createSkillActions(
       if (!target) return
       if (config.targetType === 'enemy' && target.side === hero.side) return
       if (config.targetType === 'ally' && target.side !== hero.side) return
-      // ★ 主动技能全屏施展，无距离限制
+      if (!isActiveSkillTargetInRange(hero, target)) {
+        ui.toast.error(`技能目标必须位于 ${HERO_ACTIVE_SKILL_RANGE} 格以内`)
+        return
+      }
   
       const newLogs = [...state.logs]
       newLogs.push(makeLog(`${hero.side === 'player' ? '我方' : '敌方'}英雄施放了【${config.name}】！`, hero.side))
@@ -122,8 +130,8 @@ export function createSkillActions(
         if (dmg !== undefined) {
           const reduction = u.defense / (u.defense + 20)
           const actualDmg = Math.floor(dmg * (1 - reduction))
-          const newHp = u.currentHp - actualDmg
-          totalDamage += actualDmg
+          const newHp = getHpAfterActiveSkillDamage(u, actualDmg)
+          totalDamage += u.currentHp - newHp
           const dead = newHp <= 0
           if (dead) killedCount++
           const cnt = getRemainingStackCount(u, newHp)
@@ -207,13 +215,13 @@ export function createSkillActions(
         return
       }
   
-      // 计算合法目标
-      // ★ 主动技能为全屏施展，不受施法范围限制 —— 任意存活单位均可作为目标
+      // 计算合法目标：所有主动技能的首个目标统一限制在 6 格以内。
       const validTargetIds = state.units
         .filter(u => {
           if (u.currentHp <= 0 || u.count <= 0) return false
           if (config.targetType === 'enemy' && u.side === hero.side) return false
           if (config.targetType === 'ally' && u.side !== hero.side) return false
+          if (!isActiveSkillTargetInRange(hero, u)) return false
           return true
         })
         .map(u => u.id)

@@ -12,8 +12,9 @@ import { ui } from './uiStore'
 import { useSaveStore } from './saveStore'
 import { applyLuck, getHeroArmyCapacity, getHeroArmyCount, getHeroVisionRange } from '../game/utils/gameRules'
 import { blocksPathTraversal } from '../game/utils/mapEntityRules'
-import { canAttackWorldCastle } from '../game/utils/diplomacyRules'
-import { synchronizeFactionMembers } from '../game/ai/world/factionState'
+import { canAttackWorldCastle, enforcePlayerAllianceLimit } from '../game/utils/diplomacyRules'
+import { getUnitRecycleRefund } from '../game/utils/unitRecyclingRules'
+import { synchronizeFactionMembers, detectEliminatedFactions } from '../game/ai/world/factionState'
 import { ensureFactionAIState } from '../game/ai/world/factionAIState'
 export { EXP_FOR_LEVEL } from './game/progression'
 import { finishBattleAction } from './game/battleResultActions'
@@ -30,7 +31,7 @@ import { applyHeroExperience } from './game/progression'
 import { getNarrativeScene } from '../game/story/storyData'
 import { areTaskPrerequisitesMet, isTaskComplete } from '../game/story/taskRules'
 import { getNextStoryBeat } from '../game/story/storyProgression'
-import { createFatherLegacyScene } from '../game/story/mapEventScenes'
+import { createFatherLegacyScene, createFactionEliminationScene } from '../game/story/mapEventScenes'
 import {
   createEnemyCastle,
   createInitialCastle,
@@ -194,8 +195,8 @@ export interface GameStore extends GameState {
   finishBattle: (result: 'victory' | 'defeat' | 'draw' | 'retreat') => void
   // 部队调度：在英雄与城堡之间转移兵力（direction: 'toCastle' 英雄->城堡, 'toHero' 城堡->英雄）
   transferUnits: (heroId: string, castleId: string, unitType: string, count: number, direction: 'toCastle' | 'toHero') => void
-  // 训练场：升级城堡驻军中的士兵（将 fromType 升级为 toType）
-  upgradeUnit: (castleId: string, fromUnitType: string, toUnitType: string, count: number) => void
+  // 训练场：升级城堡驻军或附近英雄的士兵（heroId 缺省时升级驻军）
+  upgradeUnit: (castleId: string, fromUnitType: string, toUnitType: string, count: number, heroId?: string) => void
   // 判断英雄是否在城堡附近（相邻或同格）
   isHeroNearCastle: (heroId: string) => boolean
   // 收取城堡金库（英雄到达城堡周围时自动/手动触发）
@@ -843,11 +844,11 @@ battleRewards: null,
         //   1) 被军威折服，主动归顺（招募）
         //   2) 畏惧逃跑，留下战利品（逃跑+掉落）
         //   3) 仍然战斗
-        // 总体 50% 战斗；另外 50% 在招募与逃跑间等分，混编队伍整体处理。
+        // 总体 30% 战斗；另外 70% 在招募与逃跑间等分，混编队伍整体处理。
         if (!isBoss && !entity.data.forceBattle && heroPower >= monsterPower * MONSTER_OVERWHELM_POWER_RATIO) {
           const outcome = chooseOverwhelmedMonsterOutcome(Math.random())
           if (outcome === 'recruit') {
-            // 25% 概率：招募
+            // 35% 概率：招募
             set({
               recruitPrompt: {
                 entityId: entity.id,
@@ -856,7 +857,7 @@ battleRewards: null,
               }
             })
           } else if (outcome === 'flee') {
-            // 25% 概率：逃跑 + 战利品
+            // 35% 概率：逃跑 + 战利品
             const armyDesc = monsterArmy.map(slot => `${UNIT_CONFIGS[slot.unitType]?.name || slot.unitType}×${slot.count}`).join('、')
             // 战利品：金币 = 怪物战力/8 + 怪物数量 × 随机(3~10)
             const monsterCount = monsterArmy.reduce((s, slot) => s + slot.count, 0)
@@ -905,7 +906,7 @@ battleRewards: null,
               }
             })
           } else {
-            // 50% 概率：战斗
+            // 30% 概率：战斗
             set({ gamePhase: 'battle', currentBattleEntityId: entity.id, currentBattleCastleId: null })
           }
         } else {
@@ -1021,6 +1022,16 @@ battleRewards: null,
   },
 
   endTurn: () => {
+    const initialState = get()
+    const allianceLimit = enforcePlayerAllianceLimit(initialState.factions)
+    if (allianceLimit.dissolvedFactionIds.length > 0) {
+      set({ factions: allianceLimit.factions })
+      const names = allianceLimit.dissolvedFactionIds
+        .map(id => initialState.factions.find(faction => faction.id === id)?.name || id)
+        .join('、')
+      get().addPendingActivity(`🤝 同盟数量超过上限，已自动解除与 ${names} 的同盟关系`)
+      ui.toast.warning(`同盟数量超过上限，已自动解除与 ${names} 的关系`)
+    }
     const state = get()
 
     // 计算资源产出
@@ -1116,10 +1127,16 @@ battleRewards: null,
       if (data.ownerFactionId === null) {
         // 中立：原始部队每回合按级别增加
         const growthPerSlot = data.level * 2  // 每个部队每回合 +level*2 个
-        const newArmy = data.originalArmy.map((slot: { unitType: string; count: number }) => ({
-          unitType: slot.unitType,
-          count: slot.count + growthPerSlot
-        }))
+        const newArmy = data.originalArmy.map((slot: { unitType: string; count: number; currentHp?: number }) => {
+          const hpPerUnit = UNIT_CONFIGS[slot.unitType]?.hp || 1
+          return {
+            ...slot,
+            count: slot.count + growthPerSlot,
+            currentHp: slot.currentHp === undefined
+              ? undefined
+              : slot.currentHp + growthPerSlot * hpPerUnit
+          }
+        })
         return { ...entity, data: { ...data, originalArmy: newArmy } }
       } else if (data.ownerFactionId === 'player') {
 // 玩家附属地朝贡：金币 100*level*tributeLevel，食物 8*level*tributeLevel
@@ -1258,7 +1275,8 @@ battleRewards: null,
 
     setTimeout(() => {
       const currentState = get()
-      const aiFactions = currentState.factions.filter(f => !f.isPlayer)
+      // 过滤已灭亡势力（eliminated）和无英雄无城堡的空壳势力，避免 AI 尝试控制
+      const aiFactions = currentState.factions.filter(f => !f.isPlayer && !f.eliminated && (f.heroes.length > 0 || f.castles.length > 0))
 
       // 清空上一回合通知，准备收集本回合 AI 行动
       get().clearTurnNotifications()
@@ -1274,10 +1292,13 @@ battleRewards: null,
       // ★ 重新计算所有势力战力（AI 招兵/升级后战力已变化，需用最新状态更新 faction.power）
       // 此前 endTurn 开头用旧 state 计算的 power 不含本回合 AI 成长，导致外交面板显示偏低
       const updatedState = get()
-      const refreshedFactions = synchronizeFactionMembers(updatedState.factions, updatedState.heroes, updatedState.castles).map(faction => ({
+      const syncedFactions = synchronizeFactionMembers(updatedState.factions, updatedState.heroes, updatedState.castles).map(faction => ({
         ...faction,
         power: calculateFactionPower(updatedState, faction.id)
       }))
+      // ★ 检测势力灭亡：英雄与城堡全部丧失的非玩家势力标记为 eliminated，
+      // 不再参与 AI 行动与外交面板。返回新灭亡势力列表用于播放退出剧情。
+      const { factions: refreshedFactions, newlyEliminated } = detectEliminatedFactions(syncedFactions)
 
       // 添加资源获取通知（玩家本回合产出）
       const resourceParts: string[] = []
@@ -1326,6 +1347,12 @@ battleRewards: null,
       setTimeout(() => {
         set({ aiTurnActive: false, phase: 'player', gamePhase: 'map', factions: refreshedFactions })
         get().checkTasks()
+
+        // ★ 势力灭亡剧情：本回合有势力被消灭时，播放"XXX 退出争锋"剧情
+        if (newlyEliminated.length > 0) {
+          const factionNames = newlyEliminated.map(f => f.name).join('、')
+          get().queueNarrativeScene(createFactionEliminationScene(factionNames))
+        }
 
         // ★ 自动存档：在新玩家回合开始时写入自动存档槽位（每回合一次）
         // 此时状态已更新为新回合（turn 已 +1，资源/英雄已结算，AI 行动已完成）
@@ -2001,31 +2028,35 @@ battleRewards: null,
 
   // 升级英雄
   recycleUnits: (source, sourceId, unitType, count) => {
-    if (count <= 0) return
+    const amount = Math.max(0, Math.floor(count))
+    if (amount <= 0) return
     const state = get()
     const config = UNIT_CONFIGS[unitType]
     if (!config) return
     if (source === 'hero') {
       const hero = state.heroes.find(h => h.id === sourceId)
       const slot = hero?.army.slots.find(s => s.unitType === unitType)
-      if (!hero || !slot || slot.count < count || !get().isHeroNearCastle(hero.id)) {
+      if (!hero || !slot || slot.count < amount || !get().isHeroNearCastle(hero.id)) {
         ui.toast.error('英雄部队回收需要英雄在己方城堡附近且数量充足')
         return
       }
     } else {
       const castle = state.castles.find(c => c.id === sourceId)
       const slot = castle?.garrison.slots.find(s => s.unitType === unitType)
-      if (!castle || !slot || slot.count < count) return
+      if (!castle || !slot || slot.count < amount) return
     }
-    const gold = Math.floor(config.cost.gold * count * 0.5)
-    const gems = Math.floor((config.cost.resources?.gems || (config.upgradeLevel && config.upgradeLevel >= 3 ? 1 : 0)) * count * 0.5)
-    const ore = Math.floor((config.cost.resources?.ore || 0) * count * 0.5)
+    const refund = getUnitRecycleRefund(config, amount)
     set({
-      resources: { ...state.resources, gold: state.resources.gold + gold, gems: state.resources.gems + gems, ore: state.resources.ore + ore },
-      heroes: source === 'hero' ? state.heroes.map(h => h.id === sourceId ? { ...h, army: { slots: h.army.slots.map(s => s.unitType === unitType ? { ...s, count: s.count - count } : s).filter(s => s.count > 0) } } : h) : state.heroes,
-      castles: source === 'castle' ? state.castles.map(c => c.id === sourceId ? { ...c, garrison: { slots: c.garrison.slots.map(s => s.unitType === unitType ? { ...s, count: s.count - count } : s).filter(s => s.count > 0) } } : c) : state.castles
+      resources: {
+        ...state.resources,
+        gold: state.resources.gold + refund.gold,
+        gems: state.resources.gems + refund.gems,
+        ore: state.resources.ore + refund.ore
+      },
+      heroes: source === 'hero' ? state.heroes.map(h => h.id === sourceId ? { ...h, army: { slots: h.army.slots.map(s => s.unitType === unitType ? { ...s, count: s.count - amount } : s).filter(s => s.count > 0) } } : h) : state.heroes,
+      castles: source === 'castle' ? state.castles.map(c => c.id === sourceId ? { ...c, garrison: { slots: c.garrison.slots.map(s => s.unitType === unitType ? { ...s, count: s.count - amount } : s).filter(s => s.count > 0) } } : c) : state.castles
     })
-    ui.toast.success(`回收 ${config.name} ×${count}：金币 +${gold}${ore ? `，矿石 +${ore}` : ''}${gems ? `，宝石 +${gems}` : ''}`)
+    ui.toast.success(`回收 ${config.name} ×${amount}：金币 +${refund.gold}${refund.ore ? `，矿石 +${refund.ore}` : ''}${refund.gems ? `，钻石 +${refund.gems}` : ''}`)
   },
 
   ...createDiplomacyActions(set, get),

@@ -167,7 +167,7 @@ for (let run = 0; run < RUNS; run++) {
   if (
     legacyChest?.position.x !== 12 || legacyChest?.position.y !== 2 || !legacyChest.data.hidden ||
     legacyGuard?.position.x !== 12 || legacyGuard?.position.y !== 5 ||
-    guardPower < 28_500 || guardPower > 31_500 ||
+    guardPower < 14_250 || guardPower > 15_750 ||
     terrain[5]?.[12] !== 'road' || pathWithGuard !== null || !pathAfterGuard
   ) fatherLegacyEncounterOk = false
 
@@ -250,7 +250,7 @@ for (let i = 1; i < avgPowers.length; i++) {
 
 console.log(`\n  ${distanceScalingOk ? '✓' : '✗'} 怪物平均战力随距离递增：${distanceScalingOk ? '通过' : '失败'}`)
 console.log(`  ${entityAccessibilityOk ? '✓' : '✗'} ${checkedEntityCount} 个资源/单位/宝箱实体均位于全连通可通行地形：${entityAccessibilityOk ? '通过' : '失败'}`)
-console.log(`  ${fatherLegacyEncounterOk ? '✓' : '✗'} 父亲遗物宝箱(12,2)与约3万战力守卫(12,5)：${fatherLegacyEncounterOk ? '通过' : '失败'}`)
+console.log(`  ${fatherLegacyEncounterOk ? '✓' : '✗'} 父亲遗物宝箱(12,2)与约1.5万战力守卫(12,5)：${fatherLegacyEncounterOk ? '通过' : '失败'}`)
 console.log(`  ${bossGuardChokesOk ? '✓' : '✗'} 每个 Boss 的三名强力守卫均占据不可绕行卡口：${bossGuardChokesOk ? '通过' : '失败'}`)
 
 // 验证近处以 T1 为主，远处以 T4/T5 为主

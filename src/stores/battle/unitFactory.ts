@@ -19,7 +19,8 @@ export function createBattleUnit(
   side: 'player' | 'enemy',
   heroLevel?: number,
   heroSkills?: HeroSkill[],
-  troopAttackBonuses?: Record<string, number>
+  troopAttackBonuses?: Record<string, number>,
+  persistedCurrentHp?: number
 ): BattleUnit {
   const config = UNIT_CONFIGS[unitType] || UNIT_CONFIGS.Goblin
   let attack = config.attack
@@ -33,9 +34,13 @@ export function createBattleUnit(
     }
   }
   const riftMana = unitType === 'RiftMage' ? 40 : undefined
+  const maxHp = config.hp * count
+  const currentHp = typeof persistedCurrentHp === 'number'
+    ? Math.max(1, Math.min(maxHp, Math.floor(persistedCurrentHp)))
+    : maxHp
   return {
     id: `${side}_${unitType}_${Math.random().toString(36).slice(2, 7)}`,
-    unitType, count, currentHp: config.hp * count, maxHp: config.hp * count,
+    unitType, count, currentHp, maxHp,
     attack, defense, speed: config.speed, position, side, hasMoved: false, hasAttacked: false,
     mana: riftMana, maxMana: riftMana, summonsUsed: unitType === 'RiftMage' ? 0 : undefined
   }

@@ -211,7 +211,7 @@
               "id": "act1_diplo",
               "label": "主动外联，试探诸国",
               "voice": "scenes/sc1_act1_diplo",
-              "handler": "targetFaction.relation = min(100, relation + 15)",
+              "handler": null,
               "storyFlag": "act1_diplo",
               "storyDirection": "task_3 同盟门槛降低",
               "next": "resp_act1_diplo_1"
@@ -341,7 +341,7 @@
               "id": "t1_resolve",
               "label": "立誓出征，先走巫妖",
               "voice": "scenes/sct1_t1_resolve",
-              "handler": "hero.atk += 5",
+              "handler": null,
               "storyFlag": "t1_resolve",
               "storyDirection": "SC-B1 罗兰先开口\"哈伦，我记得你的名字\"",
               "next": "resp_t1_resolve_1"
@@ -350,7 +350,7 @@
               "id": "t1_doubt",
               "label": "自问是否够格",
               "voice": "scenes/sct1_t1_doubt",
-              "handler": "addTask('Q_royal_tomb')",
+              "handler": null,
               "storyFlag": "t1_doubt",
               "storyDirection": "SC-3 多\"以疑者之心问剑魂\"分支",
               "next": "resp_t1_doubt_1"
@@ -470,7 +470,7 @@
               "id": "p1_free",
               "label": "答应打碎命匣释放哈伦",
               "voice": "scenes/scp1_p1_free",
-              "handler": "flag.p1_freePromise = true; bossHp *= 0.9",
+              "handler": null,
               "storyFlag": "p1_freePromise",
               "storyDirection": "SC-B1 后哈伦谢；偏慈悲；置 flag.lichFreed",
               "next": "resp_p1_free_1"
@@ -479,7 +479,7 @@
               "id": "p1_kill",
               "label": "拒绝，仍以剑问罪",
               "voice": "scenes/scp1_p1_kill",
-              "handler": "noOp",
+              "handler": null,
               "storyFlag": null,
               "storyDirection": "SC-B1 标准开战；卡尔萨斯台词改\"你不会懂的，罗兰\"",
               "next": "resp_p1_kill_1"
@@ -488,7 +488,7 @@
               "id": "p1_doubt",
               "label": "询问哈伦是否还能救",
               "voice": "scenes/scp1_p1_doubt",
-              "handler": "flag.p1_doubt = true",
+              "handler": null,
               "storyFlag": "p1_doubt",
               "storyDirection": "SC-B1 战后多一段\"哈伦最后一句人话\"演出",
               "next": "resp_p1_doubt_1"
@@ -589,7 +589,7 @@
               "id": "p2_promise",
               "label": "答应寻找两全之法",
               "voice": "scenes/scp2_p2_promise",
-              "handler": "flag.p2_promise = true; enemyRetreat = 0.3",
+              "handler": null,
               "storyFlag": "p2_promise",
               "storyDirection": "SC-B2 后多段演出；统一线暗影可招降",
               "next": "resp_p2_promise_1"
@@ -598,7 +598,7 @@
               "id": "p2_kill",
               "label": "拒绝，两全之法不存在",
               "voice": "scenes/scp2_p2_kill",
-              "handler": "vera.relation -= 20; flag.p2_refused = true",
+              "handler": null,
               "storyFlag": "p2_refused",
               "storyDirection": "统一线暗影不可招降",
               "next": "resp_p2_kill_1"
@@ -607,7 +607,7 @@
               "id": "p2_research",
               "label": "提议先研究封印",
               "voice": "scenes/scp2_p2_research",
-              "handler": "addTask('Q_seal_research')",
+              "handler": null,
               "storyFlag": null,
               "storyDirection": "完成后 SC-B2 多\"典籍解封\"分支",
               "next": "resp_p2_research_1"
@@ -718,7 +718,7 @@
               "id": "p3_acknowledge",
               "label": "承认暗影也是大陆一部分",
               "voice": "scenes/scp3_p3_acknowledge",
-              "handler": "flag.p3_acknowledge = true; bossHp *= 0.92",
+              "handler": null,
               "storyFlag": "p3_acknowledge",
               "storyDirection": "SC-B3 后多\"三百年终于有人答\"；异军线可策反偏师；慈悲结局旗标",
               "next": "resp_p3_acknowledge_1"
@@ -727,7 +727,7 @@
               "id": "p3_seal",
               "label": "坚持重新封印",
               "voice": "scenes/scp3_p3_seal",
-              "handler": "noOp",
+              "handler": null,
               "storyFlag": null,
               "storyDirection": "SC-B3 标准开战；异军线无策反分支",
               "next": "resp_p3_seal_1"
@@ -736,7 +736,7 @@
               "id": "p3_ask_origin",
               "label": "询问魔王与异界的关系",
               "voice": "scenes/scp3_p3_ask_origin",
-              "handler": "flag.knowsForeignOrigin = true",
+              "handler": null,
               "storyFlag": "knowsForeignOrigin",
               "storyDirection": "SC-7b 异军统帅台词改\"我们等了三百年——魔王告诉过你，对吗？\"",
               "next": "resp_p3_ask_origin_1"
@@ -807,7 +807,7 @@
               "id": "boss_lich_fight",
               "label": "拔剑直入",
               "voice": "scenes/scb1_boss_lich_fight",
-              "handler": "enterBattle()",
+              "handler": null,
               "storyFlag": null,
               "storyDirection": "无前置减益",
               "next": "resp_boss_lich_fight_1"
@@ -877,7 +877,7 @@
               "id": "boss_dragon_fight",
               "label": "拔剑直入",
               "voice": "scenes/scb2_boss_dragon_fight",
-              "handler": "enterBattle()",
+              "handler": null,
               "storyFlag": null,
               "storyDirection": "无前置减益",
               "next": "resp_boss_dragon_fight_1"
@@ -886,7 +886,7 @@
               "id": "boss_dragon_parley",
               "label": "质问\"焰主守火\"",
               "voice": "scenes/scb2_boss_dragon_parley",
-              "handler": "flag.dragonLore = true; enemy_1.recruitable = true",
+              "handler": null,
               "storyFlag": "dragonLore",
               "storyDirection": "统一线暗影可招降",
               "next": "resp_boss_dragon_parley_1"
@@ -947,7 +947,7 @@
               "id": "boss_demon_fight",
               "label": "拔剑直入",
               "voice": "scenes/scb3_boss_demon_fight",
-              "handler": "enterBattle()",
+              "handler": null,
               "storyFlag": null,
               "storyDirection": "无前置减益",
               "next": "resp_boss_demon_fight_1"
@@ -956,7 +956,7 @@
               "id": "boss_demon_parley",
               "label": "答奥兰多未答之问",
               "voice": "scenes/scb3_boss_demon_parley",
-              "handler": "flag.demonLore = true; foreignFaction.defectableScout = true",
+              "handler": null,
               "storyFlag": "demonLore",
               "storyDirection": "异军线最终战力 -5%",
               "next": "resp_boss_demon_parley_1"
@@ -1047,7 +1047,7 @@
               "id": "t2_lich",
               "label": "前往见卡尔萨斯残部",
               "voice": "scenes/sct2_t2_lich",
-              "handler": "flag.knowsLichOrigin = true; addTask('Q_lich_origin')",
+              "handler": null,
               "storyFlag": "knowsLichOrigin",
               "storyDirection": "SC-B1 增\"残忆共鸣\"选项",
               "next": "resp_t2_lich_1"
@@ -1056,16 +1056,16 @@
               "id": "t2_dragon",
               "label": "前往见薇拉密使",
               "voice": "scenes/sct2_t2_dragon",
-              "handler": "flag.knowsDragonOrigin = true; addTask('Q_dragon_origin')",
+              "handler": null,
               "storyFlag": "knowsDragonOrigin",
               "storyDirection": "SC-B2 增\"质问盟约真相\"分支",
               "next": "resp_t2_dragon_1"
             },
             {
               "id": "t2_regent",
-              "label": "留下问摄政官身世",
+              "label": "留下问摄政官身世（影响结局走向）",
               "voice": "scenes/sct2_t2_regent",
-              "handler": "flag.knowsRegent = true; revealBackstory('regent_origin')",
+              "handler": null,
               "storyFlag": "knowsRegent",
               "storyDirection": "SC-3 增 emperor_regent 分支；台词改\"你也是从那时活下来的？\"",
               "next": "resp_t2_regent_1"
@@ -1074,7 +1074,7 @@
               "id": "t2_rest",
               "label": "不听，直接走主线",
               "voice": "scenes/sct2_t2_rest",
-              "handler": "noOp",
+              "handler": null,
               "storyFlag": null,
               "storyDirection": "三灾前传支线永久关闭；结局偏冷酷铁王",
               "next": "resp_t2_rest_1"
@@ -1165,7 +1165,7 @@
               "id": "soul_pray",
               "label": "祭告先王",
               "voice": "scenes/sc2_soul_pray",
-              "handler": "hero.maxHp += 15; flag.soulPray = true",
+              "handler": null,
               "storyFlag": "soulPray",
               "storyDirection": "SC-3 魂魄首回合不行动",
               "next": "resp_soul_pray_1"
@@ -1174,7 +1174,7 @@
               "id": "soul_direct",
               "label": "直入以剑问魂",
               "voice": "scenes/sc2_soul_enter",
-              "handler": "noOp",
+              "handler": null,
               "storyFlag": null,
               "storyDirection": "标准进入",
               "next": "end_soul_direct"
@@ -1282,7 +1282,7 @@
               "id": "emperor_fight",
               "label": "以镇世之志迎战",
               "voice": "scenes/sc3_emperor_fight",
-              "handler": "enterBattle()",
+              "handler": null,
               "storyFlag": "emperorSlain",
               "storyDirection": "标准进入帝王魂魄战",
               "next": "resp_emperor_fight_1"
@@ -1291,7 +1291,7 @@
               "id": "emperor_resonate",
               "label": "以三灾之秘共鸣",
               "voice": "scenes/sc3_emperor_resonate",
-              "handler": "bossHp *= 0.85; flag.emperorResonance = true",
+              "handler": null,
               "storyFlag": "emperorResonance",
               "storyDirection": "需 lichLore||dragonLore||demonLore；SC-4 融合线 +10% 全属性",
               "next": "resp_emperor_resonate_1"
@@ -1300,7 +1300,7 @@
               "id": "emperor_pray",
               "label": "以祭告之诚降伏",
               "voice": "scenes/sc3_emperor_pray",
-              "handler": "bossSkipTurn1 = true; flag.emperorPray = true",
+              "handler": null,
               "storyFlag": "emperorPray",
               "storyDirection": "需 flag.soulPray；SC-4 净化线 +治疗光环",
               "next": "resp_emperor_pray_1"
@@ -1309,7 +1309,7 @@
               "id": "emperor_regent",
               "label": "询问摄政官真实身份",
               "voice": "scenes/sc3_emperor_regent",
-              "handler": "flag.regentRevealed = true; addHeroAfterBattle('regent_adrian')",
+              "handler": null,
               "storyFlag": "regentRevealed",
               "storyDirection": "需 flag.knowsRegent；触发 SC-3.5；结局偏\"传承守护\"",
               "next": "resp_emperor_regent_1"
@@ -1318,7 +1318,7 @@
               "id": "emperor_refuse",
               "label": "放下剑，让大陆自走",
               "voice": "scenes/sc3_emperor_refuse",
-              "handler": "flag.refusedSword = true; triggerEnding('end_refusal')",
+              "handler": null,
               "storyFlag": "refusedSword",
               "storyDirection": "隐藏结局 end_refusal（放剑者）",
               "next": "resp_emperor_refuse_1"
@@ -1446,7 +1446,7 @@
               "id": "soul_purify",
               "label": "净化吾魂",
               "voice": "scenes/sc4_soul_purify",
-              "handler": "sword.heal = true; flag.soulPurified = true",
+              "handler": null,
               "storyFlag": "soulPurified",
               "storyDirection": "偏君主专权；慈悲结局旗标",
               "next": "resp_soul_purify_1"
@@ -1455,7 +1455,7 @@
               "id": "soul_merge",
               "label": "融合吾魂",
               "voice": "scenes/sc4_soul_merge",
-              "handler": "sword.allyReinforce = true; flag.soulMerged = true",
+              "handler": null,
               "storyFlag": "soulMerged",
               "storyDirection": "偏共和国联邦",
               "next": "resp_soul_merge_1"
@@ -1546,7 +1546,7 @@
               "id": "t3_king",
               "label": "立志为镇世之王",
               "voice": "scenes/sct3_t3_king",
-              "handler": "sword.ATK += 5; flag.t3_king = true",
+              "handler": null,
               "storyFlag": "t3_king",
               "storyDirection": "倾向君主专权；SC-5 仪式台词改\"以王之名\"",
               "next": "resp_t3_king_1"
@@ -1555,7 +1555,7 @@
               "id": "t3_republic",
               "label": "立志为共治之约",
               "voice": "scenes/sct3_t3_republic",
-              "handler": "addTask('Q_federation_pact')",
+              "handler": null,
               "storyFlag": null,
               "storyDirection": "倾向共和国联邦；SC-5 仪式台词改\"以约之名\"",
               "next": "resp_t3_republic_1"
@@ -1564,7 +1564,7 @@
               "id": "t3_warning",
               "label": "警惕南方异动",
               "voice": "scenes/sct3_t3_warning",
-              "handler": "flag.knowsForeignEarly = true",
+              "handler": null,
               "storyFlag": "knowsForeignEarly",
               "storyDirection": "SC-7b 异军台词多\"我等了你三百年\"；玩家准备充分战力 +5%",
               "next": "resp_t3_warning_1"
@@ -1715,7 +1715,7 @@
               "id": "unify_solo",
               "label": "独力荡平",
               "voice": "scenes/sc7a_unify_solo",
-              "handler": "flag.unify_solo = true; addTask('unify_conquest')",
+              "handler": null,
               "storyFlag": "unify_solo",
               "storyDirection": "走向 end_monarch",
               "next": "resp_unify_solo_1"
@@ -1724,7 +1724,7 @@
               "id": "unify_allied",
               "label": "携盟友共治",
               "voice": "scenes/sc7a_unify_allied",
-              "handler": "flag.unify_allied = true; addTask('unify_federation')",
+              "handler": null,
               "storyFlag": "unify_allied",
               "storyDirection": "走向 end_republic",
               "next": "resp_unify_allied_1"
@@ -1785,7 +1785,7 @@
               "id": "uprising_solo",
               "label": "独力迎敌",
               "voice": "scenes/sc7b_uprising_solo",
-              "handler": "flag.uprising_solo = true; spawnForeignInvasion(1.3)",
+              "handler": null,
               "storyFlag": "uprising_solo",
               "storyDirection": "走向 end_uprising_monarch",
               "next": "resp_uprising_solo_1"
@@ -1794,7 +1794,7 @@
               "id": "uprising_allied",
               "label": "召盟友共御",
               "voice": "scenes/sc7b_uprising_allied",
-              "handler": "flag.uprising_allied = true; spawnForeignInvasion(1.3); callAllies()",
+              "handler": null,
               "storyFlag": "uprising_allied",
               "storyDirection": "走向 end_uprising_republic",
               "next": "resp_uprising_allied_1"
@@ -1882,14 +1882,6 @@
       "bgm": "ending_glory"
     },
     {
-      "id": "end_purify_mercy",
-      "triggerCondition": "flag.soulPurified && flag.lichFreed && flag.p2_promise && flag.p3_acknowledge",
-      "title": "慈悲净化者",
-      "portrait": "🌟",
-      "bgImage": "endings/end_purify_mercy",
-      "bgm": "ending_mercy"
-    },
-    {
       "id": "end_refusal",
       "triggerCondition": "flag.refusedSword",
       "title": "放剑者",
@@ -1899,7 +1891,7 @@
     },
     {
       "id": "end_regent",
-      "triggerCondition": "flag.regentRevealed && swordReforged && allyCount >= 2",
+      "triggerCondition": "flag.regentRevealed && swordReforged && allyCount >= 2 && (flag.unify_solo || flag.unify_allied)",
       "title": "千年侍从",
       "portrait": "⚜️",
       "bgImage": "endings/end_regent",
@@ -1907,7 +1899,7 @@
     },
     {
       "id": "end_lonely",
-      "triggerCondition": "allEnemiesDefeated && !Q_tribute.completed",
+      "triggerCondition": "tributaryCount == 0 && allyCount == 0",
       "title": "孤王",
       "portrait": "🥀",
       "bgImage": "endings/end_lonely",
@@ -1924,7 +1916,6 @@
   ],
   "endingPriority": [
     "end_refusal",
-    "end_purify_mercy",
     "end_regent",
     "end_uprising_republic",
     "end_uprising_monarch",

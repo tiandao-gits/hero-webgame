@@ -27,6 +27,7 @@
     "pendingStoryEvent": "连锁事件 { key, turnsLater, jitter? }（jitter 为随机附加回合）",
     "appendRetaliationRaid": "追加报复军 { id, strength, prob? }（prob 为触发概率）",
     "appendForeignInvasionWave": "异界入侵 { wave }",
+    "addTask": "添加/激活任务 { taskId }（幂等：已存在则标记 available，不存在则从 tasks.json 查找并添加）",
     "special": "特殊处理 { handler }（回退到 storyEffects.ts 中的 applySpecialEffect）"
   },
   "choices": {
@@ -850,6 +851,10 @@
         {
           "type": "flag",
           "key": "t1_doubt"
+        },
+        {
+          "type": "addTask",
+          "taskId": "Q_royal_tomb"
         }
       ]
     },
@@ -925,6 +930,10 @@
         {
           "type": "flag",
           "key": "p2_research_selected"
+        },
+        {
+          "type": "addTask",
+          "taskId": "Q_seal_research"
         }
       ]
     },
@@ -1052,6 +1061,10 @@
         {
           "type": "flag",
           "key": "knowsLichOrigin"
+        },
+        {
+          "type": "addTask",
+          "taskId": "Q_lich_origin"
         }
       ]
     },
@@ -1062,6 +1075,10 @@
         {
           "type": "flag",
           "key": "knowsDragonOrigin"
+        },
+        {
+          "type": "addTask",
+          "taskId": "Q_dragon_origin"
         }
       ]
     },
@@ -1234,6 +1251,10 @@
         {
           "type": "flag",
           "key": "t3_republic"
+        },
+        {
+          "type": "addTask",
+          "taskId": "Q_federation_pact"
         }
       ]
     },
@@ -1299,6 +1320,10 @@
         {
           "type": "flag",
           "key": "unify_solo"
+        },
+        {
+          "type": "addTask",
+          "taskId": "unify_conquest"
         }
       ]
     },
@@ -1309,6 +1334,10 @@
         {
           "type": "flag",
           "key": "unify_allied"
+        },
+        {
+          "type": "addTask",
+          "taskId": "unify_federation"
         }
       ]
     },
@@ -1402,7 +1431,7 @@
     },
     "feud_ignore": {
       "reward": "无",
-      "penalty": "两部落好感 -10",
+      "penalty": "所有部落好感-10",
       "effects": [
         {
           "type": "neutralTribesFavor",

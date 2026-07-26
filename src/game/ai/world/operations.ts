@@ -8,6 +8,8 @@ import { synchronizeFactionMembers } from './factionState'
 import { updateFactionIntelligence } from './intelligence'
 
 const OPERATION_ADVANTAGE = 1.3
+const PLAYER_ASSAULT_ADVANTAGE = 1.15
+const COALITION_SUPPORT_FACTOR = 0.6
 const MAX_OPERATION_HISTORY = 6
 
 function castlePower(castle: Castle): number {
@@ -69,6 +71,17 @@ function selectOperationTarget(faction: Faction): { target: AITarget; targetFact
     other.id !== faction.id && faction.diplomacyStatus[other.id] === 'war'
   )
   const enemyIds = new Set(enemies.map(enemy => enemy.id))
+  const atWarWithPlayer = enemyIds.has('player')
+  const sharedPlayerTargetId = atWarWithPlayer
+    ? state.factions
+        .filter(other => other.id !== faction.id && !other.isPlayer && other.diplomacyStatus.player === 'war')
+        .flatMap(other => ensureFactionAIState(other).operations)
+        .find(operation =>
+          operation.stage !== 'complete'
+          && operation.targetFactionId === 'player'
+          && (operation.targetType === 'castle' || operation.targetType === 'hero')
+        )?.targetId
+    : undefined
   const targets = ai.intelReports
     .filter(report => enemyIds.has(report.targetFactionId))
     .filter(report => report.targetType === 'castle' || state.turn - report.lastSeenTurn <= 10)
@@ -80,9 +93,16 @@ function selectOperationTarget(faction: Faction): { target: AITarget; targetFact
         priority: report.targetType === 'castle' ? 100 : 90
       } as AITarget,
       targetFactionId: report.targetFactionId,
-      power: (report.powerMin + report.powerMax) / 2
+      power: (report.powerMin + report.powerMax) / 2,
+      sharedFocus: report.targetId === sharedPlayerTargetId,
+      playerTarget: report.targetFactionId === 'player'
     }))
-  const selected = targets.sort((a, b) => a.power - b.power || b.target.priority - a.target.priority)[0]
+  const selected = targets.sort((a, b) =>
+    Number(b.sharedFocus) - Number(a.sharedFocus)
+    || Number(b.playerTarget) - Number(a.playerTarget)
+    || a.power - b.power
+    || b.target.priority - a.target.priority
+  )[0]
   return selected ? { target: selected.target, targetFactionId: selected.targetFactionId } : null
 }
 
@@ -115,7 +135,12 @@ export function ensureWarOperation(faction: Faction): WarOperation | null {
     sourceCastleId: sourceCastle.id,
     assignedHeroId: assignedHero?.id || null,
     stage: 'assemble',
-    requiredPower: Math.max(600, Math.ceil(targetPower(selection.target) * OPERATION_ADVANTAGE)),
+    requiredPower: Math.max(
+      600,
+      Math.ceil(targetPower(selection.target) * (
+        selection.targetFactionId === 'player' ? PLAYER_ASSAULT_ADVANTAGE : OPERATION_ADVANTAGE
+      ))
+    ),
     createdTurn: state.turn,
     lastProgressTurn: state.turn,
     failedAttacks: 0,
@@ -223,7 +248,37 @@ function resolveOperationBattle(hero: Hero, operation: WarOperation, faction: Fa
   const target = targetForOperation(operation)
   if (!target || faction.diplomacyStatus[operation.targetFactionId] !== 'war') return 'invalid'
   const defenderPower = targetPower(target)
-  const attackerPower = calculateHeroPower(hero)
+  const coalitionSupporters = operation.targetFactionId === 'player'
+    ? state.factions
+        .filter(other =>
+          other.id !== faction.id
+          && !other.isPlayer
+          && other.diplomacyStatus.player === 'war'
+        )
+        .flatMap(other => ensureFactionAIState(other).operations)
+        .filter(otherOperation =>
+          otherOperation.stage === 'attack'
+          && otherOperation.targetId === operation.targetId
+          && otherOperation.assignedHeroId
+        )
+        .map(otherOperation => state.heroes.find(candidate =>
+          candidate.id === otherOperation.assignedHeroId
+          && candidate.hp > 0
+          && calculateDistance(candidate.position, target.position) <= 2
+        ))
+        .filter((candidate): candidate is Hero => Boolean(candidate))
+    : []
+  const supportPower = coalitionSupporters.reduce(
+    (sum, supporter) => sum + calculateHeroPower(supporter) * COALITION_SUPPORT_FACTOR,
+    0
+  )
+  const attackerPower = calculateHeroPower(hero) + supportPower
+  if (coalitionSupporters.length > 0) {
+    state.addTurnNotification(
+      'ai_action',
+      `${faction.name} 联合 ${coalitionSupporters.map(supporter => supporter.name).join('、')} 集中兵力进攻 ${operation.targetId}`
+    )
+  }
   const ratio = defenderPower > 0 ? attackerPower / defenderPower : 5
   if (ratio < 1.08) {
     const remainingRatio = ratio >= 0.85 ? 0.55 : 0.35
